@@ -70,3 +70,6 @@ Dockerfile  text eol=lf
 
 # Signed fixtures: a signature covers exact bytes, so git must never touch their line endings.
 apps/app/backend/proxyma-core-update/src/test/resources/signing/** -text
+
+# The karaoke engine is copied in byte for byte from its own repository (ee/karaoke-engine/PROXYMA.md).
+ee/karaoke-engine/** -text

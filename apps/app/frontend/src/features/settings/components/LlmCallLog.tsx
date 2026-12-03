@@ -129,6 +129,8 @@ export function LlmUsage({ showSubjects = false, intro }: {
             last (the maintainer, 2026-11-08). Download is offered to everyone who reads the log;
             Clear only where the server says this viewer may (`canClear`). */}
         <SectionHeading
+          // Centered on the name and its caption, as every row of the Settings window stands (RowAlignProvider).
+          className="items-center"
           caption={t('Every model call, newest first.')}
           action={(
             <RowActions destructive={data?.canClear ? <ClearLogButton /> : undefined}>

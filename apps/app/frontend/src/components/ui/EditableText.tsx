@@ -267,6 +267,10 @@ export function EditableText({
               inputMode={inputMode}
               onChange={e => { setDraft(e.target.value); setMissing(false); setRefused(false); setInvalid(null) }}
               onFocus={e => e.currentTarget.setSelectionRange(caret.current, caret.current)}
+              // As wide as what is typed (2026-12-03, the maintainer: "don't increase the box width when editing"): where
+              // the column takes the width of what is in it - a song's word, a grid of facts - an input's own width of
+              // about twenty characters widened the column as the box opened. A column of set width is not changed.
+              className={cn(editorProps.className, '[field-sizing:content]')}
             />
           )
         ) : (

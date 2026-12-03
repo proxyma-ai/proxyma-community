@@ -32,8 +32,10 @@ class SecurityHeadersTest {
                     .contains("media-src 'self' blob:")
                     .contains("connect-src 'self'")
                     .contains("frame-ancestors 'none'")
-                    .doesNotContain("unsafe-eval")
-                    .doesNotContain("script-src 'self' 'unsafe-inline'");
+                    // The whole of script-src: this origin, and its WebAssembly compiled (libass, for the karaoke editor) - never
+                    // JavaScript eval'd, never an inline script.
+                    .contains("script-src 'self' 'wasm-unsafe-eval'; ")
+                    .doesNotContain("'unsafe-eval'");
             assertThat(headersFor(path).getFirst("Referrer-Policy")).isEqualTo("no-referrer");
         }
     }

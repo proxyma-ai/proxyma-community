@@ -37,8 +37,14 @@ public final class Addons {
      */
     public static final String YOUTUBE_ASSISTANT = "youtube-assistant";
 
+    /**
+     * Karaoke video (2026-11-30): a karaoke video of a song from its sheet and recordings, on Proxyma Desktop - a page of
+     * its own that covers no Constellations project. Offered only where its engine is (KaraokeEngine in ee/).
+     */
+    public static final String KARAOKE_VIDEO = "karaoke-video";
+
     /** Every add-on there is, in display order. */
-    public static final List<String> ALL = List.of(CONSTELLATIONS, YOUTUBE_ASSISTANT);
+    public static final List<String> ALL = List.of(CONSTELLATIONS, YOUTUBE_ASSISTANT, KARAOKE_VIDEO);
 
     /** The JWT claim. */
     public static final String CLAIM = "addons";
@@ -52,6 +58,7 @@ public final class Addons {
     public static String title(String name) {
         if (CONSTELLATIONS.equals(name)) return "Constellations";
         if (YOUTUBE_ASSISTANT.equals(name)) return "YouTube assistant";
+        if (KARAOKE_VIDEO.equals(name)) return "Karaoke video";
         return name;
     }
 

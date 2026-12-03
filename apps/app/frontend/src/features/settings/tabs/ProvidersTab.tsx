@@ -489,7 +489,7 @@ function ProviderInstanceRow({ instance, onEdit }: {
         // Stacked below lg: the three buttons took the width of a phone, and beside the rail at
         // 768 they left the facts 130px, where the address broke inside its port.
         // On a phone its one "More" button stays beside the name (the mobile audit, 2026-11-16).
-        className={phone ? 'flex-nowrap' : 'flex-col items-stretch lg:flex-row lg:items-start'}
+        className={phone ? 'flex-nowrap' : 'flex-col items-stretch lg:flex-row lg:items-center'}
         leading={<BrandMark id={providerMarkId(instance.protocol)} size={16} className="text-brand-legible" />}
         title={instance.name}
         meta={<Caption as="span">{instance.protocolLabel}</Caption>}

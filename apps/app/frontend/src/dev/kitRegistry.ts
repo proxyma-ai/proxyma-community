@@ -2930,7 +2930,7 @@ export const KIT_REGISTRY: KitEntry[] = [
     level: 'L2',
     atomic: 'molecule',
     group: 'lists',
-    purpose: 'The list row: a title and caption on the left and the row\'s action on the right, top-aligned on the title line.',
+    purpose: 'The list row: a title and caption on the left and the row\'s action on the right, on the title line - or centered on both lines under a RowAlignProvider.',
     use: [
       'A row that opens something (onClick, chevron for a dialog), such as a conversation in the history or a skill.',
       'A row that opens and has its own action too - a conversation with pin and delete: pass both onClick and action.',
@@ -2955,6 +2955,7 @@ export const KIT_REGISTRY: KitEntry[] = [
       { name: 'disabled', type: 'boolean', note: 'Dims the row; a row that opens stops opening.' },
       { name: 'titleClamp', type: '1 | 2', note: 'Cuts the title at one or two lines instead of wrapping it.' },
       { name: 'inset', type: 'boolean', note: 'Draws hover and selection inside the list\'s edges rather than 8px past them.' },
+      { name: 'align', type: "'title' | 'words'", note: 'Where the action stands: on the title line, or centered on the title and caption. Unset, RowAlignProvider\'s.' },
       { name: 'ariaLabel', type: 'string', note: 'The accessible name of a row that opens.' },
     ],
     related: ['List', 'RowActions', 'HoverActions', 'ListRowSkeleton'],
@@ -2983,6 +2984,7 @@ export const KIT_REGISTRY: KitEntry[] = [
       { name: 'disabled', type: 'boolean', note: 'Dims the row and locks the switch.' },
       { name: 'footnote', type: 'ReactNode', note: 'Under the caption - a lock notice, a link, a status.' },
       { name: 'size', type: "'md' | 'sm'", default: "'md'", note: 'sm is the inline caption-sized switch with no row padding, and draws no caption or footnote.' },
+      { name: 'align', type: "'title' | 'words'", note: 'Where the switch stands: on the title line, or centered on the title and caption. Unset, RowAlignProvider\'s.' },
       { name: 'id', type: 'string', note: 'The switch\'s id, for the label.' },
     ],
     related: ['ToggleSwitch', 'List', 'SwitchRowSkeleton', 'ListRow'],
@@ -3030,6 +3032,27 @@ export const KIT_REGISTRY: KitEntry[] = [
     ],
     related: ['RowActions', 'ListRow'],
     specimens: ['Shown under the pointer'],
+  },
+  {
+    name: 'RowAlignProvider',
+    file: 'List.tsx',
+    level: 'L2',
+    atomic: 'molecule',
+    group: 'lists',
+    purpose: 'Where every row\'s control stands inside it: on the title\'s line, or centered on the title and the lines under it.',
+    use: [
+      'Round a window whose rows are settings - the Settings window sets `words`, so a switch, a button, a link and a row\'s icons all stand in the middle of the words beside them.',
+      'ListRow, SwitchRow and SettingsSection read it; `useRowAlign()` for a row the kit does not draw.',
+    ],
+    avoid: [
+      'One row standing apart from its neighbours - pass `align` to that row instead.',
+    ],
+    props: [
+      { name: 'align', type: "'title' | 'words'", required: true, note: 'title: on the title\'s line (the default without a provider). words: centered on the title and caption.' },
+      { name: 'children', type: 'ReactNode', required: true, note: 'The rows.' },
+    ],
+    related: ['ListRow', 'SwitchRow', 'SettingsSection'],
+    specimens: ['Rows of a Settings window'],
   },
   {
     name: 'InlineConfirm',

@@ -93,6 +93,7 @@ export interface EditionMention {
 //   useKeyAccountsShown, useKeyAccountsAllowed, findKeyAccountIdByName   key accounts
 //   useConstellationsShown    whether the header lists Constellations (projects of saved agents)
 //   useYouTubeAssistantShown  whether the header lists the YouTube assistant (a creator's channel teams)
+//   useKaraokeShown           whether the header lists Karaoke video (Desktop's, an add-on)
 //   useEditionTourSteps       the edition's own first-run tour in place of the product's, or null (a creator's)
 //   useEditionWorkingAgents   the edition's pages' entries in the menu's working dots (useWorkingAgents):
 //                             Constellations' projects at work out of sight

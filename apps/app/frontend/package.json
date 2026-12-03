@@ -29,6 +29,7 @@
     "axios": "^1.7.2",
     "clsx": "^2.1.1",
     "docx-preview": "^0.4.1",
+    "jassub": "2.5.38",
     "jszip": "^3.10.2",
     "lucide-react": "^1.21.0",
     "react": "^18.3.1",

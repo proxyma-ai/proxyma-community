@@ -19,7 +19,10 @@ import org.springframework.web.server.WebFilterChain;
  *
  * <ul>
  *   <li>{@code script-src 'self'} - the bundle and nothing else. index.html's pre-paint appearance
- *       script lives in /appearance-init.js for this reason, not inline.</li>
+ *       script lives in /appearance-init.js for this reason, not inline. {@code 'wasm-unsafe-eval'}
+ *       (2026-12-03) lets the bundle's own WebAssembly be compiled - libass, which the karaoke editor's
+ *       live preview draws with - and nothing more: JavaScript's eval and new Function stay refused,
+ *       and the .wasm files are this origin's like every script.</li>
  *   <li>{@code style-src 'self' 'unsafe-inline'} - React, docx-preview and the sanitized markdown
  *       all write style attributes. CSS injection is the price, and it is not script.</li>
  *   <li>{@code img-src}/{@code media-src} - this origin, data: and blob: (previews, the chat's own
@@ -40,7 +43,7 @@ public class SecurityHeadersConfig {
 
     static final String POLICY = String.join("; ",
             "default-src 'self'",
-            "script-src 'self'",
+            "script-src 'self' 'wasm-unsafe-eval'",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob:",
             "media-src 'self' blob:",

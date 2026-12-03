@@ -32,6 +32,11 @@ export function useYouTubeAssistantShown(): boolean {
   return false
 }
 
+/** Whether the header lists Karaoke video. Never, here: it is an add-on. */
+export function useKaraokeShown(): boolean {
+  return false
+}
+
 /** Agents of the edition's own pages working out of sight, for the menu's dots. None here. */
 export function useEditionWorkingAgents(): WorkingAgent[] {
   return NO_WORKING

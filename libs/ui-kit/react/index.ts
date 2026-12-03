@@ -141,7 +141,8 @@ export { Toast, TOAST_DOCK, TOAST_LAYER, TOAST_STACK, type ToastTone } from './T
 
 // -- L2 composites: forms, lists, tables --------------------------------------------------------
 export { Field, FormColumns, FormStack, StaticValue, type FieldAria } from './FormField'
-export { List, ListRow, SwitchRow, RowActions, HoverActions, InlineConfirm, LinkRow, BulkActionBar, SELECTED_ROW } from './List'
+export { List, ListRow, SwitchRow, RowActions, HoverActions, InlineConfirm, LinkRow, BulkActionBar, SELECTED_ROW, RowAlignProvider, useRowAlign } from './List'
+export type { RowAlign } from './List'
 export { ChoiceChips, FilterChips, FilterBar, Toolbar, choiceChipClass, type ChoiceChip, type FilterOption } from './FilterBar'
 export { PickBox, SelectableListHeader, ListEditor, StepList, StepItem, StepCard } from './Collections'
 export {

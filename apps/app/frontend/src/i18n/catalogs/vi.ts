@@ -5329,4 +5329,7 @@ export const vi: Record<string, string> = {
   "Whether a service keeps that data or uses it to train its models is set in your account with it and is outside Proxyma's control. Check it there.": 'Việc các dịch vụ này có lưu trữ dữ liệu hay dùng dữ liệu để huấn luyện mô hình hay không do cài đặt trong tài khoản của bạn tại dịch vụ đó quyết định, nằm ngoài tầm kiểm soát của Proxyma. Vui lòng kiểm tra trực tiếp tại dịch vụ đó.',
   'Proxyma could not record your acceptance: {0}': 'Proxyma không thể ghi nhận sự chấp nhận của bạn: {0}',
   'The documents changed while this page was open. Reload the page and accept the current version.': 'Các văn bản đã thay đổi trong lúc trang này đang mở. Hãy tải lại trang và chấp nhận phiên bản hiện tại.',
+  // Karaoke video in the menu (navItems.ts).
+  'Karaoke': 'Karaoke',
+  'Karaoke video': 'Video karaoke',
 };

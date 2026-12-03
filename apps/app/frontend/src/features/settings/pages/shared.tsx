@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight } from 'lucide-react'
-import { FieldSkeleton, List, ListRowSkeleton, SectionHeading, usePhone } from '@/components/ui/kit'
+import { FieldSkeleton, List, ListRowSkeleton, SectionHeading, usePhone, useRowAlign } from '@/components/ui/kit'
 import { useSettings } from '../hooks/useSettings'
 import { pendingValue, type SettingChange } from '../utils/settingsSave'
 
@@ -97,6 +97,8 @@ export function SignpostSection({ title, caption, action, navigates = false }: {
   navigates?: boolean
 }) {
   const phone = usePhone()
+  // Its link centered on the name and the line under it, as every row of the Settings window stands (RowAlignProvider).
+  const words = useRowAlign() === 'words'
   if (phone && navigates) {
     return (
       <section>
@@ -110,7 +112,7 @@ export function SignpostSection({ title, caption, action, navigates = false }: {
   }
   return (
     <section>
-      <SectionHeading flush caption={caption} action={action}>{title}</SectionHeading>
+      <SectionHeading flush caption={caption} action={action} className={words ? 'items-center' : undefined}>{title}</SectionHeading>
     </section>
   )
 }

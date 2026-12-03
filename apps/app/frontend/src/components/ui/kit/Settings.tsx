@@ -18,6 +18,7 @@ import { BACK_BUTTON, BACK_ICON_SIZE } from './iconButton'
 import { usePhone } from './usePhone'
 import { Presence } from './Presence'
 import { PageTitle, SectionHeading } from './Text'
+import { RowAlignProvider, useRowAlign } from './List'
 import { TEXT } from './typeScale'
 import { ToggleSwitch } from './ToggleSwitch'
 import { useWheelScrollX } from './useWheelScrollX'
@@ -275,6 +276,8 @@ export function SettingsSection({ title, caption, action, toggle, locked, childr
   tone?: 'default' | 'danger'
   className?: string
 }) {
+  // Centered on the heading and its caption where the window says its rows stand so (RowAlignProvider).
+  const words = useRowAlign() === 'words'
   const right = toggle
     ? <ToggleSwitch checked={toggle.checked} onChange={toggle.onChange} disabled={toggle.disabled} ariaLabel={toggle.ariaLabel ?? (typeof title === 'string' ? title : undefined)} />
     : action
@@ -282,7 +285,7 @@ export function SettingsSection({ title, caption, action, toggle, locked, childr
     <section className={className}>
       {/* The heading's 16px is the body's own top margin, and a body with nothing in it is not drawn: a section whose
           fields wait behind its switch (a Presence, empty while off) stood 16px taller below than above (2026-11-18). */}
-      <SectionHeading caption={caption} action={right} tone={tone} flush>{title}</SectionHeading>
+      <SectionHeading caption={caption} action={right} tone={tone} flush className={words ? 'items-center' : undefined}>{title}</SectionHeading>
       {locked}
       {children && <div className={cn('mt-4 empty:hidden', gap === 'fields' ? 'space-y-6' : '')}>{children}</div>}
     </section>
@@ -429,7 +432,10 @@ export function SettingsWindow<K extends string>({
         contentKey={active}
         footer={footer}
       >
-        {children}
+        {/* EVERY ROW'S CONTROL CENTERED ON ITS WORDS (2026-12-02, the maintainer): a switch, a button, a link or a row's
+            icons stand in the middle of the name and the lines under it - in every Settings window, the app's and both
+            consoles'. */}
+        <RowAlignProvider align="words">{children}</RowAlignProvider>
       </SettingsLayout>
       )}
     </DialogShell>

@@ -337,7 +337,7 @@ function ConnectionRow({ connection, onEdit }: {
 // query cannot ask the element it styles. From 40rem (about 300px of details beside Test, Edit and
 // Delete) a card's buttons sit beside its details, right-aligned; below it, under them. Written out
 // whole, so Tailwind finds each class in the source.
-const SIDE_ROW = '[@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-start [@container(min-width:40rem)]:gap-6'
+const SIDE_ROW = '[@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-center [@container(min-width:40rem)]:gap-6'
 
 function ConnectionList({ children }: { children: ReactNode }) {
   return (

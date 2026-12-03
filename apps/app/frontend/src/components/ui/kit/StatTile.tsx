@@ -73,16 +73,26 @@ export function StatTile({ label, value, sub, icon: Icon, loading, selected, onS
  * labels to "Engaged vi". One column under 18rem, two from there (a phone's 351px column - a label wraps rather than
  * being cut short, so two fit), the asked number once each tile has about
  * 9rem; `gap-3` - the spacing table's grid. A label wraps rather than being cut short.
+ *
+ * A LONE TILE TAKES THE WHOLE ROW (2026-12-02, the maintainer, after a phone's Logs page showed its third tile in half a
+ * row with nothing beside it): the last tile, when it is the only one on the last row, spans that row at every column
+ * count the width gives - by its place alone (`:nth-child(Nn+1)` of N columns), so nothing has to count the tiles.
+ * Spelled out per range, since Tailwind builds only the classes it reads.
  */
 export function StatGrid({ children, columns = 4, className }: { children: ReactNode; columns?: 2 | 3 | 4 | 5 | 6; className?: string }) {
   return (
     <div className="[container-type:inline-size]">
       <div className={cn(
         'grid grid-cols-1 [@container(min-width:18rem)]:grid-cols-2 gap-3',
+        columns === 2 && '[@container(min-width:18rem)]:[&>:last-child:nth-child(odd)]:col-span-2',
         columns === 3 && '[@container(min-width:30rem)]:grid-cols-3',
+        columns === 3 && '[@container_(18rem<=width<30rem)]:[&>:last-child:nth-child(odd)]:col-span-2 [@container(min-width:30rem)]:[&>:last-child:nth-child(3n+1)]:col-span-3',
         columns === 4 && '[@container(min-width:40rem)]:grid-cols-4',
+        columns === 4 && '[@container_(18rem<=width<40rem)]:[&>:last-child:nth-child(odd)]:col-span-2 [@container(min-width:40rem)]:[&>:last-child:nth-child(4n+1)]:col-span-4',
         columns === 5 && '[@container(min-width:30rem)]:grid-cols-3 [@container(min-width:52rem)]:grid-cols-5',
+        columns === 5 && '[@container_(18rem<=width<30rem)]:[&>:last-child:nth-child(odd)]:col-span-2 [@container_(30rem<=width<52rem)]:[&>:last-child:nth-child(3n+1)]:col-span-3 [@container(min-width:52rem)]:[&>:last-child:nth-child(5n+1)]:col-span-5',
         columns === 6 && '[@container(min-width:30rem)]:grid-cols-3 [@container(min-width:60rem)]:grid-cols-6',
+        columns === 6 && '[@container_(18rem<=width<30rem)]:[&>:last-child:nth-child(odd)]:col-span-2 [@container_(30rem<=width<60rem)]:[&>:last-child:nth-child(3n+1)]:col-span-3 [@container(min-width:60rem)]:[&>:last-child:nth-child(6n+1)]:col-span-6',
         className,
       )}>
         {children}

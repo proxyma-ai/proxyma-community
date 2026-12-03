@@ -470,8 +470,8 @@ function PolicyDocumentsSection({ kind, emptyText }: { kind: PolicyKind; emptyTe
     <div className="space-y-3">
       {/* The block's description sits under its name, before the list and the button it explains
           (the field rule of 2026-10-29) - it was two captions after the Add button. The action
-          stays beside the name, as a SectionHeading's does. */}
-      <div className="flex items-start justify-between gap-3">
+          stays beside the name, centered on it and its captions as every Settings row's control is. */}
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <FieldLabel as="p" className="mb-0">{t('Policy documents')}</FieldLabel>
           {/* One key, with the emphasised word as a slot a translation can move (Rich). */}

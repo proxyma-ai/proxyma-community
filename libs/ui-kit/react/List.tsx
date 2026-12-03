@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentType, ReactNode } from 'react'
+import { createContext, useContext, type ComponentType, ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Button } from './Button'
 import { ExternalLink } from './ExternalLink'
@@ -49,7 +49,26 @@ export function List({ children, className, as: As = 'div', ariaLabel }: {
  */
 export const SELECTED_ROW = 'bg-surface-alt text-ink-primary font-medium'
 
-export function ListRow({ title, caption, meta, leading, action, trailing, onClick, selected, chevron, disabled, titleClamp, inset, className, ariaLabel }: {
+/**
+ * WHERE A ROW'S CONTROL STANDS: on its title's line (`title`, the kit's default) or centered on the title and the lines
+ * under it together (`words`). A window whose rows are settings - a name, what it does, and the switch or button that
+ * changes it - sets `words` once round its content (2026-12-02, the maintainer, after a channel's Settings: "make the
+ * 1024 settings rows align the same way" - the Settings window put a switch on its title's line, a 36px button across
+ * both lines, and "Reset everything" at the top of three). `ListRow` and `SwitchRow` read it; an `align` passed to one
+ * row still wins.
+ */
+export type RowAlign = 'title' | 'words'
+const RowAlignContext = createContext<RowAlign>('title')
+export function RowAlignProvider({ align, children }: { align: RowAlign; children: ReactNode }) {
+  return <RowAlignContext.Provider value={align}>{children}</RowAlignContext.Provider>
+}
+/** The row alignment in force here - for a row the kit does not draw that should stand as its neighbours do. */
+export function useRowAlign(align?: RowAlign): RowAlign {
+  const inherited = useContext(RowAlignContext)
+  return align ?? inherited
+}
+
+export function ListRow({ title, caption, meta, leading, action, trailing, onClick, selected, chevron, disabled, titleClamp, inset, align, className, ariaLabel }: {
   title?: ReactNode
   caption?: ReactNode
   meta?: ReactNode
@@ -67,9 +86,12 @@ export function ListRow({ title, caption, meta, leading, action, trailing, onCli
    * - for a list that is itself the full width of a dialog (the conversation history, `px-5`).
    */
   inset?: boolean
+  /** Where the action stands - see `RowAlignProvider`; unset, the provider's, else on the title's line. */
+  align?: RowAlign
   className?: string
   ariaLabel?: string
 }) {
+  const words = useRowAlign(align) === 'words'
   const text = (
     // At least 12rem for the words: a row whose action does not fit beside them puts it UNDER them, at the left (2026-11-16,
     // the mobile pass - "Reset everything" beside its sentence left the sentence three words a line on a phone). Icon
@@ -102,7 +124,7 @@ export function ListRow({ title, caption, meta, leading, action, trailing, onCli
       {chevron && <ChevronRight size={16} className="text-ink-caption" aria-hidden="true" />}
     </div>
   )
-  const base = cn('flex flex-wrap items-start justify-between gap-3 py-3', className)
+  const base = cn('flex flex-wrap justify-between gap-3 py-3', words ? 'items-center' : 'items-start', className)
 
   if (onClick && action) {
     return (
@@ -156,8 +178,13 @@ export function ListRow({ title, caption, meta, leading, action, trailing, onCli
  * name, a step apart, never under the control). `size="sm"` is the
  * inline one over a list ("Show shared sources from other users"): caption-sized words, the small
  * switch, no row padding.
+ *
+ * `align="words"`: the switch centered on the title and its caption together, as a button beside the
+ * same two lines stands (a 36px button spans both) - for a card whose rows mix switches and buttons
+ * (2026-12-02, the maintainer: a channel's Approvals card, "make the switches and buttons align the
+ * same way").
  */
-export function SwitchRow({ title, caption, checked, onChange, disabled, footnote, size = 'md', className, id }: {
+export function SwitchRow({ title, caption, checked, onChange, disabled, footnote, size = 'md', align: asked, className, id }: {
   title: ReactNode
   caption?: ReactNode
   checked: boolean
@@ -166,9 +193,12 @@ export function SwitchRow({ title, caption, checked, onChange, disabled, footnot
   /** Under the caption: a lock notice, a link, a status. */
   footnote?: ReactNode
   size?: 'md' | 'sm'
+  /** Where the switch stands: on the title's line, or centered on the title and caption. Unset, `RowAlignProvider`'s. */
+  align?: RowAlign
   className?: string
   id?: string
 }) {
+  const align = useRowAlign(asked)
   if (size === 'sm') {
     return (
       // The kit's ONE switch size and UI-size words (the maintainer, 2026-10-30: the small switch was
@@ -182,7 +212,7 @@ export function SwitchRow({ title, caption, checked, onChange, disabled, footnot
   return (
     // Fades in where it mounts - usually in place of a SwitchRowSkeleton.
     <div className={cn('py-3 animate-fade-in', className)}>
-      <div className="flex items-start justify-between gap-3">
+      <div className={cn('flex justify-between gap-3', align === 'words' ? 'items-center' : 'items-start')}>
         <div className="flex-1 min-w-0">
           <label htmlFor={id} className={cn(TEXT.label, 'block')}>{title}</label>
           {caption && <div className={cn(TEXT.caption, 'mt-1 max-w-[60ch]')}>{caption}</div>}

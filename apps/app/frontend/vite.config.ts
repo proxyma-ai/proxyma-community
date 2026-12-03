@@ -13,8 +13,9 @@ import { appearanceInitScript } from './src/components/ui/kit/appearanceScript'
 // file with the Java and Python lists.
 //
 // THE BUILD FAILS on a package with no license, and on an AGPL one or a GPL one without an
-// exception. LGPL is allowed (nothing in the bundle is LGPL today); deciding to ship a plainly
-// GPL package is not a thing a build should let through quietly.
+// exception. LGPL is allowed (jassub's WebAssembly carries FriBidi, LGPL-2.1, since 2026-12-03); deciding
+// to ship a plainly GPL package is not a thing a build should let through quietly - which is why jassub's
+// one GPL import, rvfc-polyfill, is replaced by nothing (src/lib/empty.ts) rather than let through.
 function allowedLicense(dependency: Dependency): boolean {
   const spdx = (dependency.license ?? '').trim()
   if (!spdx) return false
@@ -29,7 +30,7 @@ function allowedLicense(dependency: Dependency): boolean {
 // which reads the JavaScript chunks, never sees them - while their OFL says the license must
 // travel with them. So every @fontsource package a stylesheet under src/ imports is added here by
 // hand, from its own package.json and LICENSE.
-type Notice = Pick<Dependency, 'name' | 'version' | 'license' | 'homepage' | 'repository' | 'licenseText' | 'noticeText'>
+type Notice = Pick<Dependency, 'name' | 'version' | 'license' | 'homepage' | 'repository' | 'licenseText' | 'noticeText' | 'author'>
 function bundledFonts(): Notice[] {
   const src = path.resolve(__dirname, 'src')
   const names = new Set<string>()
@@ -43,14 +44,65 @@ function bundledFonts(): Notice[] {
     const licenseFile = path.join(dir, 'LICENSE')
     return {
       name: pkg.name, version: pkg.version, license: pkg.license ?? null,
-      homepage: pkg.homepage ?? null, repository: null, noticeText: null,
+      homepage: pkg.homepage ?? null, repository: null, noticeText: null, author: null,
       licenseText: existsSync(licenseFile) ? readFileSync(licenseFile, 'utf-8') : null,
     }
   })
 }
 
+// A WORKER IS BUILT APART, so the license plugin, which reads the main build's chunks, never sees what only
+// a worker imports. jassub's worker (the karaoke editor's live preview) imports these, listed from their own
+// package.json.
+const WORKER_PACKAGES = ['abslink', 'lfa-ponyfill', 'throughput']
+const LICENSES = path.resolve(__dirname, 'licenses')
+// A PACKAGE THAT SHIPS NO LICENSE TEXT still carries one: the text of the license its package.json states - MIT with
+// the author it names, Apache-2.0 from licenses/apache-2.0.txt. Any other license with no text is left as stated.
+function statedLicense(license: string | null, author: string | null): string | null {
+  if (license === 'Apache-2.0') return readFileSync(path.join(LICENSES, 'apache-2.0.txt'), 'utf-8')
+  if (license !== 'MIT') return null
+  return [
+    'MIT License', '', `Copyright (c) ${author ?? 'its authors'}`, '',
+    'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated',
+    'documentation files (the "Software"), to deal in the Software without restriction, including without limitation the',
+    'rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit',
+    'persons to whom the Software is furnished to do so, subject to the following conditions:', '',
+    'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the',
+    'Software.', '',
+    'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE',
+    'WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR',
+    'COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR',
+    'OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
+  ].join('\n')
+}
+function workerPackages(): Notice[] {
+  return WORKER_PACKAGES.filter(name => existsSync(path.resolve(__dirname, 'node_modules', name, 'package.json'))).map(name => {
+    const pkg = JSON.parse(readFileSync(path.resolve(__dirname, 'node_modules', name, 'package.json'), 'utf-8'))
+    const author = typeof pkg.author === 'string' ? { name: pkg.author } : pkg.author ?? null
+    return {
+      name: pkg.name, version: pkg.version, license: pkg.license ?? null, homepage: pkg.homepage ?? null,
+      repository: pkg.repository ?? null, licenseText: null, noticeText: null, author,
+    }
+  })
+}
+
+// WHAT JASSUB'S WEBASSEMBLY IS BUILT FROM, which its own license text (JASSUB's, MIT) does not carry: libass,
+// FriBidi (LGPL-2.1-or-later), FreeType (FTL), HarfBuzz and Brotli, each library's copyright and license files at
+// the commit JASSUB pins, and the full text of every license JASSUB lists - licenses/jassub-wasm.txt, assembled
+// from those sources. A new jassub version is a new file: its lib/ submodules may have moved.
+const JASSUB_INSIDE = readFileSync(path.join(LICENSES, 'jassub-wasm.txt'), 'utf-8')
+function jassubInside(version: string | null | undefined): string {
+  const assembledFor = /JASSUB (\S+) compiles/.exec(JASSUB_INSIDE)?.[1]
+  if (version !== assembledFor) {
+    throw new Error(`licenses/jassub-wasm.txt was assembled for jassub ${assembledFor}, and ${version} is bundled: assemble it again from that version's lib/ submodules`)
+  }
+  return JASSUB_INSIDE
+}
+
 function webNotices(dependencies: Dependency[]): string {
-  const rows: Notice[] = [...dependencies, ...bundledFonts()]
+  const seen = new Set(dependencies.map(d => d.name))
+  const rows: Notice[] = [...dependencies, ...bundledFonts(), ...workerPackages().filter(d => !seen.has(d.name))]
+    .map(d => (d.name === 'jassub' ? { ...d, noticeText: [d.noticeText, jassubInside(d.version)].filter(Boolean).join('\n\n') } : d))
+    .map(d => (d.licenseText ? d : { ...d, licenseText: statedLicense(d.license ?? null, d.author?.name ?? null) }))
     .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
   const repo = (d: Notice) =>
     typeof d.repository === 'string' ? d.repository : d.repository?.url ?? null
@@ -216,15 +268,19 @@ export default defineConfig(({ mode }) => {
         ],
       },
     },
+    // jassub's worker loads its WebAssembly glue by a dynamic import, which a classic-script worker cannot.
+    worker: { format: 'es' },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
+        'rvfc-polyfill': path.resolve(__dirname, './src/lib/empty.ts'),
         ...editionAliases,
       },
     },
     server: {
       // The dev server serves the Enterprise pages from outside this directory in server and addons mode.
-      ...(readsEe ?{ fs: { allow: [__dirname, EE_SRC] } } : {}),
+      // With them the karaoke engine's note arithmetic, which its editor shares with it (ee/karaoke-engine/EDITOR.md).
+      ...(readsEe ? { fs: { allow: [__dirname, EE_SRC, path.resolve(EE_SRC, '../../karaoke-engine/converter')] } } : {}),
       // THE ORIGIN IS REWRITTEN TO THE BACKEND'S OWN, as well as the Host. The backend lets in a
       // CORS origin only when it is its own page (WebConfig.isOwnOrigin, swx-03 - it used to allow
       // every localhost port), and through this proxy the page's origin is the dev server's.
