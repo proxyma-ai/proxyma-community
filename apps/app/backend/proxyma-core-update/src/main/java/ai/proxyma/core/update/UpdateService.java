@@ -249,6 +249,10 @@ public class UpdateService implements ApplicationContextAware {
                 return;
             }
             if (latest == null || latest.tag == null || !isNewer(latest.tag, currentVersion)) {
+                if (latest != null && latest.tag != null
+                        && Versions.stripV(latest.tag).equals(Versions.stripV(currentVersion))) {
+                    restoreAddonLines(latest);
+                }
                 setStatus(UpdateStatus.UP_TO_DATE);
                 pending = null;
                 history.record(UpdateHistory.Event.CHECKED, currentVersion, currentVersion,
@@ -569,6 +573,35 @@ public class UpdateService implements ApplicationContextAware {
         store.stage(manifest);
         log.info("Update {} staged: signature on {}, and every part's SHA-256", release.tag(), CHECKSUMS_ASSET);
     }
+
+    /**
+     * THE RUNNING RELEASE'S ADD-ON LINES, PUT BACK. An updater older than add-on parts (0.42.x and before) skipped the
+     * {@code addon} lines of the release it staged, so a release reached that way runs with none listed in active.txt,
+     * and an add-on whose engine is a part - Karaoke video - is not offered in Settings &gt; Add-ons (the 0.43.0
+     * feedback, "Don't see the Karaoke add-on"). When the newest release IS the running one and active.txt lists no
+     * add-on part, its manifest is fetched and verified exactly as an update's is, and its add-on lines taken where
+     * every other line matches (PartsStore#takeAddonsOf). Asked once per version per run; a failure changes nothing.
+     */
+    private void restoreAddonLines(Release release) {
+        PartsStore store = store();
+        if (store == null || detectOnly() || release.assetUrl() == null || release.tag().equals(addonLinesCheckedFor)) return;
+        try {
+            if (store.active().map(m -> !m.addons().isEmpty()).orElse(true)) return;
+            addonLinesCheckedFor = release.tag();
+            String releaseUrl = release.assetUrl().substring(0, release.assetUrl().lastIndexOf('/') + 1);
+            boolean devAllowed = devNumber(release.tag()) >= 0 && settings().isDevBuilds();
+            PartsManifest published = PartsRelease.fetch(transport(), releaseUrl, Platform.current(), signatures,
+                    devAllowed, release.tag());
+            if (store.takeAddonsOf(published)) {
+                log.info("Release {}: its add-on parts listed again, as its signed manifest lists them", release.tag());
+            }
+        } catch (Exception e) {
+            log.debug("Could not read release {}'s add-on parts: {}", release.tag(), e.getMessage());
+        }
+    }
+
+    /** The version whose add-on lines were last looked for (restoreAddonLines), so a check asks once. */
+    private volatile String addonLinesCheckedFor;
 
     /**
      * The application's own HTTP client as a PartsTransport, so an update travels through the proxy

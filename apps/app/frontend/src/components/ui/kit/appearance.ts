@@ -123,8 +123,8 @@ export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
  * Stamped as `data-backdrop="gradient"` on <html>, and nothing for `flat`.
  *
  * <p>ACCENT: the brand ramp the whole kit draws its accent from (`--p50` to `--p950` and the brand
- * tokens built on it, proxyma-tokens.css "ACCENT COLORS"). Teal is Proxyma's own and stamps nothing;
- * any other is `data-accent="<name>"`. The mark is drawn from the
+ * tokens built on it, proxyma-tokens.css "ACCENT COLORS"). Amber is Proxyma's own since 2026-12-17 and
+ * stamps nothing; any other, teal (the default until then) included, is `data-accent="<name>"`. The mark is drawn from the
  * same ramp, so the logo and the chat home's mark take the chosen accent too.
  */
 export type BackdropPreference = 'flat' | 'gradient'
@@ -134,16 +134,16 @@ export const BACKDROP_PREFERENCES: readonly BackdropPreference[] = ['flat', 'gra
 
 export type AccentPreference = 'teal' | 'blue' | 'violet' | 'green' | 'amber' | 'rose'
 
-/** Menu order: Proxyma's teal first. */
-export const ACCENT_PREFERENCES: readonly AccentPreference[] = ['teal', 'blue', 'violet', 'green', 'amber', 'rose']
+/** Menu order: Proxyma's amber first. */
+export const ACCENT_PREFERENCES: readonly AccentPreference[] = ['amber', 'teal', 'blue', 'violet', 'green', 'rose']
 
 /** Each accent's swatch in a menu: its p600, the middle of its ramp. */
 export const ACCENT_SWATCH: Record<AccentPreference, string> = {
+  amber: '#d97706',
   teal: '#2a8cb2',
   blue: '#2563eb',
   violet: '#7c3aed',
   green: '#059669',
-  amber: '#d97706',
   rose: '#e11d48',
 }
 
@@ -152,15 +152,15 @@ export function parseBackdrop(stored: string | null | undefined): BackdropPrefer
   return stored === 'gradient' ? 'gradient' : 'flat'
 }
 
-/** A stored string back to an accent; anything unknown is Proxyma's teal. */
+/** A stored string back to an accent; anything unknown is Proxyma's amber. */
 export function parseAccent(stored: string | null | undefined): AccentPreference {
-  return (ACCENT_PREFERENCES as readonly string[]).includes(stored ?? '') ? stored as AccentPreference : 'teal'
+  return (ACCENT_PREFERENCES as readonly string[]).includes(stored ?? '') ? stored as AccentPreference : 'amber'
 }
 
 /** Stamps the background and the accent on the root element: nothing at all for the defaults. */
 export function applyLook(target: AppearanceTarget, backdrop: BackdropPreference, accent: AccentPreference): void {
   if (backdrop === 'gradient') target.setAttribute('data-backdrop', 'gradient')
   else target.removeAttribute('data-backdrop')
-  if (accent === 'teal') target.removeAttribute('data-accent')
+  if (accent === 'amber') target.removeAttribute('data-accent')
   else target.setAttribute('data-accent', accent)
 }

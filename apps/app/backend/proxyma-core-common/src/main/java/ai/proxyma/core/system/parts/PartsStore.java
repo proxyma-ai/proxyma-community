@@ -128,6 +128,30 @@ public final class PartsStore {
         write(ACTIVE, manifest);
     }
 
+    /**
+     * Puts back the {@code addon} lines of the RUNNING release as {@code published} lists them, where active.txt lost
+     * them: an updater older than add-on parts (0.42.x and before) parses the new release's manifest, skips the key it
+     * does not know and stages what it read, so the release it switches to runs with no add-on part listed - and an
+     * add-on whose engine is a part (Karaoke video) is never offered. Taken only when {@code published} is the same
+     * release - version, platform, base and every {@code part} line equal - and only active.txt is written: the
+     * rollback (previous.txt) stays as it is.
+     *
+     * @return whether active.txt was rewritten
+     */
+    public boolean takeAddonsOf(PartsManifest published) throws IOException {
+        Optional<PartsManifest> current = active();
+        if (current.isEmpty()) return false;
+        PartsManifest running = current.get();
+        if (!running.version().equals(published.version()) || !running.platform().equals(published.platform())
+                || !java.util.Objects.equals(running.base(), published.base()) || !running.parts().equals(published.parts())
+                || running.addons().equals(published.addons())) {
+            return false;
+        }
+        write(ACTIVE, new PartsManifest(running.version(), running.platform(), running.base(), running.parts(),
+                published.addons()));
+        return true;
+    }
+
     /** Records a fully downloaded release for the launcher to switch to at the next restart. */
     public void stage(PartsManifest manifest) throws IOException {
         List<PartsManifest.Part> missing = missing(manifest);

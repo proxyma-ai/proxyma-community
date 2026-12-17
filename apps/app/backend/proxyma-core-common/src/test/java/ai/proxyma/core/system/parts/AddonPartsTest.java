@@ -148,6 +148,35 @@ class AddonPartsTest {
         assertThrows(IOException.class, () -> parts.install("karaoke-engine", (p, d, t) -> {}, () -> false));
     }
 
+    @Test
+    @DisplayName("a release an older updater staged without its addon lines takes them back from its published manifest, and only from that release")
+    void addonLinesTakenBack(@TempDir Path tmp) throws Exception {
+        PartsStore store = new PartsStore(tmp);
+        List<PartsManifest.Part> every = List.of(part("app", "1111111111111111"));
+        PartsManifest published = new PartsManifest("0.43.0", "windows-x64", BASE, every,
+                List.of(part("karaoke-engine", "2222222222222222")));
+        PartsManifest older = new PartsManifest("0.42.7", "windows-x64", BASE, List.of(part("app", "0000000000000000")));
+        // What 0.42.7's updater staged and its launcher switched to: the same release read without its addon line.
+        PartsManifest stagedByAnOlderReader = PartsManifest.parse(published.format().replace("addon ", "future-key "));
+        store.activate(older);
+        store.activate(stagedByAnOlderReader);
+        AddonParts parts = new AddonParts(store, null);
+        assertTrue(parts.listed("karaoke-engine").isEmpty(), "the 0.43.0 feedback's state");
+
+        // Another release, another platform or other parts lend nothing.
+        assertFalse(store.takeAddonsOf(new PartsManifest("0.43.1", "windows-x64", BASE, every, published.addons())));
+        assertFalse(store.takeAddonsOf(new PartsManifest("0.43.0", "linux-x64", BASE, every, published.addons())));
+        assertFalse(store.takeAddonsOf(new PartsManifest("0.43.0", "windows-x64", BASE,
+                List.of(part("app", "9999999999999999")), published.addons())));
+        assertTrue(parts.listed("karaoke-engine").isEmpty());
+
+        assertTrue(store.takeAddonsOf(published));
+        assertEquals(published, store.active().orElseThrow());
+        assertTrue(parts.listed("karaoke-engine").isPresent(), "the add-on's engine is listed again");
+        assertEquals("0.42.7", store.previous().orElseThrow().version(), "the rollback was touched");
+        assertFalse(store.takeAddonsOf(published), "written again with nothing to change");
+    }
+
     // -- Helpers ---------------------------------------------------------------
 
     private static PartsManifest.Part part(String name, String id) {

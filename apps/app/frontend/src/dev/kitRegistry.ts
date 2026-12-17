@@ -4295,7 +4295,7 @@ export const KIT_REGISTRY: KitEntry[] = [
       { name: 'icon', type: 'ComponentType<{ size?: number | string; className?: string }>', default: "tone === 'danger' ? Trash2 : AlertTriangle", note: 'The glyph.' },
     ],
     related: ['DialogShell', 'InlineConfirm', 'DialogNotice'],
-    specimens: ['The confirmation'],
+    specimens: ['The confirmation', 'A warning, each line a place with its mark'],
   },
   {
     name: 'Modal',

@@ -98,11 +98,11 @@ function runLook(stored: Record<string, string | null>) {
 
 test('the script stamps the background and the accent as applyLook does', () => {
   for (const b of [null, '', 'flat', 'gradient', 'neon']) {
-    for (const a of [null, '', 'teal', ...ACCENT_PREFERENCES, 'neon']) {
+    for (const a of [null, '', 'amber', ...ACCENT_PREFERENCES, 'neon']) {
       const got = runLook({ b, a })
       assert.equal(got.backdrop, parseBackdrop(b) === 'gradient' ? 'gradient' : null, `${b} ${a}`)
       const accent = parseAccent(a)
-      assert.equal(got.accent, accent === 'teal' ? null : accent, `${b} ${a}`)
+      assert.equal(got.accent, accent === 'amber' ? null : accent, `${b} ${a}`)
     }
   }
 })

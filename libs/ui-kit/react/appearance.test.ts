@@ -78,19 +78,21 @@ test('a background reads back as itself, and anything else is flat', () => {
   for (const v of [null, undefined, '', 'flat', 'Gradient', 'mesh']) assert.equal(parseBackdrop(v), 'flat')
 })
 
-test('every accent reads back as itself, anything else is teal, and each has a swatch', () => {
+test('every accent reads back as itself, anything else is amber, and each has a swatch', () => {
   for (const a of ACCENT_PREFERENCES) {
     assert.equal(parseAccent(a), a)
     assert.match(ACCENT_SWATCH[a], /^#[0-9a-f]{6}$/)
   }
-  for (const v of [null, undefined, '', 'Blue', 'purple']) assert.equal(parseAccent(v), 'teal')
+  for (const v of [null, undefined, '', 'Blue', 'purple']) assert.equal(parseAccent(v), 'amber')
 })
 
 test('the defaults stamp nothing; anything else is one attribute each', () => {
   const attrs = new Map<string, string>([['data-backdrop', 'gradient'], ['data-accent', 'rose']])
   const target = { setAttribute: (n: string, v: string) => { attrs.set(n, v) }, removeAttribute: (n: string) => { attrs.delete(n) } }
-  applyLook(target, 'flat', 'teal')
+  applyLook(target, 'flat', 'amber')
   assert.equal(attrs.size, 0)
+  applyLook(target, 'flat', 'teal')
+  assert.equal(attrs.get('data-accent'), 'teal')
   applyLook(target, 'gradient', 'violet')
   assert.equal(attrs.get('data-backdrop'), 'gradient')
   assert.equal(attrs.get('data-accent'), 'violet')

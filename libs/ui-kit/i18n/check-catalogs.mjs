@@ -518,11 +518,24 @@ const DYNAMIC = [
   },
   // The scenes (src/components/scenes): the sentences a turn says, as top-level consts, and the
   // rows a log or a thread draws from a const array.
-  ...['AnswerPart', 'ApprovalScene', 'GuardrailCatchScene', 'ProvidersScene', 'YouTubeApprovalPart'].map((scene) => ({
+  ...['AnswerPart', 'ApprovalScene', 'GuardrailCatchScene', 'YouTubeApprovalPart'].map((scene) => ({
     app: 'apps/landing',
     file: `apps/landing/src/components/scenes/${scene}.tsx`,
-    pattern: /^const (?:QUESTION|ANSWER|COMMENT|REPLY|VIDEO|DONE_LINE|PROVIDERS_DESCRIPTION) = (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/gm,
+    pattern: /^const (?:QUESTION|ANSWER|COMMENT|REPLY|VIDEO|DONE_LINE|REQUEST|PAGE_BODY|DONE) = (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/gm,
   })),
+  // The YouTube channel scene (YouTubeChannelScene): its arriving reply's words and the assistant's activity line at each
+  // beat. `viewer` is a handle and stays as written.
+  {
+    app: 'apps/landing',
+    file: 'apps/landing/src/components/scenes/YouTubeChannelScene.tsx',
+    pattern: prop('comment', 'video', 'tag', 'ago', 'draft', 'activity'),
+  },
+  // The hero's six features (HeroSection's HERO_FEATURES), each a `title`.
+  {
+    app: 'apps/landing',
+    file: 'apps/landing/src/components/sections/HeroSection.tsx',
+    pattern: prop('title'),
+  },
   {
     app: 'apps/landing',
     file: 'apps/landing/src/components/scenes/GuardrailCatchScene.tsx',

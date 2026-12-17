@@ -9,13 +9,12 @@ import { ProxymaIcon } from './ProxymaIcon'
  * THE DESKTOP SPLASH, INSIDE THE WINDOW - for Proxyma itself restarting, quitting and stopped.
  *
  * A CARD, since 2026-10-10 (maintainer's request: "use the same modal size as startup, don't show it
- * the whole page"). It was the whole page for a day. Until 2026-10-31 it drew what SplashWindow.java
- * drew, where it drew it; that day the launcher's window became 880 x 580 with the slides
- * (SplashSlides), and this card kept the earlier 440 x 260 composition - a restart takes seconds over
- * the app's own page. What the two still share is the corner (10px, the kit's surface corner, which
- * SplashWindow.RADIUS follows since 2026-12-06), the mark's turn and the bar's wave. Whether the card
- * should follow the launcher again - its size, or its palette, which is always Dark where this card
- * takes the reader's appearance - is the maintainer's call (the UI review, 2026-12-06). Its geometry:
+ * the whole page"). It was the whole page for a day. It draws what SplashWindow.java draws, where it
+ * draws it: from 2026-10-31 the launcher's window was 880 x 580 and played scenes of the app, and on
+ * 2026-12-17 the maintainer chose a calm splash with no scenes ("mark, name, one line that changes with
+ * the phase, the progress bar. No app redrawn at all"), so the launcher's window took this card's size
+ * and composition again and the two are one design. The one difference is the palette: the launcher's
+ * window is always Dark, where this card takes the reader's appearance. Its geometry:
  *
  *   - 440 x 260, `rounded-lg`, a 1px hairline, on what floats NEARLY SOLID
  *     (`float-dialog`, as a dialog is since 2026-12-06: at the glass's 74% over the dark scrim the card

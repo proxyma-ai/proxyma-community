@@ -198,7 +198,7 @@
   --warning-solid: 180 83 9;
   --on-status:     255 255 255;
   /* A recorder's record dot and arm button: pure red, as on every recorder (the maintainer, 2026-12-04: "Use pure red").
-     Mode-invariant, an icon and never text. */
+     Mode-invariant. An icon, and the words of why a karaoke song failed (the maintainer, 2026-12-18: "Use pure red"). */
   --record:        255 0 0;
 
   /* The knob of a switch: white in every appearance, on the brand fill or on the line. */
@@ -523,8 +523,11 @@
 /* --- ACCENT COLORS (the maintainer, 2026-11-09: "allow the user to select the accent color as well") ---
    `data-accent` on <html> (appearance.ts `applyLook`, the pre-paint script) swaps the brand ramp the
    whole kit draws its accent from - every `--p*` step, and the brand tokens and the sheet's light that
-   the blocks above write as literals - for another hue. Teal, Proxyma's own, is the blocks above and
-   stamps nothing. The ramps are Tailwind's blue, violet, emerald, amber and rose; the brand tokens take
+   the blocks above write as literals - for another hue. AMBER IS THE DEFAULT since 2026-12-17 (the maintainer:
+   "Use amber color as the accent color, the default color for Proxyma"): its block also applies when no accent is
+   stamped (`:not([data-accent])`), so a page with no script run paints amber. Teal, Proxyma's accent until then,
+   is the literals of the blocks above and applies only when stamped (`data-accent="teal"`), which no other block
+   matches. The ramps are Tailwind's blue, violet, emerald, amber and rose; the brand tokens take
    the same steps teal does (Light: solid p900, legible p800, accent p700; Dark: solid p700, legible and
    accent-legible p300, accent p400), and every one keeps AA where teal's does - white on each solid
    is 5.0:1 or more (amber's p700 the least), each legible ink 6:1 or more on its card. The mark is
@@ -559,12 +562,14 @@
   --brand-solid: 4 120 87; --brand-accent: 52 211 153; --brand-legible: 110 231 183; --brand-accent-legible: 110 231 183;
   --sheet-accent: 4 120 87;
 }
+:root:not([data-accent]),
 :root[data-accent='amber'] {
   --p50: 255 251 235; --p100: 254 243 199; --p200: 253 230 138; --p300: 252 211 77; --p400: 251 191 36; --p500: 245 158 11;
   --p600: 217 119 6; --p700: 180 83 9; --p800: 146 64 14; --p900: 120 53 15; --p950: 69 26 3;
   --brand-solid: 120 53 15; --brand-accent: 180 83 9; --brand-legible: 146 64 14; --brand-accent-legible: 180 83 9;
   --sheet-accent: 217 119 6;
 }
+:root:not([data-accent])[data-mode="dark"],
 :root[data-accent='amber'][data-mode="dark"] {
   --brand-solid: 180 83 9; --brand-accent: 251 191 36; --brand-legible: 252 211 77; --brand-accent-legible: 252 211 77;
   --sheet-accent: 180 83 9;
@@ -584,7 +589,8 @@
    with is the gradient's middle, not the flat page's #1f1f1f. */
 /* Per accent (the maintainer, 2026-11-09: the lead chat's dock "still has the teal background color" under an orange
    accent): each the gradient's middle for its own ramp - 10% of p900 over rgb(10 11 12), proxyma-primitives.css - so a
-   solid plane is the color the page around it is, whichever accent is chosen. Teal, the default, stamps no attribute. */
+   solid plane is the color the page around it is, whichever accent is chosen. Amber, the default, stamps no attribute,
+   so its line also takes `:not([data-accent])`; the bare line is teal's. */
 /* Since 2026-11-10 the page is its own layer of glass over the frame (proxyma-primitives.css, THREE LAYERS OF GLASS:
    the frame 24 at 0.4, the sheet 32 at 0.5), so the solid plane is that stack over the gradient's middle -
    20.8 + 0.3 x the middle - or a panel painted with it (the lead chat's dock) reads darker than the page beside it
@@ -593,7 +599,8 @@
 :root[data-app-shell][data-backdrop='gradient'][data-mode="dark"][data-accent='blue'] { --canvas: 24 26 28; }
 :root[data-app-shell][data-backdrop='gradient'][data-mode="dark"][data-accent='violet'] { --canvas: 26 25 29; }
 :root[data-app-shell][data-backdrop='gradient'][data-mode="dark"][data-accent='green'] { --canvas: 24 26 26; }
-:root[data-app-shell][data-backdrop='gradient'][data-mode="dark"][data-accent='amber'] { --canvas: 27 25 24; }
+:root[data-app-shell][data-backdrop='gradient'][data-mode="dark"][data-accent='amber'],
+:root[data-app-shell][data-backdrop='gradient'][data-mode="dark"]:not([data-accent]) { --canvas: 27 25 24; }
 :root[data-app-shell][data-backdrop='gradient'][data-mode="dark"][data-accent='rose'] { --canvas: 28 24 26; }
 /* ...and a card on it is GLASS you can see the gradient through (the maintainer, 2026-11-09: "Cards doesn't seem glass"):
    the flat page's 0.92 hides it. The landing site's glass fill, with a blur (proxyma-primitives.css). Not when a reader

@@ -376,10 +376,10 @@ function LightboxDemo() {
   return <><Button variant="secondary" onClick={() => setOpen(true)}>Open a lightbox</Button>{open && <Lightbox src="/favicon.svg" alt="The Proxyma mark" ariaLabel="Image" onClose={() => setOpen(false)} />}</>
 }
 
-function DialogDemo({ kind }: { kind: 'form' | 'confirm' | 'notice' | 'sheet' | 'modal' | 'shell' }) {
+function DialogDemo({ kind }: { kind: 'form' | 'confirm' | 'publish' | 'notice' | 'sheet' | 'modal' | 'shell' }) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
-  const label = { form: 'Open a form dialog', confirm: 'Open ConfirmDialog', notice: 'Open DialogNotice', sheet: 'Open a sheet (phone)', modal: 'Open Modal (a form)', shell: 'Open DialogShell (dirty)' }[kind]
+  const label = { form: 'Open a form dialog', confirm: 'Open ConfirmDialog', publish: 'Open ConfirmDialog (warning, places)', notice: 'Open DialogNotice', sheet: 'Open a sheet (phone)', modal: 'Open Modal (a form)', shell: 'Open DialogShell (dirty)' }[kind]
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>{label}</Button>
@@ -418,6 +418,14 @@ function DialogDemo({ kind }: { kind: 'form' | 'confirm' | 'notice' | 'sheet' | 
         <ConfirmDialog title="Delete this source?" description="Its documents leave the index. The site itself is not changed. Source:" subject="Product wiki"
           consequences={['80 documents are removed from search', { kept: 'Conversations keep their citations' }]}
           confirmLabel="Delete" cancelLabel="Cancel" onConfirm={close} onCancel={close} />
+      )}
+      {open && kind === 'publish' && (
+        <ConfirmDialog tone="warning" title="Publish for everyone to see?"
+          consequences={[
+            { mark: <BrandMark id="youtube" size={16} />, text: 'YouTube - the whole song, in each tone chosen' },
+            { mark: <BrandMark id="web" size={16} />, text: 'Your website - the song page' },
+          ]}
+          confirmLabel="Export and publish" cancelLabel="Cancel" onConfirm={close} onCancel={close} />
       )}
       {open && kind === 'notice' && (
         <DialogShell onClose={close} size="md" ariaLabel="Not in your plan">
@@ -1069,7 +1077,10 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
   DialogBody: [{ title: 'Padded body (static)', wide: true, render: () => <div className={box}><DialogBody><Caption>The dialog's padded body.</Caption></DialogBody></div> }],
   DialogFooter: [{ title: 'Actions with a status at the start', wide: true, render: () => <div className={box}><DialogFooter start={<InlineNotice tone="success">Reachable.</InlineNotice>}><Button variant="secondary">Cancel</Button><Button>Add</Button></DialogFooter></div> }],
   DialogNotice: [{ title: 'A warning body', render: () => <DialogDemo kind="notice" /> }],
-  ConfirmDialog: [{ title: 'The confirmation', render: () => <DialogDemo kind="confirm" /> }],
+  ConfirmDialog: [
+    { title: 'The confirmation', render: () => <DialogDemo kind="confirm" /> },
+    { title: 'A warning, each line a place with its mark', render: () => <DialogDemo kind="publish" /> },
+  ],
   Modal: [{ title: 'The whole dialog, as a form', render: () => <DialogDemo kind="modal" /> }],
   Popover: [{ title: 'A menu on a trigger', render: () => (
     <Popover placement="bottom-start" trigger={({ open, toggle, ref }) => <button ref={ref} type="button" className={buttonClass('secondary')} onClick={toggle} aria-haspopup="menu" aria-expanded={open}>Popover menu</button>}>

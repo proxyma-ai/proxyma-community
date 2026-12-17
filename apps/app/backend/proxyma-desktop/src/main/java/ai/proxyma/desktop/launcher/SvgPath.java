@@ -3,8 +3,8 @@ package ai.proxyma.desktop.launcher;
 import java.awt.geom.Path2D;
 
 /**
- * SVG path data ({@code d}) as a Java2D path, so the splash draws the app's icons from the very paths the
- * app draws them from (lucide's, and the kit's BrandMark) rather than from shapes transcribed by hand.
+ * SVG path data ({@code d}) as a Java2D path, so the splash draws the Proxyma mark from the very paths the
+ * kit's ProxymaIcon draws it from (SplashMark) rather than from shapes transcribed by hand.
  *
  * <p>Every command of the SVG grammar, absolute and relative: M L H V C S Q T A Z. An arc is turned into
  * cubic curves of at most a quarter turn each. Numbers may run together as minified paths write them

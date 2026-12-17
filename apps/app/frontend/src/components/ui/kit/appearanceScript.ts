@@ -59,11 +59,11 @@ export function appearanceInitScript(
 /**
  * The background and the accent (appearance.ts `parseBackdrop`, `parseAccent`, `applyLook`), read from
  * their own keys and stamped before the first paint, so a reader who chose Gradient or Violet never
- * sees a frame of flat teal. The accents are listed here as in ACCENT_PREFERENCES - the test holds the
+ * sees a frame of amber, the default that stamps nothing. The accents are listed here as in ACCENT_PREFERENCES - the test holds the
  * two together.
  */
 function lookPart(backdropKey: string, accentKey: string): string {
-  const accents = JSON.stringify(['blue', 'violet', 'green', 'amber', 'rose'])
+  const accents = JSON.stringify(['teal', 'blue', 'violet', 'green', 'rose'])
   return `var lb=null,la=null;try{lb=localStorage.getItem(${JSON.stringify(backdropKey)});la=localStorage.getItem(${JSON.stringify(accentKey)})}catch(e){}`
     + `var lr=document.documentElement;if(lb==='gradient')lr.setAttribute('data-backdrop','gradient');`
     + `if(${accents}.indexOf(la)>=0)lr.setAttribute('data-accent',la);`

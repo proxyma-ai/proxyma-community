@@ -410,8 +410,15 @@ export function DialogNotice({ children, title, detail, action, icon: Icon = Ale
 }
 
 /** A consequence line that says what is kept, not lost. */
-function isKept(c: ReactNode | { kept: ReactNode }): c is { kept: ReactNode } {
+/** One line of a ConfirmDialog's list: what is lost, what is KEPT, or where something goes with its own mark. */
+export type Consequence = ReactNode | { kept: ReactNode } | { mark: ReactNode; text: ReactNode }
+
+function isKept(c: Consequence): c is { kept: ReactNode } {
   return typeof c === 'object' && c !== null && !isValidElement(c) && !Array.isArray(c) && 'kept' in c
+}
+
+function isMarked(c: Consequence): c is { mark: ReactNode; text: ReactNode } {
+  return typeof c === 'object' && c !== null && !isValidElement(c) && !Array.isArray(c) && 'mark' in c
 }
 
 export interface ConfirmDialogProps {
@@ -421,9 +428,11 @@ export interface ConfirmDialogProps {
   /**
    * What will be lost, one item a line, its bullet in the tone's ink. A line that says what is KEPT ("your files on disk are
    * not touched") is `{ kept: ... }`, drawn with a neutral bullet: a red bullet on a reassurance read as one more loss (the UI
-   * review, 2026-12-06).
+   * review, 2026-12-06). A line about a PLACE ("YouTube - the whole song") is `{ mark, text }`, drawn with that place's own
+   * mark in the bullet's stead (the maintainer, 2026-12-17, of the publish confirmation's dots: "Use connector icon") - the
+   * kit's BrandMark, 16px, in the line's ink.
    */
-  consequences?: (ReactNode | { kept: ReactNode })[]
+  consequences?: Consequence[]
   confirmLabel: string
   cancelLabel: string
   /** Shown on the confirm button while `pending`. */
@@ -482,6 +491,14 @@ export function ConfirmDialog({
         {consequences && consequences.length > 0 && (
           <ul className="mt-3 space-y-2 text-left self-stretch">
             {consequences.map((c, i) => {
+              if (isMarked(c)) {
+                return (
+                  <li key={i} className="flex items-start gap-2 text-xs text-ink-secondary">
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center text-ink-primary" aria-hidden="true">{c.mark}</span>
+                    <span>{c.text}</span>
+                  </li>
+                )
+              }
               const kept = isKept(c)
               return (
                 <li key={i} className="flex items-start gap-2 text-xs text-ink-secondary">

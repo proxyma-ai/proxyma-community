@@ -489,7 +489,6 @@ export const SERVER_MESSAGES: readonly string[] = [
   'No fan-out of yours with id {0}.',
   'No fan-out or deliberation of yours with id {0}.',
   'No folder was chosen - pick the folder you want indexed.',
-  'No icon named {0}',
   'No memory entry with id {0}',
   'No model is configured for role {0} - callers that can run without one must ask isAvailable() first.',
   'No network share account is configured for this source\'s owner',
