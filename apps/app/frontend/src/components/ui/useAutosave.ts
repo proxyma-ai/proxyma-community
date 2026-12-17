@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useToastStore } from '@/store/toastStore'
 import { withReason } from '@/services/apiError'
 import {
-  SAVE_IDLE, SAVED_SHOWN_MS, createSaveQueue, saveSettled, saveStarted, saveWord, type SaveQueue, type SaveStatus,
+  SAVE_IDLE, SAVED_SHOWN_MS, createSaveQueue, saveSettled, saveStarted, saveWord, type SaveQueue, type SaveState,
   type SaveWord,
-} from './autosave'
+} from './kit'
 
 /**
  * An existing item edited field by field (autosave.ts): `value` is what the dialog shows - the item as
@@ -32,7 +32,7 @@ export function useAutosave<T extends object>(
   const queue = useRef<SaveQueue<T> | null>(null)
   const [value, setValue] = useState<T | undefined>(base)
   const [busy, setBusy] = useState(false)
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>(SAVE_IDLE)
+  const [saveStatus, setSaveStatus] = useState<SaveState>(SAVE_IDLE)
   // Re-renders once "Saved." has been up for its moment, so it goes.
   const [, setExpired] = useState(0)
   useEffect(() => {

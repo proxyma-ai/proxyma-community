@@ -21,10 +21,10 @@ test('every export of the kit has its anchor in the committed guideline', () => 
 
 test('every component is drawn, not only named', () => {
   for (const e of kitExports(REPO).filter(x => x.kind === 'component')) {
-    const at = HTML.indexOf(`<h3 id="${e.name}">`)
+    const at = HTML.indexOf(`<h4 id="${e.name}">`)
     assert.ok(at >= 0, `${e.name} has no section`)
-    const next = HTML.indexOf('<h3 id="', at + 1)
-    const section = HTML.slice(at, next < 0 ? undefined : next)
+    const next = HTML.slice(at + 1).search(/<h[234] id="/)
+    const section = HTML.slice(at, next < 0 ? undefined : at + 1 + next)
     assert.ok(section.includes('class="kit '), `${e.name}'s section has no rendered specimen`)
   }
 })

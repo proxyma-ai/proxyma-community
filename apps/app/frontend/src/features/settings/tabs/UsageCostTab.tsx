@@ -1,5 +1,5 @@
-import { Button, SettingsSections } from '@/components/ui/kit'
-import { SignpostSection } from '../pages/shared'
+import { Button, SettingsSection, SettingsSections } from '@/components/ui/kit'
+import { SignpostRow } from '../pages/shared'
 import { edition } from '@settings-pages'
 import type { OpenTab } from '../pages/types'
 import { useTranslation } from '@/i18n'
@@ -52,28 +52,32 @@ import type { TabProps } from '../pages/shared'
 export function UsageCostTab({ trackChange, pending, onOpenTab }: TabProps & { onOpenTab: OpenTab }) {
   const { t } = useTranslation()
   return (
-    <SettingsSections>
+    <SettingsSections intro={t('What model calls cost, and a monthly limit.')}>
       {/* LIMITS FIRST, since 2026-09-24 at the maintainer's request - the settings on this tab
           lead, and what has been spent follows as the readout they govern. Server renders a
           deployment ceiling plus the per-user allowances, desktop only the spending limit it
           actually enforces. See features/settings/pages/QuotaSection.{desktop,server}.tsx. */}
       <edition.QuotaSection trackChange={trackChange} pending={pending} />
 
-      {/* Where the spend readout went: Logs, since 2026-10-12. See SpendSection.{desktop,server}.tsx. */}
-      <edition.SpendSection onOpenTab={onOpenTab} />
+      {/* WHERE THE FIGURES AND THE RATES ARE, one group of two rows (the add-ons' grammar, 2026-12-12) - they were two
+          headings each over one link. */}
+      <SettingsSection title={t('Spending and pricing')} caption={t('Where spending is reported and model rates are set.')}>
+        {/* Where the spend readout went: Logs, since 2026-10-12. See SpendSection.{desktop,server}.tsx. */}
+        <edition.SpendSection onOpenTab={onOpenTab} />
 
-      {/* A signpost, not a second editor. Rates used to live here and someone looking for them
-          will look here first - a tab that silently lost a section reads as a regression. */}
-      <SignpostSection
-        navigates
-        title={t('Model pricing')}
-        caption={t('Set per provider. A model with no rate uses its list price or $0.')}
-        action={
-          <Button variant="hyperlink" onClick={() => onOpenTab('AI Providers')}>
-            {t('Open AI Providers')}
-          </Button>
-        }
-      />
+        {/* A signpost, not a second editor. Rates used to live here and someone looking for them
+            will look here first - a tab that silently lost a section reads as a regression. */}
+        <SignpostRow
+          navigates
+          title={t('Model pricing')}
+          caption={t('Set per provider. A model with no rate uses the list price or $0.')}
+          action={
+            <Button variant="hyperlink" onClick={() => onOpenTab('AI Providers')}>
+              {t('Open AI Providers')}
+            </Button>
+          }
+        />
+      </SettingsSection>
     </SettingsSections>
   )
 }

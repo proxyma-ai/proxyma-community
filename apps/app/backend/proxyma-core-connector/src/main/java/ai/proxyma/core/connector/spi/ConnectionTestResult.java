@@ -9,8 +9,23 @@ import java.util.Map;
  * placeholders, filled from {@code params} - the English text doubles as the page's translation
  * key, so a Vietnamese Settings page can say it in Vietnamese. A message with nothing variable is
  * its own template.
+ *
+ * <p>{@code identity} is who the connection signs in as, where the test read it and the service shows one (a YouTube
+ * channel's name, handle and picture) - null otherwise. The connection keeps it (ConnectorConnectionService.recordIdentity)
+ * and its row in Settings > Connections is drawn as that account.
  */
-public record ConnectionTestResult(boolean ok, String message, String template, Map<String, String> params) {
+public record ConnectionTestResult(boolean ok, String message, String template, Map<String, String> params,
+                                   AccountIdentity identity) {
+
+    /** A result that says nothing of the account. */
+    public ConnectionTestResult(boolean ok, String message, String template, Map<String, String> params) {
+        this(ok, message, template, params, null);
+    }
+
+    /** The same result, carrying who the connection signs in as - an empty identity is none. */
+    public ConnectionTestResult withIdentity(AccountIdentity who) {
+        return new ConnectionTestResult(ok, message, template, params, who == null || who.isEmpty() ? null : who);
+    }
 
     public static ConnectionTestResult ok(String message) {
         return new ConnectionTestResult(true, message, message, Map.of());

@@ -23,7 +23,7 @@ export function agentWorkState(status: AgentStatus): WorkState {
 export function agentStatusLabel(status: AgentStatus, t: Translate): string {
   switch (status) {
     case 'RUNNING': return t('Working')
-    case 'WAITING': return t('Waiting on its agents')
+    case 'WAITING': return t('Waiting on deployed agents')
     case 'IDLE': return t('Idle')
     case 'PAUSED': return t('Paused')
     case 'DONE': return t('Done')
@@ -42,7 +42,7 @@ export function agentStatusTitle(status: AgentStatus, reason: StopReason | null,
     case 'DEADLINE': return t('Stopped - time limit')
     case 'BUDGET': return t('Stopped - budget spent')
     case 'RUN_LIMIT': return t('Stopped - run limit reached')
-    case 'PARENT': return t('Stopped by its parent agent')
+    case 'PARENT': return t('Stopped by the parent agent')
     case 'USER': return t('Stopped by you')
     case 'RATE_LIMITED': return t('Failed - rate limited')
     default: return agentStatusLabel(status, t)
@@ -51,7 +51,7 @@ export function agentStatusTitle(status: AgentStatus, reason: StopReason | null,
 
 /** How long a deployed agent lives: until its one task is reported, or on, taking more work. */
 export function lifetimeLabel(lifetime: AgentLifetime, t: Translate): string {
-  return lifetime === 'LONG' ? t('Stays on') : t('One task')
+  return lifetime === 'LONG' ? t('Long-running') : t('One task')
 }
 
 /**
@@ -64,7 +64,7 @@ export function mainAgentStatusTitle(status: MainAgentStatus, t: Translate): str
     case 'QUESTION': return t('Waiting for your answer')
     case 'RATE_LIMITED': return t('Rate limited, waiting to retry')
     case 'WORKING': return t('Working')
-    case 'WAITING': return t('Waiting on its agents')
+    case 'WAITING': return t('Waiting on deployed agents')
     default: return t('Idle')
   }
 }

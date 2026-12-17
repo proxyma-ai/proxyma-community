@@ -18,10 +18,10 @@ export interface FilterOption<K extends string> {
  * scrollbar.
  *
  * THE SHAPE OF A TAB BAR, since 2026-10-30 (the maintainer: "should be similar to the sub menu bar
- * as the other pages"): a sunken well - a 12px track, a 4px inset - with the chosen filter a lifted
- * pill, as SubNavTabs and SegmentedControl draw it. The semantics stay a filter's: buttons with
- * `aria-pressed` in a labelled group, since nothing here is a tab panel. They were outlined chips
- * from 2026-10-14.
+ * as the other pages"): SegmentedControl's track - 8px, the control's edge, 2px in - with the chosen
+ * filter in the brand's fill, as SubNavTabs draws it (the glass kit's, since 2026-12-06; a sunken well
+ * with a lifted pill before). The semantics stay a filter's: buttons with `aria-pressed` in a labelled
+ * group, since nothing here is a tab panel. They were outlined chips from 2026-10-14.
  *
  * `wrap` lays the chips out on as many lines as they need instead: for a row in a NARROW column -
  * a list beside its detail - where the last chip would otherwise start cut off behind the fade at
@@ -37,7 +37,7 @@ export function FilterChips<K extends string>({ options, active, onChange, ariaL
 }) {
   const row = (
     <div role="group" aria-label={ariaLabel}
-      className={cn('inline-flex items-center gap-0.5 rounded-lg bg-surface-alt shadow-well p-1', wrap ? 'flex-wrap' : 'w-max')}>
+      className={cn('inline-flex items-center gap-0.5 rounded-md border border-edge bg-surface-alt p-0.5', wrap ? 'flex-wrap' : 'w-max')}>
       {options.map(o => {
         const on = o.key === active
         return (
@@ -47,13 +47,13 @@ export function FilterChips<K extends string>({ options, active, onChange, ariaL
             aria-pressed={on}
             onClick={() => onChange(o.key)}
             className={cn(
-              'shrink-0 flex items-center gap-2 whitespace-nowrap h-8 touch:h-10 px-3 rounded-md text-sm font-medium focus-ring',
-              'transition-[background-color,color,box-shadow] duration-base ease-out',
-              on ? 'bg-lift text-ink-primary shadow-card' : 'text-ink-secondary mouse:hover:text-ink-primary mouse:hover:bg-lift/50',
+              'shrink-0 flex items-center gap-1.5 whitespace-nowrap h-6 touch:h-10 px-3 rounded-sm text-xs font-medium focus-ring',
+              'transition-[background-color,color] duration-base ease-out',
+              on ? 'bg-brand-solid text-brand-on-solid' : 'text-ink-secondary mouse:hover:text-ink-primary',
             )}
           >
             <span>{o.label}</span>
-            {o.count !== undefined && <span className="text-xs font-normal text-ink-caption data-readout">{o.count}</span>}
+            {o.count !== undefined && <span className={cn('text-xs font-normal data-readout', on ? 'text-brand-on-solid/80' : 'text-ink-caption')}>{o.count}</span>}
           </button>
         )
       })}
@@ -128,10 +128,10 @@ export function ChoiceChips<K extends string>({ options, active, onChange, ariaL
  */
 export function choiceChipClass(on: boolean): string {
   return cn(
-    'inline-flex items-center gap-1.5 h-9 touch:h-tap px-3 rounded-md border bg-field text-sm font-ui whitespace-nowrap focus-ring',
+    'inline-flex items-center gap-1.5 h-7 touch:h-tap px-2.5 rounded-md border bg-surface text-sm font-ui whitespace-nowrap focus-ring',
     'transition-colors duration-fast ease-out',
     on ? 'border-brand-solid/60 text-brand-legible font-medium'
-      : 'border-line text-ink-secondary mouse:hover:border-ink-disabled mouse:hover:text-ink-primary',
+      : 'border-edge text-ink-secondary mouse:hover:border-ink-caption/60 mouse:hover:text-ink-primary',
   )
 }
 
@@ -148,7 +148,23 @@ export function FilterBar({ filters, search, children, className }: {
 }) {
   // ON A PHONE THE FILTERS AND THE SEARCH SHARE A ROW while they fit (2026-11-17: a Type chip on a line of its own, at
   // its label's width, over a search field): the chips at their own width, the search taking the rest and at least
-  // 12rem - more chips than fit leave the search a line of its own under them. From `sm` the filters over the search.
+  // 12rem - more chips than fit leave the search a line of its own under them.
+  //
+  // FROM `sm` ON ONE LINE TOO (the maintainer, 2026-12-13, of Settings > Logs: "Should be in the same line"): the chips
+  // take what the search leaves - the FilterRow puts what does not fit under More - and the search a field's width at the
+  // right. With toggles beside the search there is no room for one line: the filters over the search and the toggles.
+  if (!children) {
+    return (
+      <div className={cn('flex flex-wrap sm:flex-nowrap items-center gap-4 sm:gap-3', className)}>
+        {filters && <div className="min-w-0 max-w-full sm:flex-1">{filters}</div>}
+        {search && (
+          <div className={cn('flex-1 min-w-0 basis-48', filters ? 'sm:flex-none sm:basis-auto sm:w-64 lg:w-72' : 'sm:min-w-[16rem] sm:max-w-sm')}>
+            {search}
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     // 16px between its lines on a phone, the page header's own rhythm there (2026-11-17: "Unbalance line spacing").
     <div className={cn('flex flex-wrap items-center gap-4 sm:block sm:space-y-3', className)}>

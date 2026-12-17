@@ -108,7 +108,7 @@ final class MondaySession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("monday.com did not accept the token. Replace it in Settings > Connections.");
+                return AccessCheck.failed("monday.com did not accept the token; replace the token in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {
@@ -276,7 +276,7 @@ final class MondaySession implements ConnectorSession {
         }
         if (!missing.isEmpty()) {
             throw new ConnectorException("monday.com has no board " + String.join(", ", missing)
-                    + ", or the connection cannot see it.");
+                    + ", or the connection cannot see the board.");
         }
         return boards = out;
     }

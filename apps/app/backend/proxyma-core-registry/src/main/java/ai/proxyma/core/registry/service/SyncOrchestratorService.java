@@ -1159,7 +1159,7 @@ public class SyncOrchestratorService implements SmartLifecycle {
      * translates it.
      */
     static final String CONNECTION_DELETED_MESSAGE =
-            notice("Its connection was deleted. Choose another connection in the source's settings.");
+            notice("The source's connection was deleted; choose another connection in the source's settings.");
 
     private static String notice(String sentence) {
         return sentence;

@@ -138,7 +138,11 @@ export function menuRow(tone: MenuTone = 'default', className?: string) {
  * so 4px above the first and below the last keeps their corners off the panel's (it was
  * `first:pt-0 last:pb-0` while rows ran edge to edge, so the first and last took the panel's corner).
  */
-export function MenuGroup({ children, className, label }: { children: ReactNode; className?: string; label?: ReactNode }) {
+export function MenuGroup({ children, className, label, caption }: { children: ReactNode; className?: string } & (
+  // A heading over the rows carries its short caption (the maintainer, 2026-12-06: every section title has a short subtitle, "menus too").
+  | { label?: undefined; caption?: undefined }
+  | { label: ReactNode; caption: ReactNode }
+)) {
   return (
     <div
       role={label ? 'group' : undefined}
@@ -150,7 +154,12 @@ export function MenuGroup({ children, className, label }: { children: ReactNode;
       {/* A quiet caption over the rows - the Connect menu's categories. It is never a row and takes
           no hover, and it keeps its own top padding, since a first group's pt-0 is there for a ROW
           taking the panel's rounded corner, which a caption does not. */}
-      {label && <p className="px-4 pt-2 pb-1 text-xs font-medium text-ink-caption select-none">{label}</p>}
+      {label && (
+        <div className="px-4 pt-2 pb-1 select-none">
+          <p className="text-xs font-semibold text-ink-secondary">{label}</p>
+          <p className="mt-0.5 text-xs text-ink-caption">{caption}</p>
+        </div>
+      )}
       {children}
     </div>
   )

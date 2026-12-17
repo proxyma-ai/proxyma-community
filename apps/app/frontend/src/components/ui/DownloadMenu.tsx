@@ -66,7 +66,7 @@ export function DownloadMenu({ onDownload, more = [] }: {
           <MenuRow
             icon={<FileJson size={16} aria-hidden="true" />}
             title={t('JSON')}
-            description={t('Every field, for another program')}
+            description={t('All fields, for use in other programs')}
             onSelect={() => { close(); void run('json') }}
           />
           {more.map(m => (

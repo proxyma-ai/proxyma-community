@@ -322,7 +322,7 @@ class GitLabConnectorTest {
 
         api.on("HEAD", API + "/projects/7/repository/files/big.md").query("ref", "main").header("X-Gitlab-Size", "5000000");
         assertThatThrownBy(() -> fetch("file:7:big.md")).isInstanceOf(ConnectorException.class)
-                .hasMessage("big.md is larger than 1 MB, so it is not read as documentation.");
+                .hasMessage("big.md is not read as documentation because the file is larger than 1 MB.");
     }
 
     @Test
@@ -348,11 +348,11 @@ class GitLabConnectorTest {
             assertThat(s.verifyAccess()).isEqualTo(AccessCheck.verified());
         }
         try (ConnectorSession s = session(Map.of("path", "acme/nope"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("GitLab has no project or group acme/nope, or the token cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("GitLab has no project or group acme/nope, or the token cannot see that project or group.");
         }
         api.on("GET", API + "/projects/acme%2Flocked").status(401).json("{'message':'401 Unauthorized'}");
         try (ConnectorSession s = session(Map.of("path", "acme/locked"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("GitLab did not accept the token. Replace it in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("GitLab did not accept the token; replace the token in Settings > Connections.");
         }
     }
 
@@ -375,7 +375,7 @@ class GitLabConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("GitLab is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("GitLab is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 
@@ -489,7 +489,7 @@ class GitLabConnectorTest {
         api.on("GET", "/api/v4/user").body(page, "text/html");
         ConnectionTestResult none = connection.test(ResolvedCredentials.token(api.baseUrl() + "/acme", TOKEN), ConnectorHttp.direct());
         assertThat(none.ok()).isFalse();
-        assertThat(none.message()).isEqualTo("GitLab answered with a web page instead of its API. Check the connection's address.");
+        assertThat(none.message()).isEqualTo("GitLab answered with a web page instead of an API response; check the connection's address.");
     }
 
     @Test

@@ -34,10 +34,12 @@ export function useAuditSummary(tab: AuditTab, days: number) {
  * tab - in Settings and on Administration alike. It was `space-y-8` here, so the one component
  * looked different from the tabs around it.
  */
-export function AuditTabBody({ tab, title, caption, multiUser, summary: drawSummary, logCaption, extra }: {
+export function AuditTabBody({ tab, title, caption, tooltip, multiUser, summary: drawSummary, logCaption, extra }: {
   tab: AuditTab
   title: string
   caption?: ReactNode
+  /** The detail the one-line caption leaves out, on hovering the title (SectionHeading's `tooltip`). */
+  tooltip?: ReactNode
   multiUser: boolean
   summary?: (data: NonNullable<ReturnType<typeof useAuditSummary>['data']>, days: number) => ReactNode
   logCaption: string
@@ -54,7 +56,7 @@ export function AuditTabBody({ tab, title, caption, multiUser, summary: drawSumm
   return (
     <>
       <section className="space-y-6">
-        <SectionHeading flush caption={caption} action={<PeriodSelect days={days} onChange={setDays} />}>
+        <SectionHeading flush caption={caption} tooltip={tooltip} action={<PeriodSelect days={days} onChange={setDays} />}>
           {title}
         </SectionHeading>
         <Presence show={isError}>
@@ -85,6 +87,8 @@ export function AuditTabBody({ tab, title, caption, multiUser, summary: drawSumm
           filters={filters}
           setFilters={setFilters}
           log={log}
+          days={days}
+          onDays={setDays}
         />
       </section>
     </>
@@ -117,8 +121,8 @@ function ClearAuditButton({ tab }: { tab: AuditTab }) {
       {confirming && (
         <ConfirmDialog
           title={t('Clear this log?')}
-          description={t('Every entry on this tab is deleted, in every period.')}
-          consequences={[t('The clear itself is recorded under Activity.')]}
+          description={t('All entries on this tab are deleted, for all periods.')}
+          consequences={[{ kept: t('Clearing the log is recorded under Activity.') }]}
           confirmLabel={t('Clear log')}
           cancelLabel={t('Cancel')}
           pendingLabel={t('Clearing...')}

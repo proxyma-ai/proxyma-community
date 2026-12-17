@@ -219,13 +219,13 @@ class SlackConnectorTest {
         Map<String, Object> fields = Map.of("channels", "#General\nleads\n#random\n#gone", "exclude", "random");
         try (ConnectorSession s = session(fields, true, Clock.systemUTC())) {
             assertThat(s.verifyAccess().detail())
-                    .isEqualTo("The Slack app cannot read #gone. Invite it to each channel with /invite, or check the names.");
+                    .isEqualTo("The Slack app cannot read #gone; invite the app to each channel with /invite, or check the channel names.");
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).extracting(ItemMetadata::getId).containsExactly(
                     "thread:C1:" + ROOT, "day:C1:2026-10-02", "day:C1:2026-10-01", "day:G7:2026-10-01");
             assertThat(listing.hasErrored()).isFalse();
             assertThat(listing.isPartial()).isTrue();
-            assertThat(listing.getPartialReason()).contains("#gone").contains("nothing of it was removed");
+            assertThat(listing.getPartialReason()).contains("#gone").contains("nothing from that channel was removed");
             assertThat(listing.getGoneItemIds()).isEmpty();
         }
         assertThat(api.requests("/conversations.history")).extracting(r -> r.param("channel")).doesNotContain("C2");
@@ -238,8 +238,8 @@ class SlackConnectorTest {
     void noChannelAtAll() {
         api.on("GET", "/users.conversations").json("{'ok':true,'channels':[]}");
         try (ConnectorSession s = session(Map.of())) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("The Slack app is not in any public channel yet. "
-                    + "Invite it to the channels to index with /invite.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("The Slack app is not in any public channel yet; invite the app to each channel to index with "
+                    + "/invite.");
         }
         api.reset();
         basics();
@@ -369,7 +369,7 @@ class SlackConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Slack is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Slack is limiting how often Proxyma can ask; the next sync will try again.");
         }
 
         // The same refusal in a 200 body says the same thing.
@@ -380,7 +380,7 @@ class SlackConnectorTest {
         try (ConnectorSession s = session(Map.of("channels", "general"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Slack is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Slack is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 
@@ -390,14 +390,13 @@ class SlackConnectorTest {
         api.on("GET", "/users.conversations").json("{'ok':false,'error':'invalid_auth'}");
         try (ConnectorSession s = session(Map.of())) {
             assertThat(s.verifyAccess().detail())
-                    .isEqualTo("Slack did not accept the token. Replace it, or sign in again, in Settings > Connections.");
+                    .isEqualTo("Slack did not accept the token; replace the token or sign in again in Settings > Connections.");
         }
         api.reset();
         basics();
         api.on("GET", "/users.conversations").json("{'ok':false,'error':'missing_scope','needed':'groups:read'}");
         try (ConnectorSession s = session(Map.of())) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("The Slack app is missing the groups:read permission. "
-                    + "Add it under OAuth & Permissions, reinstall the app, and update the token in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("The Slack app is missing the groups:read permission; add the permission under OAuth & Permissions, reinstall the app and update the token in Settings > Connections.");
         }
         api.reset();
         basics();
@@ -407,7 +406,7 @@ class SlackConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).startsWith("The Slack app is not in that channel any more.");
+            assertThat(listing.getErrorMessage()).startsWith("The Slack app is no longer in that channel");
         }
     }
 

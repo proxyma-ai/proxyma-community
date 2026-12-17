@@ -1,9 +1,12 @@
 import { Activity, CircleDot, Shapes, User, Wrench } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ChoiceFilter, cn, FilterBar, FilterRow, HScroll, InlineNotice, LIST_PAGE_SIZE, Presence, Readout, SearchInput, Select, type SortState, SortTh, TABLE_CLASS, TABLE_FLUSH, TableEmptyRow, TableSkeletonRows, TD_COMPACT, Th, THEAD_TR, TR, TR_INTERACTIVE, usePageFor,
+  ChoiceFilter, cn, ColumnMenu, FilterBar, FilterRow, InlineNotice, LIST_PAGE_SIZE, Presence, Readout, SearchInput, Select, type SortState,
+  TABLE_CLASS, TableEmptyRow, TableSkeletonRows, TD_COMPACT, THEAD_TR, TR, TR_INTERACTIVE, usePageFor, useTableColumns, RowStepper, TableCard,
+  type ColumnFilter, type ColumnSort,
 } from '@/components/ui/kit'
+import { useColumnMenuLabels } from '@/components/ui/useColumnMenuLabels'
 import { ListPager } from '@/components/ui/ListPager'
 import { keys } from '@/services/queryKeys'
 import { useTranslation, type Translate } from '@/i18n'
@@ -19,6 +22,7 @@ import {
 } from '../utils/auditLabels'
 import { argumentLabel, argumentRows } from '@/features/chat/utils/argumentRows'
 import { AuditEventDialog } from './AuditEventDialog'
+import { periodFilter } from './PeriodSelect'
 import { useDates } from '@/hooks/useDates'
 
 /**
@@ -34,7 +38,7 @@ import { useDates } from '@/hooks/useDates'
  * The filters' choices come from the tab's summary, which ignores them, so choosing one never hides
  * the others.
  */
-export function AuditEventLog({ tab, summary, multiUser, filters, setFilters, log }: {
+export function AuditEventLog({ tab, summary, multiUser, filters, setFilters, log, days, onDays }: {
   tab: AuditTab
   summary: AuditSummary | undefined
   multiUser: boolean
@@ -42,9 +46,13 @@ export function AuditEventLog({ tab, summary, multiUser, filters, setFilters, lo
   filters: EventFilters
   setFilters: (filters: EventFilters) => void
   log: AuditEventsState
+  /** The period, as the heading's PeriodSelect holds it - the When column's filter. */
+  days: number
+  onDays: (days: number) => void
 }) {
   const { t } = useTranslation()
   const [openId, setOpenId] = useState<string | null>(null)
+  const menuLabels = useColumnMenuLabels()
 
   const filtered = !!(filters.text.trim() || filters.action || filters.outcome || filters.target
     || filters.actor || filters.category)
@@ -54,14 +62,46 @@ export function AuditEventLog({ tab, summary, multiUser, filters, setFilters, lo
       ? { key, dir: filters.sort.dir === 'desc' ? 'asc' : 'desc' }
       : { key, dir: key === 'time' || key === 'duration' ? 'desc' : 'asc' },
   })
-  const sortTh = (key: EventSortKey, label: string, align?: 'right') => (
-    <SortTh compact wrap label={label} sortKey={key} sort={filters.sort} onSort={sortBy} align={align} />
-  )
-
-  const columns = COLUMNS[tab].filter(c => c !== 'who' || multiUser)
   const actionOptions = (summary?.byAction ?? [])
     .filter(a => !filters.category || a.category === filters.category)
   const categories = ACTIVITY_CATEGORIES.filter(c => multiUser ? !LOCAL_ONLY_CATEGORIES.has(c) : !SERVER_ONLY_CATEGORIES.has(c))
+
+  // THE HEADERS' MENUS (the maintainer, 2026-12-13): each column sorts, filters, pins and hides from a chevron beside its
+  // name. The sort and the filters are the SAME state as the chips and the search - the server's, since the log is paged -
+  // and only which columns are hidden or pinned is kept in this browser, per tab.
+  const defs = useMemo(() => COLUMNS[tab].filter(c => c !== 'who' || multiUser).map(c => ({ id: c, label: t(COLUMN_LABEL[c]), fixed: c === 'when' })), [tab, multiUser, t])
+  const table = useTableColumns(`proxyma-audit-columns-${tab}`, defs)
+  const columns = table.order as Column[]
+  const sortOf = (c: Column): ColumnSort => {
+    const key = SORT_KEY[c]
+    return {
+      dir: filters.sort.key === key ? filters.sort.dir : null,
+      onSort: dir => setFilters({ ...filters, sort: dir ? { key, dir } : NO_EVENT_FILTERS.sort }),
+      onToggle: () => sortBy(key),
+    }
+  }
+  // One value at a time, as the chip and the server take it.
+  const one = (value: string, options: { value: string; label: string; count?: number }[], set: (v: string) => void): ColumnFilter => ({
+    kind: 'choices', options, chosen: value ? [value] : [], onChange: v => set(v[0] ?? ''),
+  })
+  const filterOf = (c: Column): ColumnFilter | undefined => {
+    switch (c) {
+      case 'when': return periodFilter(days, onDays, t)
+      case 'tool': return one(filters.target, (summary?.byTarget ?? []).map(g => ({ value: g.target, label: toolDisplayName(g.target, t), count: g.count })),
+        target => setFilters({ ...filters, target }))
+      case 'check':
+      case 'event': return one(filters.action, actionOptions.map(a => ({ value: a.action, label: actionLabel(a.action, t), count: a.count })),
+        action => setFilters({ ...filters, action }))
+      case 'category': return tab === 'ACTIVITY'
+        ? one(filters.category, categories.map(k => ({ value: k, label: categoryLabel(k, t) })), category => setFilters({ ...filters, category, action: '' }))
+        : undefined
+      case 'who': return one(filters.actor, (summary?.byActor ?? []).map(a => ({ value: a.actorId, label: actorText(a.actorKind, a.actorId, a.actorName, t), count: a.count })),
+        actor => setFilters({ ...filters, actor }))
+      case 'outcome': return one(filters.outcome, Object.entries(summary?.byOutcome ?? {}).map(([o, n]) => ({ value: o, label: outcomeLabel(o, t), count: n })),
+        outcome => setFilters({ ...filters, outcome }))
+      default: return undefined
+    }
+  }
 
   return (
     <>
@@ -184,24 +224,14 @@ export function AuditEventLog({ tab, summary, multiUser, filters, setFilters, lo
         )}
       />
 
-      <HScroll>
-        <table className={cn(TABLE_CLASS, TABLE_FLUSH)}>
+      <TableCard flush>
+        <table ref={table.tableRef} className={cn(TABLE_CLASS, table.tableClass)}>
           <thead>
             <tr className={THEAD_TR}>
-              {columns.map(c => {
-                switch (c) {
-                  case 'when': return <Fragment key={c}>{sortTh('time', t('When'))}</Fragment>
-                  case 'tool': return <Fragment key={c}>{sortTh('target', t('Tool'))}</Fragment>
-                  case 'check': return <Fragment key={c}>{sortTh('action', t('Check'))}</Fragment>
-                  case 'fired': return <Fragment key={c}>{sortTh('target', t('What fired'))}</Fragment>
-                  case 'event': return <Fragment key={c}>{sortTh('action', t('Event'))}</Fragment>
-                  case 'category': return <Fragment key={c}>{sortTh('category', t('Category'))}</Fragment>
-                  case 'who': return <Fragment key={c}>{sortTh('actor', t('Who'))}</Fragment>
-                  case 'outcome': return <Fragment key={c}>{sortTh('outcome', t('Outcome'))}</Fragment>
-                  case 'duration': return <Fragment key={c}>{sortTh('duration', t('Took'), 'right')}</Fragment>
-                  default: return <Th key={c} compact />
-                }
-              })}
+              {columns.map(c => (
+                <ColumnMenu key={table.cellKey(c)} id={c} label={t(COLUMN_LABEL[c])} compact wrap align={c === 'duration' ? 'right' : 'left'}
+                  sort={sortOf(c)} filter={filterOf(c)} table={table} labels={menuLabels} />
+              ))}
             </tr>
           </thead>
           <tbody className={cn('transition-opacity', log.stale && 'opacity-50')}>
@@ -209,7 +239,7 @@ export function AuditEventLog({ tab, summary, multiUser, filters, setFilters, lo
               <TableSkeletonRows compact rows={5} columns={columns.map(() => 'w-20')} />
             ) : log.items.length === 0 ? (
               <TableEmptyRow colSpan={columns.length}>
-                {filtered ? t('No entries in this period match.') : t('Nothing was recorded in this period.')}
+                {filtered ? t('No matching entries in this period.') : t('Nothing was recorded in this period.')}
               </TableEmptyRow>
             ) : log.items.map(row => (
               <tr
@@ -219,12 +249,12 @@ export function AuditEventLog({ tab, summary, multiUser, filters, setFilters, lo
                 onClick={() => setOpenId(row.id)}
                 onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(row.id) } }}
               >
-                {columns.map(c => <Cell key={c} column={c} row={row} t={t} />)}
+                {columns.map(c => <Cell key={table.cellKey(c)} column={c} row={row} t={t} cell={table.cellProps(c)} />)}
               </tr>
             ))}
           </tbody>
         </table>
-      </HScroll>
+      </TableCard>
 
       <Presence show={log.error != null}>
         <InlineNotice tone="danger" className="mt-3">{withReason(t('Could not load the log'), log.error)}</InlineNotice>
@@ -236,7 +266,11 @@ export function AuditEventLog({ tab, summary, multiUser, filters, setFilters, lo
         countText={t('1 entry|{count} entries', { count: log.totalItems })}
       />
 
-      {openId && <AuditEventDialog id={openId} multiUser={multiUser} onClose={() => setOpenId(null)} />}
+      {openId && (
+        <AuditEventDialog id={openId} multiUser={multiUser} onClose={() => setOpenId(null)}
+          stepper={<RowStepper ids={log.items.map(r => r.id)} current={openId} onGo={setOpenId}
+            labels={{ previous: t('Previous entry'), next: t('Next entry'), place: (n, of) => t('{n} of {of}', { n, of }) }} />} />
+      )}
     </>
   )
 }
@@ -267,6 +301,16 @@ export function exportQuery(q: Omit<AuditEventsQuery, 'page'>): Omit<AuditEvents
 
 type Column = 'when' | 'tool' | 'check' | 'fired' | 'event' | 'category' | 'who' | 'outcome' | 'duration'
 
+// Each column's heading, a catalog key - translated where it is drawn.
+const COLUMN_LABEL: Record<Column, string> = {
+  when: 'When', tool: 'Tool', check: 'Check', fired: 'Triggered rules', event: 'Event', category: 'Category', who: 'Who', outcome: 'Outcome', duration: 'Duration',
+}
+
+// What a column sorts by on the server (AuditController's whitelisted sort keys).
+const SORT_KEY: Record<Column, EventSortKey> = {
+  when: 'time', tool: 'target', check: 'action', fired: 'target', event: 'action', category: 'category', who: 'actor', outcome: 'outcome', duration: 'duration',
+}
+
 const COLUMNS: Record<AuditTab, Column[]> = {
   TOOL: ['when', 'tool', 'who', 'outcome', 'duration'],
   GUARDRAIL: ['when', 'check', 'outcome', 'fired', 'who', 'duration'],
@@ -281,20 +325,24 @@ const TONE_CLASS = {
   neutral: 'text-ink-caption',
 } as const
 
-function Cell({ column, row, t }: { column: Column; row: AuditEventRow; t: Translate }) {
+// A cell's place among the pinned columns and its motion (useTableColumns' cellProps).
+type CellProps = { className?: string; 'data-pin'?: string; 'data-pin-last'?: string }
+
+function Cell({ column, row, t, cell }: { column: Column; row: AuditEventRow; t: Translate; cell: CellProps }) {
   const dates = useDates()
+  const { className: motion, ...pin } = cell
   switch (column) {
     case 'when':
       // The row's name on a phone, as in the call log: the date over the time.
       return (
-        <td className={cn(TD_COMPACT, 'text-ink-caption whitespace-nowrap data-readout align-top')}>
+        <td {...pin} className={cn(TD_COMPACT, motion, 'text-ink-caption whitespace-nowrap data-readout align-top')}>
           <span className="sm:block">{dates.date(row.at)}</span>{' '}
           <span className="sm:block">{dates.time(row.at)}</span>
         </td>
       )
     case 'tool':
       return (
-        <td data-label={t('Tool')} className={cn(TD_COMPACT, 'align-top min-w-0')}>
+        <td {...pin} data-label={t('Tool')} className={cn(TD_COMPACT, motion, 'align-top min-w-0')}>
           <span>
             <span className="block text-ink-primary">{row.target ? toolDisplayName(row.target, t) : '-'}</span>
             {row.summary && <span className={SUMMARY}>{argumentsText(row.summary)}</span>}
@@ -302,12 +350,12 @@ function Cell({ column, row, t }: { column: Column; row: AuditEventRow; t: Trans
         </td>
       )
     case 'check':
-      return <td data-label={t('Check')} className={cn(TD_COMPACT, 'text-ink-secondary align-top whitespace-nowrap')}>{actionLabel(row.action, t)}</td>
+      return <td {...pin} data-label={t('Check')} className={cn(TD_COMPACT, motion, 'text-ink-secondary align-top whitespace-nowrap')}>{actionLabel(row.action, t)}</td>
     case 'fired':
-      return <td data-label={t('What fired')} className={cn(TD_COMPACT, 'text-ink-secondary align-top')}>{row.target ? guardrailCategoryLabel(row.target, t) : '-'}</td>
+      return <td {...pin} data-label={t('Triggered rules')} className={cn(TD_COMPACT, motion, 'text-ink-secondary align-top')}>{row.target ? guardrailCategoryLabel(row.target, t) : '-'}</td>
     case 'event':
       return (
-        <td data-label={t('Event')} className={cn(TD_COMPACT, 'align-top min-w-0')}>
+        <td {...pin} data-label={t('Event')} className={cn(TD_COMPACT, motion, 'align-top min-w-0')}>
           <span>
             <span className="block text-ink-primary">{actionLabel(row.action, t)}</span>
             {summaryText(row, t) && <span className={SUMMARY}>{summaryText(row, t)}</span>}
@@ -315,22 +363,22 @@ function Cell({ column, row, t }: { column: Column; row: AuditEventRow; t: Trans
         </td>
       )
     case 'category':
-      return <td data-label={t('Category')} className={cn(TD_COMPACT, 'text-ink-secondary align-top whitespace-nowrap')}>{categoryLabel(row.category, t)}</td>
+      return <td {...pin} data-label={t('Category')} className={cn(TD_COMPACT, motion, 'text-ink-secondary align-top whitespace-nowrap')}>{categoryLabel(row.category, t)}</td>
     case 'who':
       return (
-        <td data-label={t('Who')} className={cn(TD_COMPACT, 'text-ink-caption align-top truncate max-w-56')}>
+        <td {...pin} data-label={t('Who')} className={cn(TD_COMPACT, motion, 'text-ink-caption align-top truncate max-w-56')}>
           {actorText(row.actorKind, row.actorId, row.actorName, t)}
         </td>
       )
     case 'outcome':
       return (
-        <td data-label={t('Outcome')} className={cn(TD_COMPACT, 'align-top whitespace-nowrap', TONE_CLASS[outcomeTone(row.outcome)])}>
+        <td {...pin} data-label={t('Outcome')} className={cn(TD_COMPACT, motion, 'align-top whitespace-nowrap', TONE_CLASS[outcomeTone(row.outcome)])}>
           {outcomeLabel(row.outcome, t)}
         </td>
       )
     case 'duration':
       return (
-        <td data-label={t('Took')} className={cn(TD_COMPACT, 'text-right align-top')}>
+        <td {...pin} data-label={t('Duration')} className={cn(TD_COMPACT, motion, 'text-right align-top')}>
           <Readout tone="caption">{durationText(row.durationMs, t)}</Readout>
         </td>
       )

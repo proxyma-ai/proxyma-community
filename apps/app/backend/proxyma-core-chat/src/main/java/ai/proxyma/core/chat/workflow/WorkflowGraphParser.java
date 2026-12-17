@@ -93,8 +93,7 @@ public final class WorkflowGraphParser {
             String nodeId = str(node.get("id"), "");
             if (nodeId.isBlank()) {
                 throw new MalformedWorkflowException(
-                        "Workflow '" + id + "' has a node with no id. Every node needs one - it is "
-                                + "what bindings refer to.");
+                        "Workflow '" + id + "' has a node with no id; every node needs an id, which bindings refer to.");
             }
             NodeType type = NodeType.fromWire(str(node.get("type"), ""));
             if (type == null) {
@@ -133,7 +132,7 @@ public final class WorkflowGraphParser {
             String to = str(edge.get("to"), "");
             if (from.isBlank() || to.isBlank()) {
                 throw new MalformedWorkflowException(
-                        "Workflow '" + id + "' has an edge missing its from or to.");
+                        "Workflow '" + id + "' has an edge missing a from or to.");
             }
             edges.add(new WorkflowGraph.Edge(from, blankToNull(str(edge.get("port"), null)), to));
         }

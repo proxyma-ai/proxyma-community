@@ -43,8 +43,14 @@ public final class Addons {
      */
     public static final String KARAOKE_VIDEO = "karaoke-video";
 
+    /**
+     * Flute studio (2026-12-04): a flute heard through a processing chain made for the sao, dizi and xiao while it is
+     * played, and recorded, on Proxyma Desktop. Offered only where its engine is (StudioEngine in ee/).
+     */
+    public static final String FLUTE_STUDIO = "flute-studio";
+
     /** Every add-on there is, in display order. */
-    public static final List<String> ALL = List.of(CONSTELLATIONS, YOUTUBE_ASSISTANT, KARAOKE_VIDEO);
+    public static final List<String> ALL = List.of(CONSTELLATIONS, YOUTUBE_ASSISTANT, KARAOKE_VIDEO, FLUTE_STUDIO);
 
     /** The JWT claim. */
     public static final String CLAIM = "addons";
@@ -59,6 +65,7 @@ public final class Addons {
         if (CONSTELLATIONS.equals(name)) return "Constellations";
         if (YOUTUBE_ASSISTANT.equals(name)) return "YouTube assistant";
         if (KARAOKE_VIDEO.equals(name)) return "Karaoke video";
+        if (FLUTE_STUDIO.equals(name)) return "Flute studio";
         return name;
     }
 

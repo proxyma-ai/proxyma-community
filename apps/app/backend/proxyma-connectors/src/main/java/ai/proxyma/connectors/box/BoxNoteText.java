@@ -46,7 +46,7 @@ final class BoxNoteText {
         if (root != null && root.path("atext").path("text").isTextual()) {
             return tidy(root.path("atext").path("text").asText());
         }
-        throw new ConnectorException("Box did not give this Box Note in a form Proxyma reads, so it was not indexed.");
+        throw new ConnectorException("Box did not give this Box Note in a form Proxyma reads, so the Box Note was not indexed.");
     }
 
     // Block nodes, each ending its own line(s). `prefix` starts every line (a quote's "> ").

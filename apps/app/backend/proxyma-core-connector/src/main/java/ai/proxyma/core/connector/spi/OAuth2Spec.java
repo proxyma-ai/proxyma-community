@@ -43,12 +43,22 @@ import java.util.Map;
  * @param revokeUrl            where a grant is revoked (RFC 7009, {@code token=...}) when its connection is
  *                             deleted or signed out - Google's {@code oauth2.googleapis.com/revoke}; null
  *                             for a service that has none, whose grant is then only forgotten here
+ * @param clientIdParam        the name the client's id goes by on the authorize URL and in the token request:
+ *                             {@code client_id}, as RFC 6749 says, or TikTok's {@code client_key}
+ * @param scopeSeparator       what the requested scopes are joined with: a space, as RFC 6749 says, or a
+ *                             comma where the vendor documents that (TikTok, Facebook)
+ * @param challenge            how the PKCE challenge is written: base64url, as RFC 7636 says, or the SHA-256
+ *                             in hex, which TikTok's desktop sign-in takes and nothing else
+ * @param exchangeGrant        a grant type the first access token is exchanged with at once, at the same token
+ *                             address, for a longer-lived one - Facebook's {@code fb_exchange_token}, whose
+ *                             answer replaces the first (2026-12-16); null for none
  */
 public record OAuth2Spec(String authorizeUrl, String tokenUrl, List<String> scopes, List<String> writeScopes,
                          Map<String, String> extraAuthorizeParams, ClientAuth clientAuth, TokenBody tokenBody,
                          Map<String, String> tokenHeaders, Map<String, String> clientGrantParams,
                          boolean clientGrantScopes, List<String> grantFields, List<String> writeReplaces,
-                         String revokeUrl) {
+                         String revokeUrl, String clientIdParam, String scopeSeparator, Challenge challenge,
+                         String exchangeGrant) {
 
     public OAuth2Spec {
         scopes = scopes == null ? List.of() : List.copyOf(scopes);
@@ -61,6 +71,10 @@ public record OAuth2Spec(String authorizeUrl, String tokenUrl, List<String> scop
         grantFields = grantFields == null ? List.of() : List.copyOf(grantFields);
         writeReplaces = writeReplaces == null ? List.of() : List.copyOf(writeReplaces);
         if (revokeUrl != null && revokeUrl.isBlank()) revokeUrl = null;
+        if (clientIdParam == null || clientIdParam.isBlank()) clientIdParam = "client_id";
+        if (scopeSeparator == null || scopeSeparator.isEmpty()) scopeSeparator = " ";
+        if (challenge == null) challenge = Challenge.BASE64URL;
+        if (exchangeGrant != null && exchangeGrant.isBlank()) exchangeGrant = null;
     }
 
     /**
@@ -92,8 +106,12 @@ public record OAuth2Spec(String authorizeUrl, String tokenUrl, List<String> scop
     /** This spec at other addresses - the same service signing in at an account's or an org's own host. */
     public OAuth2Spec at(String authorize, String token) {
         return new OAuth2Spec(authorize, token, scopes, writeScopes, extraAuthorizeParams, clientAuth, tokenBody,
-                tokenHeaders, clientGrantParams, clientGrantScopes, grantFields, writeReplaces, revokeUrl);
+                tokenHeaders, clientGrantParams, clientGrantScopes, grantFields, writeReplaces, revokeUrl, clientIdParam,
+                scopeSeparator, challenge, exchangeGrant);
     }
+
+    /** How a PKCE challenge is written from its verifier's SHA-256. */
+    public enum Challenge { BASE64URL, HEX }
 
     /** {@code client_id}/{@code client_secret} in the token request's body, or as HTTP Basic. */
     public enum ClientAuth { POST, BASIC }
@@ -120,6 +138,10 @@ public record OAuth2Spec(String authorizeUrl, String tokenUrl, List<String> scop
         private final List<String> grantFields = new ArrayList<>();
         private List<String> writeReplaces = List.of();
         private String revokeUrl;
+        private String clientIdParam = "client_id";
+        private String scopeSeparator = " ";
+        private Challenge challenge = Challenge.BASE64URL;
+        private String exchangeGrant;
 
         private Builder(String authorizeUrl, String tokenUrl) {
             this.authorizeUrl = authorizeUrl;
@@ -151,9 +173,22 @@ public record OAuth2Spec(String authorizeUrl, String tokenUrl, List<String> scop
         /** Where a grant is revoked when its connection is deleted or signed out (RFC 7009). */
         public Builder revokeUrl(String value) { this.revokeUrl = value; return this; }
 
+        /** The client's id under another name than {@code client_id} (TikTok's {@code client_key}). */
+        public Builder clientIdParam(String value) { this.clientIdParam = value; return this; }
+
+        /** The requested scopes joined with another separator than a space. */
+        public Builder scopeSeparator(String value) { this.scopeSeparator = value; return this; }
+
+        /** The PKCE challenge written as the SHA-256 in hex (TikTok's desktop sign-in). */
+        public Builder hexChallenge() { this.challenge = Challenge.HEX; return this; }
+
+        /** The first access token exchanged at once with this grant type for a longer-lived one (Facebook). */
+        public Builder exchangeGrant(String value) { this.exchangeGrant = value; return this; }
+
         public OAuth2Spec build() {
             return new OAuth2Spec(authorizeUrl, tokenUrl, scopes, writeScopes, authorizeParams, clientAuth, tokenBody,
-                    tokenHeaders, clientGrantParams, clientGrantScopes, grantFields, writeReplaces, revokeUrl);
+                    tokenHeaders, clientGrantParams, clientGrantScopes, grantFields, writeReplaces, revokeUrl, clientIdParam,
+                    scopeSeparator, challenge, exchangeGrant);
         }
     }
 }

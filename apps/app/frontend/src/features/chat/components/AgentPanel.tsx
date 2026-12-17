@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ArrowUpRight, Pause, Play, Square } from 'lucide-react'
-import { Caption, IconButton, SubAgentPanel as KitAgentPanel } from '@/components/ui/kit'
+import { Caption, SubAgentPanel as KitAgentPanel, useContextMenu } from '@/components/ui/kit'
+import { agentMenuGroups } from './agentMenu'
 import { useTranslation } from '@/i18n'
 import { MarkdownRenderer } from './MarkdownRenderer'
 import { useChatStore } from '../instance/ChatInstanceContext'
@@ -85,37 +85,31 @@ export function AgentPanel({ call, conversationId, onOpenDetail }: Props) {
   const words = lifetime === 'LONG' ? `${standing} - ${lifetimeLabel(lifetime, t)}` : standing
 
   const canOpen = !!conversationId && !!childConversation && !!openTranscript
-  const actions = (canControl || canOpen) ? (
-    <>
-      {canOpen && (
-        <IconButton icon={ArrowUpRight} label={t('Open its transcript')} size="sm" onClick={() => openTranscript!(childConversation!)} />
-      )}
-      {canControl && controls.pause && (
-        <IconButton icon={Pause} label={t('Pause this agent')} size="sm" onClick={() => control(agentId!, 'pause')} disabled={held} />
-      )}
-      {canControl && controls.resume && (
-        <IconButton icon={Play} label={t('Resume this agent')} size="sm" onClick={() => control(agentId!, 'resume')} disabled={held} />
-      )}
-      {canControl && controls.stop && (
-        <IconButton icon={Square} label={t('Stop this agent')} size="sm" tone="danger" onClick={() => control(agentId!, 'stop')} disabled={held} />
-      )}
-    </>
-  ) : undefined
+  // Its controls are its menu, right-clicked anywhere on the panel or through the "..." in its header.
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: title }),
+    groups: agentMenuGroups(t, {
+      controls: canControl ? controls : null,
+      held,
+      onOpen: canOpen ? () => openTranscript!(childConversation!) : undefined,
+      onControl: action => control(agentId!, action),
+    }),
+  })
 
   return (
     // Marked with its agent's id, which the thread scrolls to when something sends the reader here.
-    <div data-agent={agentId}>
+    <div data-agent={agentId} ref={menu.ref}>
       <KitAgentPanel
         icon={toolIcon(call.toolName)}
         title={title}
         state={state}
         backgroundLabel={words}
         elapsed={elapsed}
-        actions={actions}
+        actions={menu.more ?? undefined}
         onOpenTitle={() => onOpenDetail(call)}
         open={hasBody && expanded}
         onToggle={hasBody ? () => setUserExpanded(!expanded) : undefined}
-        toggleLabels={{ show: t('Show its last report'), hide: t('Hide its last report') }}
+        toggleLabels={{ show: t("Show the agent's last report"), hide: t("Hide the agent's last report") }}
       >
         {hasBody ? (
           failure
@@ -123,6 +117,7 @@ export function AgentPanel({ call, conversationId, onOpenDetail }: Props) {
             : <MarkdownRenderer content={report ?? ''} className="prose-doc-sm text-ink-secondary break-words" />
         ) : undefined}
       </KitAgentPanel>
+      {menu.menu}
     </div>
   )
 }

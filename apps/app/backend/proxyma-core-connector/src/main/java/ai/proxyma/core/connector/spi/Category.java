@@ -18,6 +18,7 @@ public enum Category {
     CRM("CRM"),
     SUPPORT("Support"),
     MEETINGS("Meetings"),
+    SOCIAL("Social media"),
     OTHER("Other");
 
     private final String label;

@@ -103,6 +103,8 @@ const CONSTANT_FILES = [
   ...['service/AgentWorkspace.java', 'service/ConstellationAgents.java', 'service/ConstellationLinks.java',
     'service/ConstellationProjectCards.java', 'service/ConstellationProjects.java', 'controller/CxHttp.java']
     .map(file => join(ROOT, 'ee', 'backend', 'proxyma-ee-constellations', 'src', 'main', 'java', 'ai', 'proxyma', 'ee', 'constellations', ...file.split('/'))),
+  // The Karaoke song assistant's refusals of a proposal, a binding and a call (KaraokeAssistant): what its panel shows.
+  join(ROOT, 'ee', 'backend', 'proxyma-ee-karaoke', 'src', 'main', 'java', 'ai', 'proxyma', 'ee', 'karaoke', 'KaraokeAssistant.java'),
   // Key accounts' alike: no such account, read-only unlicensed, a raced write (KeyAccountGuard, KaHttp).
   ...['service/KeyAccountGuard.java', 'controller/KaHttp.java']
     .map(file => join(ROOT, 'ee', 'backend', 'proxyma-core-keyaccount', 'src', 'main', 'java', 'ai', 'proxyma', 'core', 'keyaccount', ...file.split('/'))),

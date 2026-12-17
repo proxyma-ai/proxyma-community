@@ -2141,8 +2141,12 @@ public class ApprovalInbox {
         return user == null ? "" : user;
     }
 
-    /** What a person's decision on several requests came to; {@code withdrawn}: done another way, so not made. */
-    public record Decided(int decided, int skipped, int withdrawn, List<String> reasons) {}
+    /**
+     * What a person's decision on several requests came to; {@code withdrawn}: done another way, so not made.
+     * {@code notMade}: each request not decided, by id, with why - empty for one that was no longer waiting - so the
+     * page says it on that request's row (2026-12-14, several rows decided at once).
+     */
+    public record Decided(int decided, int skipped, int withdrawn, List<String> reasons, Map<String, String> notMade) {}
 
     /**
      * Decides these requests (each checked by the caller to be the person's) as {@link #decide} does - and, for
@@ -2156,6 +2160,7 @@ public class ApprovalInbox {
         Map<String, String> done = decision == Decision.APPROVE ? doneBeforeApproval(rs) : Map.of();
         int decided = 0, skipped = 0, withdrawn = 0;
         java.util.LinkedHashSet<String> reasons = new java.util.LinkedHashSet<>();
+        Map<String, String> notMade = new LinkedHashMap<>();
         for (ToolApprovalRequest r : rs) {
             String reason = done.get(r.getId().toString());
             if (reason != null) {
@@ -2164,14 +2169,19 @@ public class ApprovalInbox {
                 if (target != null && withdrawDone(target, reason)) {
                     withdrawn++;
                     reasons.add(reason.strip());
+                    notMade.put(r.getId().toString(), reason.strip());
                     continue;
                 }
             }
             Map<String, String> edit = edits == null ? Map.of() : edits.getOrDefault(r.getId().toString(), Map.of());
-            if (decide(r, decision, note, decidedBy, edit)) decided++;
-            else skipped++;
+            if (decide(r, decision, note, decidedBy, edit)) {
+                decided++;
+            } else {
+                skipped++;
+                notMade.put(r.getId().toString(), "");
+            }
         }
-        return new Decided(decided, skipped, withdrawn, List.copyOf(reasons));
+        return new Decided(decided, skipped, withdrawn, List.copyOf(reasons), notMade);
     }
 
     // The requests among these done another way: id to the reason. Grouped by person and tool, one check each.

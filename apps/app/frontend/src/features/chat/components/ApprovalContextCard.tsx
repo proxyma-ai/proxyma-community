@@ -2,8 +2,9 @@ import { CornerLeftUp } from 'lucide-react'
 import { Fragment, createContext, useContext, type ReactNode } from 'react'
 import { ExternalLink, MetaList, Readout, ShowMore, TEXT, Tooltip, cn } from '@/components/ui/kit'
 import { useTranslation } from '@/i18n'
+import { Rich } from '@/i18n/kit'
 import {
-  approvalContextRows, commentCard, foldCommentAge, foldContextLinks,
+  approvalContextRows, commentCard, foldCommentAge, foldContextLinks, uploadsToYouTube,
   type ApprovalContext, type ApprovalContextRow, type CommentCard,
 } from '../utils/approvalContext'
 
@@ -180,24 +181,31 @@ export function ThreadLine({ card, className }: { card: CommentCard; className?:
  * line breaks; never clamped, since the kit has no "see it whole" pattern and a comment is what is being
  * answered. Exported so the Approvals page puts it on its card's header line.
  */
-export function CommentTitle({ card, className }: { card: CommentCard; className?: string }) {
+export function CommentTitle({ card, className, after }: {
+  card: CommentCard
+  className?: string
+  /** Right after the title's last word, on its line - the Approvals page's topic tags (2026-12-14). */
+  after?: ReactNode
+}) {
   const { t } = useTranslation()
   const words = <span className="whitespace-pre-line [overflow-wrap:anywhere]">{card.comment.text}</span>
+  const tail = after && <span className="inline-flex align-middle">{after}</span>
   // ON A PHONE SIX LINES AND "SHOW MORE" (the kit's ShowMore; the mobile audit, 2026-11-16): a long comment made its
   // card several screens tall. Whole from `sm`, as before.
   if (!card.comment.href) {
-    return <ShowMore more={t('Show more')} less={t('Show less')}><p className={cn(TEXT.label, 'min-w-0', className)}>{words}</p></ShowMore>
+    return <ShowMore more={t('Show more')} less={t('Show less')}><p className={cn(TEXT.label, 'min-w-0', className)}><span className={cn(after && 'mr-2')}>{words}</span>{tail}</p></ShowMore>
   }
   return (
     <ShowMore more={t('Show more')} less={t('Show less')}>
     <p className={cn(TEXT.label, 'min-w-0', className)}>
-      <Tooltip label={t('View comment')} className="inline">
+      <Tooltip label={t('View comment')} className={cn('inline', after && 'mr-2')}>
         {/* `inline`, not the link's own inline-flex, and its glyph inline too (the preflight makes an svg a
             block): a title of three lines wraps as text, its glyph after its last word. */}
         <ExternalLink href={card.comment.href} className="inline [&>svg]:inline" labelClassName="mr-1">
           {words}
         </ExternalLink>
       </Tooltip>
+      {tail}
     </p>
     </ShowMore>
   )
@@ -317,8 +325,9 @@ export function ApprovalContextCard({ context, className, renderRow, author, dra
 
   const rows = foldCommentAge(foldContextLinks(approvalContextRows(context, t), t), locale)
   if (rows.length === 0) return null
-  return (
-    <ApprovalFields className={className}>
+  const notice = uploadsToYouTube(context)
+  const fields = (
+    <ApprovalFields className={notice ? undefined : className}>
       {rows.map(row => draw(row, (
         <ApprovalField key={row.key} label={row.label} aside={row.age} marks={marksOf(row)} block={row.kind === 'QUOTE'}>
           <ApprovalRowValue row={row} />
@@ -326,5 +335,29 @@ export function ApprovalContextCard({ context, className, renderRow, author, dra
       )))}
       {children}
     </ApprovalFields>
+  )
+  if (!notice) return fields
+  return (
+    <div className={cn('min-w-0', className)}>
+      {fields}
+      <YouTubeUploadNotice />
+    </div>
+  )
+}
+
+/** Where YouTube's upload notice sends the person: its Terms of Service, for an upload from a computer. */
+const YOUTUBE_TERMS = 'https://www.youtube.com/t/terms'
+
+/**
+ * YOUTUBE'S UPLOAD NOTICE, beside the button that approves an upload (2026-12-17; YouTube API Services Terms of Service 9.1.1,
+ * in every language the app has): YouTube's own words, unchanged (the maintainer, 2026-12-17: "keep YouTube's exact wording").
+ */
+function YouTubeUploadNotice() {
+  const { t } = useTranslation()
+  return (
+    <p className={cn(TEXT.caption, 'mt-3')}>
+      <Rich text={t("By clicking 'upload,' you certify that the content you are uploading complies with the YouTube Terms of Service (including the YouTube Community Guidelines) at {terms}. Please be sure not to violate others' copyright or privacy rights.")}
+        parts={{ terms: <ExternalLink href={YOUTUBE_TERMS}>{YOUTUBE_TERMS}</ExternalLink> }} />
+    </p>
   )
 }

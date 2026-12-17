@@ -1,5 +1,5 @@
 import { Cpu, MessageSquare, Shapes } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   llmCallsApi, type LlmCallBucket, type LlmCallGroup, type LlmCallRow, type LlmCallsQuery,
@@ -9,8 +9,12 @@ import { conversationOptions, triggerLabel } from '../utils/callConversation'
 import { keys } from '@/services/queryKeys'
 import { formatUsd, formatCompactCount } from '@/utils/formatters'
 import {
-  BarList, Button, Caption, cn, ColumnChart, ConfirmDialog, EmptyState, FieldLabel, FilterBar, FilterRow, HScroll, InlineNotice, List, LIST_PAGE_SIZE, ListRow, MetaList, Presence, Readout, RowActions, SearchInput, SectionHeading, Select, Skeleton, type SortState, SortTh, StatGrid, StatTile, StatusMark, TABLE_CLASS, TABLE_FLUSH, TABLE_PAIRS, TableEmptyRow, TableSkeletonRows, TD_COMPACT, TEXT, Th, THEAD_TR, Tooltip, TR, usePagedList, usePageFor,
+  BarList, Button, Caption, cn, ColumnChart, ConfirmDialog, EmptyState, FieldLabel, FilterBar, FilterRow, InlineNotice, List,
+  LIST_PAGE_SIZE, ListRow, MetaList, Presence, Readout, RowActions, SearchInput, SectionHeading, Select, Skeleton, type SortState,
+  StatGrid, StatTile, StatusMark, TABLE_CLASS, TABLE_PAIRS, TableEmptyRow, TableSkeletonRows, TD_COMPACT, TEXT, THEAD_TR,
+  Tooltip, TR, usePagedList, usePageFor, TableCard, ColumnMenu, useTableColumns, type ColumnFilter, type ColumnSort,
 } from '@/components/ui/kit'
+import { useColumnMenuLabels } from '@/components/ui/useColumnMenuLabels'
 import { cacheOutcome, cacheVerdict, costOrigin, isAvoidableMiss, noCache } from '../utils/callCost'
 import { ListPager } from '@/components/ui/ListPager'
 import { useTranslation } from '@/i18n'
@@ -20,7 +24,7 @@ import { useToastStore } from '@/store/toastStore'
 import { FEATURES } from '@/config/features'
 import { DownloadMenu } from '@/components/ui/DownloadMenu'
 import { serviceLabel } from '@/features/audit/utils/auditLabels'
-import { PeriodSelect } from '@/features/audit/components/PeriodSelect'
+import { PeriodSelect, periodFilter } from '@/features/audit/components/PeriodSelect'
 import { useDates } from '@/hooks/useDates'
 
 /**
@@ -73,13 +77,13 @@ export function LlmUsage({ showSubjects = false, intro }: {
   return (
     <>
       <section className="space-y-6">
-        {/* "Spending", not the tab's own name. The one period picker governs everything below it, so it is a line of
-            its own under the heading and its description - as on Administration > Usage (2026-11-18: beside the heading
-            here and under it there, one control in two places). */}
-        <SectionHeading flush caption={intro}>
+        {/* "Spending", not the tab's own name. The one period picker governs everything below it, and stands at the
+            heading's right as on every other tab of Logs (the maintainer, 2026-12-09: "Some dropdowns are too wide, and
+            seems not follow normalized element lengths" - it was a 20rem box on a line of its own here, and the other
+            four tabs' was beside their heading). */}
+        <SectionHeading flush caption={intro} action={<PeriodSelect days={days} onChange={setDays} />}>
           {t('Spending')}
         </SectionHeading>
-        <PeriodSelect days={days} onChange={setDays} />
 
         {body(d => (
           <>
@@ -108,7 +112,7 @@ export function LlmUsage({ showSubjects = false, intro }: {
 
             <Presence show={showSubjects && !!d.bySubject && d.bySubject.length > 0}>
               <div>
-                <FieldLabel as="p">{t('By who')}</FieldLabel>
+                <FieldLabel as="p">{t('By user')}</FieldLabel>
                 <SubjectList rows={d.bySubject ?? []} days={days} />
               </div>
             </Presence>
@@ -129,8 +133,6 @@ export function LlmUsage({ showSubjects = false, intro }: {
             last (the maintainer, 2026-11-08). Download is offered to everyone who reads the log;
             Clear only where the server says this viewer may (`canClear`). */}
         <SectionHeading
-          // Centered on the name and its caption, as every row of the Settings window stands (RowAlignProvider).
-          className="items-center"
           caption={t('Every model call, newest first.')}
           action={(
             <RowActions destructive={data?.canClear ? <ClearLogButton /> : undefined}>
@@ -147,6 +149,8 @@ export function LlmUsage({ showSubjects = false, intro }: {
           showSubjects={showSubjects}
           filters={filters}
           onFilters={setFilters}
+          days={days}
+          onDays={setDays}
         />
       </section>
     </>
@@ -160,8 +164,8 @@ export function LlmUsage({ showSubjects = false, intro }: {
  *
  * <p>The app's one table style since 2026-09-30 (the kit's DataTable parts): sentence-case
  * headers in caption ink, and on a phone each call stacks into labelled lines. `frameClassName` is
- * the admin page's table card; without one (Settings, where nothing is boxed) the table is the kit's
- * TABLE_FLUSH, so the columns line up with the section heading above.
+ * a class for its table card - a TableCard `flush`, the head's fill from side to side and the columns on the card's
+ * text edge (since 2026-12-06; it was a bare TABLE_FLUSH table in Settings until then).
  *
  * <p>FILTERS, A SEARCH AND SORTABLE COLUMNS since the 0.28.0 feedback - all of them applied by the
  * SERVER (LlmCallsController), because the log is paged: sorting or searching one page of twenty in
@@ -176,7 +180,7 @@ export function LlmUsage({ showSubjects = false, intro }: {
  * alone, so one pass of a team reads agent by agent. The download - in the Calls heading, beside
  * Clear log (LlmCallDownload) - can be grouped the same way.
  */
-export function LlmCallLogTable({ summary, log, showSubjects = false, filters, onFilters, frameClassName }: {
+export function LlmCallLogTable({ summary, log, showSubjects = false, filters, onFilters, frameClassName, days, onDays }: {
   /** The period's summary - the filters' choices and the names of who. Undefined while it loads. */
   summary: LlmCallsSummary | undefined
   log: LlmCallLogState
@@ -184,12 +188,14 @@ export function LlmCallLogTable({ summary, log, showSubjects = false, filters, o
   filters: LogFilters
   onFilters: (filters: LogFilters) => void
   frameClassName?: string
+  /** The period, as the section's PeriodSelect holds it - the When column's filter. */
+  days: number
+  onDays: (days: number) => void
 }) {
   const { t } = useTranslation()
-  const dates = useDates()
+  const menu = useColumnMenuLabels()
   // A USER row carries an id; the by-subject breakdown carries its name when it has one.
   const names = new Map((summary?.bySubject ?? []).filter(s => s.label).map(s => [s.subjectId, s.label as string]))
-  const columns = showSubjects ? 9 : 8
   const filtered = !!(filters.service || filters.model || filters.conversation || filters.text.trim())
   // A column's first click sorts it largest (or newest, or last in the alphabet) first; a second
   // click turns it round.
@@ -199,9 +205,38 @@ export function LlmCallLogTable({ summary, log, showSubjects = false, filters, o
       ? { key, dir: filters.sort.dir === 'desc' ? 'asc' : 'desc' }
       : { key, dir: 'desc' },
   })
-  const sortTh = (key: LogSortKey, label: string, align?: 'right') => (
-    <SortTh compact wrap label={label} sortKey={key} sort={filters.sort} onSort={sortBy} align={align} />
-  )
+  // THE HEADERS' MENUS (the maintainer, 2026-12-13): each column sorts, filters, pins and hides from a chevron beside its
+  // name - the sort and the filters the same state as the chips and the search, applied by the server; only which columns
+  // are hidden or pinned is kept in this browser.
+  const defs = useMemo(() => CALL_COLUMNS.filter(c => c !== 'who' || showSubjects).map(c => ({ id: c, label: t(CALL_COLUMN_LABEL[c]), fixed: c === 'when' })), [showSubjects, t])
+  const table = useTableColumns(`proxyma-llm-call-columns${showSubjects ? '-all' : ''}`, defs)
+  const columns = table.order as CallColumn[]
+  const sortOf = (c: CallColumn): ColumnSort | undefined => {
+    if (c === 'who') return undefined
+    const key: LogSortKey = c === 'when' ? 'time' : c
+    return {
+      dir: filters.sort.key === key ? filters.sort.dir : null,
+      onSort: dir => onFilters({ ...filters, sort: dir ? { key, dir } : NO_LOG_FILTERS.sort }),
+      onToggle: () => sortBy(key),
+    }
+  }
+  const filterOf = (c: CallColumn): ColumnFilter | undefined => {
+    switch (c) {
+      case 'when': return periodFilter(days, onDays, t)
+      case 'service': return {
+        kind: 'choices', chosen: filters.service ? [filters.service] : [],
+        options: (summary?.byService ?? []).map(g => ({ value: g.key, label: serviceLabel(g.key, t), count: g.calls })),
+        onChange: v => onFilters({ ...filters, service: v[0] ?? '' }),
+      }
+      case 'model': return {
+        kind: 'choices', chosen: filters.model ? [filters.model] : [],
+        options: (summary?.byModel ?? []).filter(g => g.provider != null && g.model != null)
+          .map(g => ({ value: modelFilterValue(g.provider!, g.model!), label: g.key, count: g.calls })),
+        onChange: v => onFilters({ ...filters, model: v[0] ?? '' }),
+      }
+      default: return undefined
+    }
+  }
   return (
     <>
       {/* Service, model and conversation are chips on the kit's filter row, over the search (2026-11-16). */}
@@ -281,7 +316,7 @@ export function LlmCallLogTable({ summary, log, showSubjects = false, filters, o
           <SearchInput
             value={filters.text}
             onChange={text => onFilters({ ...filters, text })}
-            placeholder={showSubjects ? t('Search service, model, provider or who') : t('Search service, model or provider')}
+            placeholder={showSubjects ? t('Search service, model, provider or user') : t('Search service, model or provider')}
             ariaLabel={t('Search the log')}
             clearLabel={t('Clear search')}
           />
@@ -309,81 +344,41 @@ export function LlmCallLogTable({ summary, log, showSubjects = false, filters, o
       />
       {/* A table needs its own horizontal scroll, and inside a rounded box that clips it is
           not optional - see .claude/rules/frontend.md. */}
-      <div className={frameClassName}>
-        <HScroll>
+      {/* In a table card, its head's fill from side to side (the glass kit's, 2026-12-06). */}
+      <TableCard flush className={frameClassName}>
           {/* The kit's COMPACT density - 13px, `px-3 py-2` - NOT the tables' text-sm: this is a LOG, a
               row per model call, and the densest thing on the panel must not also be the loudest. */}
-          <table
-            className={cn(
-              TABLE_CLASS,
-              TABLE_PAIRS,
-              !frameClassName && TABLE_FLUSH,
-            )}
-          >
+          <table ref={table.tableRef} className={cn(TABLE_CLASS, TABLE_PAIRS, table.tableClass)}>
             <thead>
               {/* Headers WRAP, since 2026-09-30: with nine columns of one-line headings, "Cache
                   write" and "Cache hit" alone were wider than their numbers and Settings' panel cut
                   Cost off at the right edge. A wrapped heading sits on the bottom line, over its
                   column, aligned the way the column is. */}
               <tr className={THEAD_TR}>
-                {sortTh('time', t('When'))}
-                {sortTh('service', t('Service'))}
-                {sortTh('model', t('Model'))}
-                {showSubjects && <Th compact wrap>{t('Who')}</Th>}
-                {sortTh('in', t('In'), 'right')}
-                {sortTh('out', t('Out'), 'right')}
-                {sortTh('cacheWrite', t('Cache write'), 'right')}
-                {sortTh('cacheRead', t('Cache hit'), 'right')}
-                {sortTh('cost', t('Cost'), 'right')}
+                {columns.map(c => (
+                  <ColumnMenu key={table.cellKey(c)} id={c} label={t(CALL_COLUMN_LABEL[c])} compact wrap align={RIGHT.has(c) ? 'right' : 'left'}
+                    sort={sortOf(c)} filter={filterOf(c)} table={table} labels={menu} />
+                ))}
               </tr>
             </thead>
             <tbody className={cn('transition-opacity', log.stale && 'opacity-50')}>
               {log.loading ? (
-                <TableSkeletonRows compact rows={5} columns={['w-20', 'w-16', 'w-28', 'w-10', 'w-10', 'w-12', 'w-12', 'w-12']} />
+                <TableSkeletonRows compact rows={5} columns={columns.map(c => SKELETON[c])} />
               ) : log.items.length === 0 ? (
-                <TableEmptyRow colSpan={columns}>
-                  {filtered ? t('No calls in this period match.') : t('No calls in this period.')}
+                <TableEmptyRow colSpan={columns.length}>
+                  {filtered ? t('No calls in this period match the filters.') : t('No calls in this period.')}
                 </TableEmptyRow>
               ) : log.items.map(row => (
                 <tr key={row.id} className={TR}>
-                  {/* The row's name on a phone: the moment the call was made. The date over the
-                      time, like the model over its provider - on one line it was the widest
-                      column, and in Settings' narrower panel it pushed Cost out of view. One line again
-                      on a phone, where it heads the stacked row. */}
-                  <td className={cn(TD_COMPACT, 'text-ink-caption whitespace-nowrap data-readout')}>
-                    <span className="sm:block">{dates.date(row.recordedAt)}</span>{' '}
-                    <span className="sm:block">{dates.time(row.recordedAt)}</span>
-                  </td>
-                  <td data-label={t('Service')} className={cn(TD_COMPACT, 'text-ink-secondary')}>
-                    <ServiceCell row={row} onConversation={(conversation, label) => onFilters({ ...filters, conversation, conversationLabel: label })} />
-                  </td>
-                  {/* The model over its provider, each on one line: side by side they made this the
-                      widest column and pushed Cost out of view, and left to wrap they broke a model
-                      name mid-word. ONE child, because the stacked phone row lays a labelled cell
-                      out as label and value, and two would be split apart. */}
-                  <td data-label={t('Model')} className={cn(TD_COMPACT, 'text-ink-secondary whitespace-nowrap')}>
-                    <span>
-                      <span className="block text-ink-primary">{row.model}</span>
-                      <span className="block text-ink-caption">{row.provider}</span>
-                    </span>
-                  </td>
-                  {showSubjects && (
-                    <td data-label={t('Who')} className={cn(TD_COMPACT, 'text-ink-caption truncate max-w-56')}>
-                      {names.get(row.subjectId) ?? subjectLabel(row.subjectKind, row.subjectId, t)}
-                    </td>
-                  )}
-                  <td data-label={t('In')} className={cn(TD_COMPACT, 'text-right data-readout text-ink-secondary')}>{formatCompactCount(row.inputTokens)}</td>
-                  <td data-label={t('Out')} className={cn(TD_COMPACT, 'text-right data-readout text-ink-secondary')}>{formatCompactCount(row.outputTokens)}</td>
-                  <CacheCells row={row} />
-                  <td data-label={t('Cost')} className={cn(TD_COMPACT, 'text-right data-readout text-ink-primary whitespace-nowrap')}>
-                    <CostFigure row={row} />
-                  </td>
+                  {columns.map(c => (
+                    <CallCell key={table.cellKey(c)} column={c} row={row} cell={table.cellProps(c)} subject={names.get(row.subjectId)}
+                      onConversation={(conversation, label) => onFilters({ ...filters, conversation, conversationLabel: label })} />
+                  ))}
                 </tr>
               ))}
             </tbody>
           </table>
-        </HScroll>
-      </div>
+      </TableCard>
 
       <Presence show={log.error != null}>
         <InlineNotice tone="danger" className="mt-3">{withReason(t('Could not load the call history'), log.error)}</InlineNotice>
@@ -469,7 +464,7 @@ function LlmCallDownload({ summary, filters }: { summary: LlmCallsSummary | unde
       more={[{
         key: 'by-conversation',
         title: t('CSV by conversation'),
-        description: t('One row per conversation, with its agent'),
+        description: t("One row per conversation, with the agent's name"),
         download: () => llmCallsApi.export(query(), 'csv', 'conversation'),
       }]}
     />
@@ -508,10 +503,10 @@ export function ClearLogButton() {
           // On Enterprise Server there are two limits and only the deployment's counts this log -
           // each user's quota counts its own events (UserSpendAdapter) and is not reset.
           consequences={[
-            t('Costs and charts on this page start from zero.'),
+            t('Costs and charts on this page reset to zero.'),
             FEATURES.auth
-              ? t('The monthly limit starts again from zero. User quotas are not reset.')
-              : t("This month's spending limit starts again from zero."),
+              ? t('Spending toward the monthly limit resets to zero. User quotas are not reset.')
+              : t("Spending toward this month's limit resets to zero."),
           ]}
           confirmLabel={t('Clear log')}
           cancelLabel={t('Cancel')}
@@ -543,7 +538,7 @@ function ServiceCell({ row, onConversation }: {
   return (
     <span className="block">
       <span className="block">{serviceLabel(row.service, t)}</span>
-      <Tooltip label={trigger ? t('{agent}, started by {trigger}. Show only its calls.', { agent, trigger }) : t('{agent}. Show only its calls.', { agent })}>
+      <Tooltip label={trigger ? t("{agent}, started by {trigger}. Show only this agent's calls.", { agent, trigger }) : t("{agent}. Show only this agent's calls.", { agent })}>
         <button
           type="button"
           className="block max-w-40 truncate text-left text-ink-caption hover:text-ink-primary transition-colors"
@@ -609,7 +604,7 @@ export function CostEstimateNote() {
   return (
     <Caption className="max-w-2xl">
       <span className="font-semibold text-ink-secondary">{t('These costs are estimates.')}</span>{' '}
-      {t('Your provider bill is the real charge.')}
+      {t("Your provider's bill shows the actual charge.")}
     </Caption>
   )
 }
@@ -626,7 +621,7 @@ export function readerZone(): string | undefined {
 
 export function UnpricedMark() {
   const { t } = useTranslation()
-  return <StatusMark state="warning" size={14} label={t('No rate or list price for this model, so it counts as $0.')} />
+  return <StatusMark state="warning" size={14} label={t('No rate or list price for this model, so the call counts as $0.')} />
 }
 
 /**
@@ -634,7 +629,85 @@ export function UnpricedMark() {
  * an hour, or some of each - nothing for a row recorded before the hour was), and what it read
  * back. A call that did neither has both in disabled ink, so "no cache" reads at a glance.
  */
-function CacheCells({ row }: { row: LlmCallRow }) {
+// The log's columns, in the table's own order, each heading a catalog key translated where it is drawn.
+type CallColumn = 'when' | 'service' | 'model' | 'who' | 'in' | 'out' | 'cacheWrite' | 'cacheRead' | 'cost'
+const CALL_COLUMNS: CallColumn[] = ['when', 'service', 'model', 'who', 'in', 'out', 'cacheWrite', 'cacheRead', 'cost']
+const CALL_COLUMN_LABEL: Record<CallColumn, string> = {
+  when: 'When', service: 'Service', model: 'Model', who: 'Who', in: 'In', out: 'Out', cacheWrite: 'Cache write', cacheRead: 'Cache hit', cost: 'Cost',
+}
+const RIGHT = new Set<CallColumn>(['in', 'out', 'cacheWrite', 'cacheRead', 'cost'])
+const SKELETON: Record<CallColumn, string> = {
+  when: 'w-20', service: 'w-16', model: 'w-28', who: 'w-16', in: 'w-10', out: 'w-10', cacheWrite: 'w-12', cacheRead: 'w-12', cost: 'w-12',
+}
+
+// A cell's place among the pinned columns and its motion (useTableColumns' cellProps).
+type CellProps = { className?: string; 'data-pin'?: string; 'data-pin-last'?: string }
+
+/** One cell of a call's row, by its column - the table draws them in the reader's order, pinned ones first. */
+function CallCell({ column, row, cell, subject, onConversation }: {
+  column: CallColumn
+  row: LlmCallRow
+  cell: CellProps
+  /** Who made the call, by name, where the summary names them. */
+  subject: string | undefined
+  onConversation: (conversation: string, label: string | undefined) => void
+}) {
+  const { t } = useTranslation()
+  const dates = useDates()
+  const { className: motion, ...pin } = cell
+  switch (column) {
+    case 'when':
+      // The row's name on a phone: the moment the call was made. The date over the time, like the model over its
+      // provider - on one line it was the widest column, and in Settings' narrower panel it pushed Cost out of view. One
+      // line again on a phone, where it heads the stacked row.
+      return (
+        <td {...pin} className={cn(TD_COMPACT, motion, 'text-ink-caption whitespace-nowrap data-readout')}>
+          <span className="sm:block">{dates.date(row.recordedAt)}</span>{' '}
+          <span className="sm:block">{dates.time(row.recordedAt)}</span>
+        </td>
+      )
+    case 'service':
+      return (
+        <td {...pin} data-label={t('Service')} className={cn(TD_COMPACT, motion, 'text-ink-secondary')}>
+          <ServiceCell row={row} onConversation={onConversation} />
+        </td>
+      )
+    case 'model':
+      // The model over its provider, each on one line: side by side they made this the widest column and pushed Cost out
+      // of view, and left to wrap they broke a model name mid-word. ONE child, because the stacked phone row lays a
+      // labelled cell out as label and value, and two would be split apart.
+      return (
+        <td {...pin} data-label={t('Model')} className={cn(TD_COMPACT, motion, 'text-ink-secondary whitespace-nowrap')}>
+          <span>
+            <span className="block text-ink-primary">{row.model}</span>
+            <span className="block text-ink-caption">{row.provider}</span>
+          </span>
+        </td>
+      )
+    case 'who':
+      return (
+        <td {...pin} data-label={t('Who')} className={cn(TD_COMPACT, motion, 'text-ink-caption truncate max-w-56')}>
+          {subject ?? subjectLabel(row.subjectKind, row.subjectId, t)}
+        </td>
+      )
+    case 'in':
+      return <td {...pin} data-label={t('In')} className={cn(TD_COMPACT, motion, 'text-right data-readout text-ink-secondary')}>{formatCompactCount(row.inputTokens)}</td>
+    case 'out':
+      return <td {...pin} data-label={t('Out')} className={cn(TD_COMPACT, motion, 'text-right data-readout text-ink-secondary')}>{formatCompactCount(row.outputTokens)}</td>
+    case 'cacheWrite':
+      return <CacheCell row={row} part="write" cell={cell} />
+    case 'cacheRead':
+      return <CacheCell row={row} part="read" cell={cell} />
+    case 'cost':
+      return (
+        <td {...pin} data-label={t('Cost')} className={cn(TD_COMPACT, motion, 'text-right data-readout text-ink-primary whitespace-nowrap')}>
+          <CostFigure row={row} />
+        </td>
+      )
+  }
+}
+
+function CacheCell({ row, part, cell }: { row: LlmCallRow; part: 'write' | 'read'; cell: CellProps }) {
   const { t } = useTranslation()
   const dates = useDates()
   const outcome = cacheOutcome(row)
@@ -642,14 +715,14 @@ function CacheCells({ row }: { row: LlmCallRow }) {
   const verdict = cacheVerdict(row.cacheOutcome)
   const why = verdict === null ? null : {
     HIT: row.cacheWarmUntil
-      ? { label: t('Warm until {time}', { time: dates.time(row.cacheWarmUntil) }), detail: t('The cache lasts until then, longer if read again.') }
+      ? { label: t('Cached until {time}', { time: dates.time(row.cacheWarmUntil) }), detail: t('The cache expires at this time unless read again.') }
       : null,
     FIRST: { label: t('First write'), detail: t('Nothing was cached for this conversation yet.') },
-    EXPIRED: { label: t('Expired'), detail: t('The cache had expired, so it was written again.') },
+    EXPIRED: { label: t('Expired'), detail: t('The cache had expired and was written again.') },
     CHANGED_TOOLS: { label: t('Tools changed'), detail: t('The tools changed, so the cache was not reused.') },
     CHANGED_SYSTEM: { label: t('System prompt changed'), detail: t('The system prompt changed, so the cache was not reused.') },
     CHANGED_MESSAGES: { label: t('History changed'), detail: t('The history was condensed or edited, so the cache was not reused.') },
-    NOT_KEPT: { label: t('Not kept'), detail: t('The provider did not keep the cache it wrote.') },
+    NOT_KEPT: { label: t('Not kept'), detail: t('The provider did not retain the cache.') },
   }[verdict]
   const ink = noCache(outcome) ? 'text-ink-disabled' : 'text-ink-secondary'
   const lifetime = {
@@ -659,28 +732,31 @@ function CacheCells({ row }: { row: LlmCallRow }) {
     none: null,
     unknown: null,
   }[outcome.write]
-  return (
-    <>
-      <td data-label={t('Cache write')} className={cn(TD_COMPACT, 'text-right data-readout', ink)}>
+  const { className: motion, ...pin } = cell
+  if (part === 'write') {
+    return (
+      <td {...pin} data-label={t('Cache write')} className={cn(TD_COMPACT, motion, 'text-right data-readout', ink)}>
         {/* ONE child: the stacked phone row lays a labelled cell out as label and value. */}
         <span className="inline-flex flex-col items-end">
           <span>{formatCompactCount(row.cacheWriteTokens)}</span>
           {lifetime && <span className="text-ink-caption whitespace-nowrap">{lifetime}</span>}
         </span>
       </td>
-      <td data-label={t('Cache hit')} className={cn(TD_COMPACT, 'text-right data-readout', ink)}>
-        <span className="inline-flex flex-col items-end">
-          <span>{formatCompactCount(row.cacheReadTokens)}</span>
-          {why && (
-            <Tooltip label={why.detail}>
-              <span className={cn('whitespace-nowrap', isAvoidableMiss(verdict) ? 'text-warning' : 'text-ink-caption')}>
-                {why.label}
-              </span>
-            </Tooltip>
-          )}
-        </span>
-      </td>
-    </>
+    )
+  }
+  return (
+    <td {...pin} data-label={t('Cache hit')} className={cn(TD_COMPACT, motion, 'text-right data-readout', ink)}>
+      <span className="inline-flex flex-col items-end">
+        <span>{formatCompactCount(row.cacheReadTokens)}</span>
+        {why && (
+          <Tooltip label={why.detail}>
+            <span className={cn('whitespace-nowrap', isAvoidableMiss(verdict) ? 'text-warning' : 'text-ink-caption')}>
+              {why.label}
+            </span>
+          </Tooltip>
+        )}
+      </span>
+    </td>
   )
 }
 
@@ -693,9 +769,9 @@ function CostFigure({ row }: { row: LlmCallRow }) {
   const { t } = useTranslation()
   const origin = costOrigin(row)
   const source = origin === 'reported'
-    ? { label: t('Reported'), detail: t('The provider stated this cost in its response.') }
+    ? { label: t('Reported'), detail: t('The provider stated this cost in the response.') }
     : origin === 'list'
-      ? { label: t('List price'), detail: t('No rate is set for this model, so its list price was used.') }
+      ? { label: t('List price'), detail: t('No rate is set for this model, so the list price was used.') }
       : null
   return (
     <span className="inline-flex flex-col items-end">

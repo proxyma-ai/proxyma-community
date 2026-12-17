@@ -3,14 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, X } from 'lucide-react'
 import {
   Button, Caption, CodeBlock, ExternalLink, FadeSwap, Field, MetaList, Presence, ProgressRow, Readout,
-  RefreshIcon, Select, SettingsSection, SettingsSections, StatusMark, SwitchRow, TEXT,
+  RefreshIcon, Select, SettingsSection, SettingsSections, StatusMark, SwitchRow, TEXT, CONTROL_WIDTH,
 } from '@/components/ui/kit'
 import { useToastStore } from '@/store/toastStore'
 import { updateApi, type UpdateStatus } from '../services/updateApi'
 import { useApplyUpdate } from '../hooks/useApplyUpdate'
 import { formatFileSize } from '@/utils/formatters'
 import { configApi } from '@/services/configApi'
-import { SignpostSection, TabFieldsSkeleton, useResolved } from './shared'
+import { SignpostRow, TabFieldsSkeleton, useResolved } from './shared'
 import { useDates } from '@/hooks/useDates'
 import type { ExtraPageProps } from './types'
 import { cn } from '@/utils/cn'
@@ -179,9 +179,9 @@ export function UpdatesPage({ trackChange, pending, onOpenTab }: ExtraPageProps)
   const isUpToDate = status.status === 'UP_TO_DATE'
 
   return (
-    <SettingsSections>
+    <SettingsSections intro={t('Current version and update settings.')}>
       <div>
-        <div className={cn('flex items-center gap-2', TEXT.section)}>
+        <div className={cn('flex items-center gap-2', TEXT.title)}>
           {/* The one status worth a glyph, and only this one. UP_TO_DATE is the state a person
               opens this page hoping to confirm, and it is the only line here that is purely good
               news - AVAILABLE and READY are calls to action the buttons below already carry, and
@@ -252,25 +252,44 @@ export function UpdatesPage({ trackChange, pending, onOpenTab }: ExtraPageProps)
             {config?.homeServer && <DockerUpgrade version={status.availableVersion} t={t} />}
           </>
         </Presence>
+
+        {/* THE HISTORY MOVED TO LOGS on 2026-10-12, under Activity > Updates, with every other log this installation
+            keeps. A part that silently vanished would read as a regression, so it stays as the way there - a row under
+            the version it is the history of (the add-ons' grammar, 2026-12-12), no longer a heading over one link. */}
+        <div className="mt-6">
+          <SignpostRow
+            navigates
+            title={t('History')}
+            caption={t('Every update is recorded in Logs.')}
+            action={(
+              <Button variant="hyperlink" onClick={() => onOpenTab('Logs', 'activity')}>
+                {t('Open Logs')}
+              </Button>
+            )}
+          />
+        </div>
       </div>
 
       {/* Headed like every other section of the tab - it was the one section with no heading. */}
-      <SettingsSection title={t('Automatic updates')}>
+      <SettingsSection title={t('Automatic updates')} caption={t('How often to check for updates, and which builds to offer.')}>
         {/* The Field's render function ties the Select to its label - it was a plain child, so the
-            label pointed at nothing and the Select had no name. */}
+            label pointed at nothing and the Select had no name. The one control length, as a short
+            dropdown is everywhere in Settings (the maintainer, 2026-12-06: "Elements in the kit should
+            have normalized widths"; 2026-12-09: CONTROL_WIDTH). */}
         <Field
-          label={t('Check for updates')}
-          hint={t('How often to look for a new version.')}
-        >
-          {id => (
-            <Select
-              id={id}
-              value={frequency}
-              onChange={v => trackChange('updates', 'check-frequency-hours', v)}
-              options={FREQUENCIES.map(o => ({ ...o, label: t(o.label) }))}
-            />
-          )}
-        </Field>
+            label={t('Check for updates')}
+            hint={t('How often to check for updates.')}
+          >
+            {id => (
+              <Select
+                id={id}
+                className={CONTROL_WIDTH}
+                value={frequency}
+                onChange={v => trackChange('updates', 'check-frequency-hours', v)}
+                options={FREQUENCIES.map(o => ({ ...o, label: t(o.label) }))}
+              />
+            )}
+          </Field>
 
         <SwitchRow
           className="py-0"
@@ -283,25 +302,12 @@ export function UpdatesPage({ trackChange, pending, onOpenTab }: ExtraPageProps)
         <SwitchRow
           className="py-0"
           title={t('Development builds')}
-          caption={t('Also offer development builds, which may be broken.')}
+          caption={t('Also offer development builds, which may be unstable.')}
           checked={devBuilds}
           onChange={v => trackChange('updates', 'dev-builds', String(v))}
         />
       </SettingsSection>
 
-      {/* THE HISTORY MOVED TO LOGS on 2026-10-12, under Activity > Updates, with every other
-          log this installation keeps. A section that silently vanished would read as a regression,
-          so its heading stays as the way there. */}
-      <SignpostSection
-        navigates
-        title={t('History')}
-        caption={t('Every update is recorded in Logs.')}
-        action={(
-          <Button variant="hyperlink" onClick={() => onOpenTab('Logs', 'activity')}>
-            {t('Open Logs')}
-          </Button>
-        )}
-      />
     </SettingsSections>
   )
 }

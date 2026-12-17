@@ -51,6 +51,10 @@ export function ExternalLink({
   href, children, className, iconSize = 12, onClick, title, stopPropagation, labelClassName,
 }: Props) {
   const safeHref = safeExternalHref(href)
+  // A label that TRUNCATES needs the flex box (the ellipsis lands on the words, the glyph stays); any other label is
+  // INLINE, so words that wrap - a title in a table cell - end with the glyph after the last word rather than with the
+  // glyph at the far right of the box the wrapped words fill (the UI review, 2026-12-06).
+  const truncating = /(^|\s)truncate(\s|$)/.test(labelClassName ?? '')
   // The label alone, with no glyph and nothing to follow. The caller's classes stay, so the layout
   // around it (a truncating row, a sentence) does not move.
   if (!safeHref) return <span title={title} className={className}><span className={labelClassName}>{children}</span></span>
@@ -68,7 +72,8 @@ export function ExternalLink({
       // they sit alone, and centring the glyph against a line box floats it above the baseline of
       // the words beside it.
       className={cn(
-        'inline-flex items-baseline gap-1 text-brand-legible mouse:hover:underline underline-offset-[3px] focus-ring rounded-sm',
+        truncating ? 'inline-flex items-baseline gap-1' : 'inline',
+        'text-brand-legible mouse:hover:underline underline-offset-[3px] focus-ring rounded-sm',
         className,
       )}
     >
@@ -79,7 +84,10 @@ export function ExternalLink({
       <SquareArrowOutUpRight
         size={iconSize}
         aria-hidden
-        className="shrink-0 self-center translate-y-[0.05em]"
+        className={truncating
+          ? 'shrink-0 self-center translate-y-[0.05em]'
+          // Inline, on the words' line: a 4px gap unless the label keeps its own margin.
+          : cn('inline-block align-[-0.1em]', !/(^|\s)mr-/.test(labelClassName ?? '') && 'ml-1')}
       />
     </a>
   )

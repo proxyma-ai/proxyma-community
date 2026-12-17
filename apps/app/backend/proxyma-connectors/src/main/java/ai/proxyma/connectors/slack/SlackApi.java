@@ -150,20 +150,19 @@ final class SlackApi {
     // The sentence for each refusal Slack states in its body.
     static SlackApiException refusal(String method, String error, String needed) {
         if (AUTH_ERRORS.contains(error)) {
-            return new SlackApiException("Slack did not accept the token. Replace it, or sign in again, in "
-                    + "Settings > Connections.", 401, method, error);
+            return new SlackApiException("Slack did not accept the token; replace the token or sign in again in Settings > Connections.", 401, method, error);
         }
         if ("missing_scope".equals(error)) {
             return new SlackApiException("The Slack app is missing the " + (needed.isBlank() ? "needed" : needed)
-                    + " permission. Add it under OAuth & Permissions, reinstall the app, and update the token in "
-                    + "Settings > Connections.", 403, method, error);
+                    + " permission; add the permission under OAuth & Permissions, reinstall the app and update the token "
+                            + "in Settings > Connections.", 403, method, error);
         }
         if ("not_in_channel".equals(error)) {
-            return new SlackApiException("The Slack app is not in that channel any more. Invite it back with "
-                    + "/invite, or remove the channel from the source.", 403, method, error);
+            return new SlackApiException("The Slack app is no longer in that channel; invite the app back with /invite, or remove the channel "
+                    + "from the source.", 403, method, error);
         }
         if ("channel_not_found".equals(error) || "thread_not_found".equals(error) || "message_not_found".equals(error)) {
-            return new SlackApiException("Slack has no such conversation, or the app cannot see it.", 404, method, error);
+            return new SlackApiException("Slack has no such conversation, or the app cannot see that conversation.", 404, method, error);
         }
         if (SERVER_ERRORS.contains(error)) {
             return new SlackApiException("Slack answered with a server error. The next sync will try again.", 503,

@@ -219,7 +219,7 @@ class ApprovalChannelTest {
         ApprovalInbox.Decided out = approvals.decideAll(List.of(row(a), row(b)), ApprovalInbox.Decision.APPROVE, null,
                 "u-1", Map.of());
 
-        assertThat(out).isEqualTo(new ApprovalInbox.Decided(1, 0, 1, List.of(OTHER)));
+        assertThat(out).isEqualTo(new ApprovalInbox.Decided(1, 0, 1, List.of(OTHER), Map.of(a, OTHER)));
         assertThat(sent).containsExactly("cam-c1");
         assertThat(row(a).getStatus()).isEqualTo(ToolApprovalRequest.WITHDRAWN);
         assertThat(row(a).getNote()).isEqualTo(OTHER);

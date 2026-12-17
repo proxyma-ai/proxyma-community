@@ -30,15 +30,15 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 /**
  * The one Proxyma button.
  *
- * Sizes. `md` is the default, 36px (44px on glass), the height of every field beside it (Input,
- * Select, SearchInput) - most buttons never pass `size`. `sm` is 32px, for a dense row's own
- * actions. `lg` (44px) is for the marketing site's hero, not application chrome. Since 2026-10-28;
- * the default was a 13px `sm` and the review found the app reading at caption size.
+ * Sizes, the glass kit's since 2026-12-06. `md` is the default, 28px at 12px (44px on glass), the
+ * height of every field beside it (Input, Select, SearchInput) - most buttons never pass `size`.
+ * `sm` is 24px, for a dense row's own actions. `lg` (44px) is for the marketing site's hero, not
+ * application chrome.
  *
  * Hover is `opacity-90`, NOT a colour change, and only under a mouse (`mouse:hover:`) - a bare
- * hover sticks on glass after the tap. The secondary button answers with its BORDER only; it had a
- * `bg-surface` fill under the pointer, which on a card already drawn in `bg-surface/40` made it
- * look pressed rather than pointed at.
+ * hover sticks on glass after the tap. The secondary button is outlined on the card's own fill
+ * (`border-edge bg-surface`), and under the pointer its edge darkens and its fill steps down, as the
+ * glass kit's does.
  *
  * Every filled button carries the same floor width, so a Save/Cancel pair renders at matching
  * widths and a label that changes on click ("Save" -> "Saving...") does not resize the row.
@@ -58,6 +58,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const reasonId = useId()
   const gated = !!disabled && !!disabledReason && !loading
+  // WHILE IT LOADS IT KEEPS THE FOCUS (UX audit, 2026-12-09): a focused button that becomes `disabled` drops the focus to the
+  // page, and a keyboard that pressed it is back at the top when the answer comes. So it is aria-disabled and refuses clicks.
+  const busy = !!loading && !disabled
   const button = (
     <button
       {...props}
@@ -65,11 +68,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       className={buttonClass(variant, size, className)}
       // A gated button keeps its focus (aria-disabled) so the reason can be reached; clicks stop here.
-      disabled={gated ? undefined : disabled || loading}
-      aria-disabled={gated || undefined}
+      disabled={gated || busy ? undefined : disabled}
+      aria-disabled={gated || busy || undefined}
       aria-describedby={gated ? reasonId : props['aria-describedby']}
       aria-busy={loading || undefined}
-      onClick={gated ? e => e.preventDefault() : onClick}
+      onClick={gated || busy ? e => e.preventDefault() : onClick}
     >
       {loading && <Spinner size={14} className="text-inherit" />}
       {children}

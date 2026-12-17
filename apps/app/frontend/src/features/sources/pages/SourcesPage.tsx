@@ -1,6 +1,6 @@
 import { Suspense, useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import {
-  Button, ChoiceFilter, choiceChipClass, Divider, DropOverlay, EmptyState, FadeSwap, FilterBar, FilterRow, ListGroupHeading, MetaList, Page, PageHeader, Presence, Readout, SearchInput, Skeleton, SOURCE_LIST_BOX, SourceListHeader, SwitchRow, Tooltip, useFileDrop, usePageFor, usePhone,
+  Button, ChoiceFilter, choiceChipClass, Divider, DropOverlay, EmptyState, ErrorState, FadeSwap, FilterBar, FilterRow, ListGroupHeading, MetaList, Page, PageHeader, Presence, Readout, SearchInput, Skeleton, SOURCE_LIST_BOX, SourceListHeader, SwitchRow, Tooltip, useFileDrop, usePageFor, usePhone,
 } from '@/components/ui/kit'
 import { ConnectMenu } from '../components/ConnectMenu'
 import { FilterChipsSkeleton, SourceListSkeleton } from '@/components/ui/Skeleton'
@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query'
 import { FileUploadModal } from '@/features/indexing/components/FileUploadModal'
 import { LocalFolderModal } from '@/features/indexing/components/LocalFolderModal'
 import { ConnectorDetailModal } from '@/features/indexing/components/ConnectorDetailModal'
+import type { SourceOpening } from '@/features/indexing/components/sourceMenu'
 import { FEATURES } from '@/config/features'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useConnectorSummary, useConnectorsByType } from '@/features/indexing/hooks/useConnectors'
@@ -61,7 +62,7 @@ function SourcesEmpty({ onAdd }: { onAdd: () => void }) {
   )
   return (
     <EmptyState action={button}>
-      {t('No sources yet. Add one to search it in chat.')}
+      {t('No sources yet; add a source to search documents in chat.')}
     </EmptyState>
   )
 }
@@ -125,7 +126,11 @@ export function SourcesPage() {
   // mode only; desktop has no auth/other-users concept, and passes false regardless below.
   const [includeShared, setIncludeShared] = useState(true)
   const phone = usePhone()
-  const { data: summary, isLoading: summaryLoading } = useConnectorSummary(isServer && includeShared)
+  const { data: summary, isLoading: summaryLoading, isError: summaryError, refetch: refetchSummary, isFetching: summaryFetching } = useConnectorSummary(isServer && includeShared)
+  // THE LIST THAT DID NOT LOAD IS NOT AN EMPTY LIST (the 2026-12-09 UX audit). With Proxyma unreachable
+  // the page said "0 sources - No sources yet. Add one to search it in chat.", which reads as every
+  // source gone. Nothing is known, so nothing is counted: the failure is said, with a way to ask again.
+  const summaryFailed = summaryError && !summary
   // Search box filters by connector title - when a query is present, byType fetches title matches
   // (scoped to filterType, or across every type when filterType is undefined) instead of the
   // plain unfiltered listing.
@@ -135,6 +140,9 @@ export function SourcesPage() {
   const byType = useConnectorsByType(filterType, debouncedQuery, isServer && includeShared, listPage)
   const [menuOpen, setMenuOpen] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
+  // The source dialog's own dialog to open with it, when the row's menu chose an action that needs one.
+  const [detailOpening, setDetailOpening] = useState<SourceOpening | undefined>(undefined)
+  const openDetail = useCallback((id: string, opening?: SourceOpening) => { setDetailOpening(opening); setDetailId(id) }, [])
   // The header's size. Directory walks on the server, so asked for once a minute at most rather than
   // on every sync event the summary follows.
   const { data: storage } = useQuery({
@@ -320,7 +328,7 @@ export function SourcesPage() {
   const detail = listedDetail ?? (lastDetail.current?.id === detailId ? lastDetail.current : null)
 
   const row = (c: ConnectorConfig) => (
-    <SourceRow key={c.id} connector={c} onOpenDetail={setDetailId} onDropFiles={handleCardDrop} />
+    <SourceRow key={c.id} connector={c} onOpenDetail={openDetail} onDropFiles={handleCardDrop} />
   )
   // A flat, paged list: search results, or one type's sources (a type can have thousands, so the
   // server sends twenty at a time, numbered).
@@ -363,7 +371,7 @@ export function SourcesPage() {
           title={t('Sources')}
           // THE COUNTS WAIT FOR THE ANSWER. They read "0 sources, 0 documents" while the summary
           // loaded, which is a statement - and a false one on every install that has sources.
-          meta={summaryLoading ? (
+          meta={summaryFailed ? t('Everything the assistant reads and searches.') : summaryLoading ? (
             <span className="flex items-center gap-4 h-4 animate-fade-in" aria-hidden="true">
               <Skeleton className="h-3 w-20" />
               <Skeleton className="h-3 w-24" />
@@ -482,6 +490,13 @@ export function SourcesPage() {
           ) : pagedList
         ) : summaryLoading ? (
           <ListSkeleton />
+        ) : summaryFailed ? (
+          <ErrorState
+            title={t('Your sources could not be loaded.')}
+            action={<Button variant="secondary" loading={summaryFetching} onClick={() => void refetchSummary()}>{t('Try again')}</Button>}
+          >
+            {t('Proxyma did not respond. Your sources are unchanged.')}
+          </ErrorState>
         ) : allConnectors.length === 0 ? (
           <SourcesEmpty onAdd={handleEmptyClick} />
         ) : (
@@ -527,7 +542,7 @@ export function SourcesPage() {
           onClose={() => setLocalFolder(null)}
         />
       )}
-      {detail && <ConnectorDetailModal connector={detail} onClose={() => setDetailId(null)} />}
+      {detail && <ConnectorDetailModal connector={detail} opening={detailOpening} onClose={() => setDetailId(null)} />}
       </Page>
     </div>
   )

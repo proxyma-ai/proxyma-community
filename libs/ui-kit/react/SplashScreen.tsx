@@ -8,12 +8,18 @@ import { ProxymaIcon } from './ProxymaIcon'
 /**
  * THE DESKTOP SPLASH, INSIDE THE WINDOW - for Proxyma itself restarting, quitting and stopped.
  *
- * A CARD THE SIZE OF THE LAUNCHER'S SPLASH WINDOW, since 2026-10-10 (maintainer's request: "use the
- * same modal size as startup, don't show it the whole page"). It was the whole page for a day. It
- * draws what SplashWindow.java draws, where it draws it, so a restart reads as the same thing a cold
- * start shows - and on a restart the launcher's own splash is on screen beside it:
+ * A CARD, since 2026-10-10 (maintainer's request: "use the same modal size as startup, don't show it
+ * the whole page"). It was the whole page for a day. Until 2026-10-31 it drew what SplashWindow.java
+ * drew, where it drew it; that day the launcher's window became 880 x 580 with the slides
+ * (SplashSlides), and this card kept the earlier 440 x 260 composition - a restart takes seconds over
+ * the app's own page. What the two still share is the corner (10px, the kit's surface corner, which
+ * SplashWindow.RADIUS follows since 2026-12-06), the mark's turn and the bar's wave. Whether the card
+ * should follow the launcher again - its size, or its palette, which is always Dark where this card
+ * takes the reader's appearance - is the maintainer's call (the UI review, 2026-12-06). Its geometry:
  *
- *   - 440 x 260 (W, H), the 14px radius (RADIUS), a 1px `line` border on `canvas`
+ *   - 440 x 260, `rounded-lg`, a 1px hairline, on what floats NEARLY SOLID
+ *     (`float-dialog`, as a dialog is since 2026-12-06: at the glass's 74% over the dark scrim the card
+ *     read as a gray slab in Light)
  *   - the 72px mark centred 82px from the top (LOGO, LOGO_CY)
  *   - the name in the brand face, bold, 19px, tracking-wider, brand-legible, baseline at 160
  *     (WORDMARK_SIZE)
@@ -48,9 +54,9 @@ export function SplashScreen({ turning, status, detail, productName = 'Proxyma',
   className?: string
 }) {
   return (
-    // 14px corners, off the radius scale on purpose: the native launcher's window draws them
-    // (SplashWindow.java RADIUS = 14), and this screen has to be that window.
-    <div className={cn('relative w-[440px] max-w-full h-[260px] rounded-[14px] border border-line surface-float shadow-float text-center animate-slide-up', className)}>
+    // The kit's surface corner, as the launcher's window draws it (SplashWindow.RADIUS = 10, since 2026-12-06 - both
+    // were 14px, off the scale, before).
+    <div className={cn('relative w-[440px] max-w-full h-[260px] rounded-lg border surface-float float-dialog shadow-float text-center animate-slide-up', className)}>
       <div className="absolute inset-x-0 top-[46px] flex justify-center">
         <ProxymaIcon size={MARK_SIZE} className={cn('mark-turn', !turning && '[animation-play-state:paused]')} />
       </div>

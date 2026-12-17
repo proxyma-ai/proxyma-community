@@ -61,7 +61,7 @@ export function GuestBanner() {
         {message}{' '}
         <span className="text-ink-caption">
           {data.allowed
-            ? t('Sign in to keep your chats and sources, with a larger allowance.')
+            ? t('Sign in to keep your chats and sources and get a higher limit.')
             : t('Sign in to keep your chats and sources.')}
         </span>
       </Banner>

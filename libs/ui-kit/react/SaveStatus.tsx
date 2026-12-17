@@ -1,6 +1,10 @@
-import { Caption, FadeSwap, Presence } from '@/components/ui/kit'
-import { useTranslation } from '@/i18n'
+'use client'
+
 import type { SaveWord } from './autosave'
+import { FadeSwap } from './FadeSwap'
+import { useKitWords } from './kitWords'
+import { Presence } from './Presence'
+import { Caption } from './Text'
 
 /**
  * "Saving..." while a change is on its way and "Saved." for a moment after (autosave.ts saveWord) - the
@@ -9,12 +13,12 @@ import type { SaveWord } from './autosave'
  * fades in and out (Presence), and across (FadeSwap). A refusal is said where it happened, not here.
  */
 export function SaveStatus({ word }: { word: SaveWord }) {
-  const { t } = useTranslation()
+  const words = useKitWords()
   return (
     <Presence show={!!word} collapse={false}>
       <FadeSwap swapKey={word}>
         <Caption as="span" role="status" tone={word === 'saved' ? 'brand' : 'default'}>
-          {word === 'saving' ? t('Saving...') : t('Saved.')}
+          {word === 'saving' ? words.saving : words.saved}
         </Caption>
       </FadeSwap>
     </Presence>

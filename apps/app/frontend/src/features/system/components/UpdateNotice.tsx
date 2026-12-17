@@ -102,7 +102,7 @@ function ReadyControl({ version, compact }: { version: string; compact: boolean 
         <div className="p-4 flex flex-col gap-3">
           <div>
             <p className={TEXT.label}>{t('Proxyma {version} is ready.', { version })}</p>
-            <Caption className="mt-1">{t('Otherwise it installs the next time Proxyma starts.')}</Caption>
+            <Caption className="mt-1">{t('Otherwise the update installs the next time Proxyma starts.')}</Caption>
           </div>
           <WorkInProgress />
           <div className="flex justify-end gap-2 [&>*]:shrink-0">
@@ -133,7 +133,7 @@ function WorkInProgress() {
   const working = streaming || active.length > 0 || edition.length > 0
   return (
     <Presence show={working}>
-      <Caption tone="warning">{t('Work still in progress stops when Proxyma restarts.')}</Caption>
+      <Caption tone="warning">{t('Work in progress stops when Proxyma restarts.')}</Caption>
     </Presence>
   )
 }

@@ -19,6 +19,8 @@ export interface ListItem {
 export interface ListBlock {
   ordered: boolean
   items: ListItem[]
+  // The first number of an ordered list that does not start at 1 - "3." starts at 3. Absent for 1.
+  start?: number
 }
 
 export interface Block {
@@ -33,11 +35,13 @@ export interface Block {
 }
 
 const UL_MARKER = /^(\s*)[-*+]\s+/
-const OL_MARKER = /^(\s*)\d+[.)]\s+/
+const OL_MARKER = /^(\s*)(\d+)[.)]\s+/
 
 interface RawListItem {
   indent: number
   ordered: boolean
+  // The number an ordered item was written with.
+  number?: number
   text: string
 }
 
@@ -50,7 +54,7 @@ function parseListLine(line: string): RawListItem {
   // Ordered checked first: "1. text" also satisfies neither UL pattern, but checking OL first keeps
   // the two mutually exclusive without relying on that.
   if (ol) {
-    return { indent: ol[1].replace(/\t/g, '  ').length, ordered: true, text: line.slice(ol[0].length) }
+    return { indent: ol[1].replace(/\t/g, '  ').length, ordered: true, number: Number(ol[2]), text: line.slice(ol[0].length) }
   }
   const ul = line.match(UL_MARKER)!
   return { indent: ul[1].replace(/\t/g, '  ').length, ordered: false, text: line.slice(ul[0].length) }
@@ -63,6 +67,8 @@ function parseListLine(line: string): RawListItem {
 function buildListTree(raw: RawListItem[], start: number): { block: ListBlock; next: number } {
   const level = raw[start].indent
   const block: ListBlock = { ordered: raw[start].ordered, items: [] }
+  const first = raw[start].number
+  if (block.ordered && first !== undefined && first !== 1) block.start = first
   let i = start
   while (i < raw.length) {
     const item = raw[i]
@@ -87,6 +93,14 @@ function buildListTree(raw: RawListItem[], start: number): { block: ListBlock; n
     i++
   }
   return { block, next: i }
+}
+
+// A line indented under a list item and not a list line itself: the item's text carried on. Not a
+// code fence or a table row, which keep their own blocks.
+function isContinuation(line: string): boolean {
+  if (!/^\s+\S/.test(line)) return false
+  const t = line.trim()
+  return !t.startsWith('```') && !t.startsWith('|')
 }
 
 function splitTableRow(line: string): string[] {
@@ -167,10 +181,35 @@ export function parseBlocks(text: string): Block[] {
       // Consume every consecutive list line regardless of marker type or indent, then build the
       // tree in one pass. The old parser broke out of the loop on a marker change, so a bullet
       // list nested under a numbered step ended the numbered list entirely.
+      //
+      // A BLANK LINE BETWEEN ITEMS, OR AN INDENTED LINE UNDER ONE, DOES NOT END THE LIST (the
+      // maintainer, 2026-12-13: a lead's questions read "1. ... 1. ..."). A model writes a numbered
+      // question, its choices as a nested bullet list, a blank line, and the next number: the blank
+      // line ended the list, and the next one started again at 1. Blank lines are passed over while
+      // the next line still belongs to the list - a list line, or one indented under an item, which
+      // is that item's text carried on.
       const rawItems: RawListItem[] = []
-      while (i < lines.length && isListLine(lines[i])) {
-        rawItems.push(parseListLine(lines[i]))
-        i++
+      while (i < lines.length) {
+        if (isListLine(lines[i])) {
+          rawItems.push(parseListLine(lines[i]))
+          i++
+          continue
+        }
+        let next = i
+        while (next < lines.length && lines[next].trim() === '') next++
+        if (next >= lines.length) break
+        const after = lines[next]
+        if (isListLine(after)) {
+          i = next
+          continue
+        }
+        if (isContinuation(after)) {
+          const last = rawItems[rawItems.length - 1]
+          last.text = `${last.text} ${after.trim()}`
+          i = next + 1
+          continue
+        }
+        break
       }
       // Loop rather than one call: buildListTree stops at a marker-type change on the same level
       // (an ordered list directly followed by a bullet list is two lists, not one), so the

@@ -280,7 +280,7 @@ const DYNAMIC = [
   // picks one so its test can hold each to the lapse rules; TrialBanner.tsx looks the pick up.
   {
     app: 'apps/app',
-    file: 'apps/app/frontend/src/features/settings/utils/trialBanner.ts',
+    file: 'ee/frontend/src/features/license/utils/trialBanner.ts',
     block: 'TEXT',
     pattern: prop('admin', 'member'),
   },
@@ -486,7 +486,7 @@ const DYNAMIC = [
   {
     app: 'apps/landing',
     file: 'apps/landing/src/lib/data/addons.ts',
-    pattern: prop('title', 'tagline', 'description', 'buy', 'write', 'heroTitle', 'heroLine', 'line'),
+    pattern: prop('title', 'tagline', 'description', 'buy', 'write', 'heroTitle', 'heroLine', 'line', 'keyLine'),
   },
   {
     app: 'apps/landing',

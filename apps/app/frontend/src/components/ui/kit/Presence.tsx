@@ -27,12 +27,15 @@ import { MOTION_MS, exitingProps, motionReady, usePresence } from './motion'
  *   the same position in its tree, and keeps its exit.
  * - Shown from the page's first paint, it is simply there - no entrance while the page loads.
  * - Its clip is on only while it moves, so a dropdown or a focus ring inside is not cut off.
+ * - `enterFirst={false}`: already there as it is first drawn - part of something that has an entrance of its own.
  * - Reduced motion: it appears and goes at once (usePresence).
  */
-export function Presence({ show, children, collapse = true, className }: {
+export function Presence({ show, children, collapse = true, enterFirst = true, className }: {
   show: boolean
   children?: ReactNode
   collapse?: boolean
+  /** Whether it plays its entrance when it is first drawn, shown already. Later ones always do. */
+  enterFirst?: boolean
   /** On the wrapper - a flex item's `shrink-0`, a row's `mr-auto`. */
   className?: string
 }) {
@@ -40,7 +43,7 @@ export function Presence({ show, children, collapse = true, className }: {
   const last = useRef<ReactNode>(children)
   if (show) last.current = children
   // There before transitions were allowed: part of the first paint, not an arrival.
-  const atLoad = useRef(show && !motionReady())
+  const atLoad = useRef(show && (!enterFirst || !motionReady()))
   if (!show) atLoad.current = false
   if (!mounted) return null
   return (

@@ -48,7 +48,7 @@ public record IngestDraft(String externalId, String title, String text, String f
 
     /** A draft from a JSON object - a single upsert's body or one entry of a batch. */
     public static IngestDraft fromJson(Map<String, ?> body) {
-        if (body == null) throw new IngestRefusedException("The request has no document in it.");
+        if (body == null) throw new IngestRefusedException("The request has no document.");
         Object metadata = body.get("metadata");
         if (metadata != null && !(metadata instanceof Map<?, ?>)) {
             throw new IngestRefusedException("metadata must be an object of names and values.");

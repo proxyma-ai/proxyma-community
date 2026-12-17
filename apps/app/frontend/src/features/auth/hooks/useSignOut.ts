@@ -23,6 +23,6 @@ export function useSignOut() {
   return useMutation({
     mutationFn: authApi.logout,
     onSuccess: () => { qc.clear(); window.location.href = '/' },
-    onError: (e: unknown) => addToast(apiErrorText(e) ?? t('Failed to sign out.'), 'danger'),
+    onError: (e: unknown) => addToast(apiErrorText(e) ?? t('Could not sign out'), 'danger'),
   })
 }

@@ -152,7 +152,7 @@ final class HubSpotSession implements ConnectorSession {
                 } catch (ConnectorHttpException e) {
                     if (e.status() == 403) {
                         return AccessCheck.failed("HubSpot will not let this connection read " + type
-                                + ". Give its key the read scope for " + type + ".");
+                                + "; give the connection's key the read scope for " + type + ".");
                     }
                     throw e;
                 }
@@ -160,7 +160,7 @@ final class HubSpotSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("HubSpot did not accept the token. Replace it in Settings > Connections.");
+                return AccessCheck.failed("HubSpot did not accept the token; replace the token in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {

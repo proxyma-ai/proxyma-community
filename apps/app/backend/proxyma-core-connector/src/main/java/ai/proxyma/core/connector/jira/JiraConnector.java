@@ -500,7 +500,7 @@ public class JiraConnector {
     private static IllegalArgumentException unknownType(String project, String name, List<JsonNode> types) {
         List<String> names = types.stream().map(t -> t.path("name").asText("")).toList();
         return new IllegalArgumentException("Project " + project + " has no issue type '" + name
-                + "'. Its types are: " + String.join(", ", names) + ".");
+                + "'; the project's issue types are: " + String.join(", ", names) + ".");
     }
 
     private static Map<String, Object> typesResult(String project, List<JsonNode> types) {

@@ -72,9 +72,9 @@ class DefaultDocumentFetcher implements DocumentFetcher {
         int sniff = Math.min(bytes.length, BINARY_SNIFF_BYTES);
         for (int i = 0; i < sniff; i++) {
             if (bytes[i] == 0) {
-                throw new RuntimeException("This file is not text and no converter reads its format"
+                throw new RuntimeException("This file is not text and no converter reads the file's format"
                         + (contentType != null && !contentType.isBlank() ? " (" + contentType + ")" : "")
-                        + ". Save it as PDF, an Office format or plain text to index it.");
+                        + "; save the file as PDF, an Office format or plain text to index the file.");
             }
         }
         int start = bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB

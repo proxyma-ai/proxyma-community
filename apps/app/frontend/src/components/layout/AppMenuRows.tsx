@@ -1,6 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { authApi } from '@/features/auth/services/authApi'
+import { useSignOut } from '@/features/auth/hooks/useSignOut'
 import {
   LibraryBig, LogIn, LogOut, MessageSquare, MessageSquarePlus, Settings, ShieldCheck,
   type LucideIcon,
@@ -28,33 +27,29 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/admin':   ShieldCheck,
 }
 
-interface PhoneMenuRowsProps {
+interface AppMenuRowsProps {
   /** Pages the dock had no room for; `workingPath`: an agent is still working under one, and this is where. */
   items: { to: string; label: string; isActive: boolean; workingPath?: string; icon?: LucideIcon }[]
-  /** Server mode only - the signed-in identity. Sign out is owned here, exactly as UserMenu owns
-   *  its own: same mutation, same cache clear, same redirect, so the two cannot diverge. */
+  /** Server mode only - the signed-in identity, above the rows; Sign out is the one sign-out (useSignOut). */
   account?: { email: string }
   close: () => void
 }
 
 /**
- * THE PHONE'S MENU, the rows of the app dock's MORE (AppDock, since 2026-11-16 - the maintainer asked for the bottom dock
- * in place of the hamburger, "as the landing site"): the pages the dock has no room for, Settings, Send feedback, the
- * appearance and the language, then Sign out or Quit. It was the hamburger's panel in the header (the kit's MobileMenu)
- * until then, and the rows are the same.
+ * THE APP'S MENU: Settings, Send feedback, the appearance and the language, then Sign out or Quit - in two places, the
+ * same rows in both. On a phone they are the rows of the app dock's MORE (AppDock, since 2026-11-16 - the maintainer
+ * asked for the bottom dock in place of the hamburger, "as the landing site"), under the pages the dock has no room for.
+ * From `lg` they are the menu of the row at the sidebar's foot (SidebarAccount, the maintainer, 2026-12-15: "Make user
+ * account clickable to open [them], instead of leaving them here in the panel" - Desktop, which has no account, the
+ * same from a row that is the app itself), with no pages.
  *
  * <p>Every nav item in the Topbar is `hidden sm:inline`, so below that width the header had a logo,
  * a theme toggle and nothing else - no Sources, no Administration, no Settings. Whichever page you
  * landed on was the only page you could reach; a phone's menu is where everything else is.
  */
-export function PhoneMenuRows({ items, account, close }: PhoneMenuRowsProps) {
-  const qc = useQueryClient()
+export function AppMenuRows({ items, account, close }: AppMenuRowsProps) {
   const { t } = useTranslation()
-
-  const logout = useMutation({
-    mutationFn: authApi.logout,
-    onSuccess: () => { qc.clear(); window.location.href = '/' },
-  })
+  const logout = useSignOut()
   // A signed-out visitor on a server: no account to show, and one thing to offer in its place.
   const guest = FEATURES.auth && !account
 
@@ -89,7 +84,7 @@ export function PhoneMenuRows({ items, account, close }: PhoneMenuRowsProps) {
                   >
                     <NavIcon size={15} className="shrink-0" aria-hidden="true" /> {item.label}
                     <Presence show={!!item.workingPath} collapse={false} className="ml-auto flex">
-                      <StatusDot label={t('An agent is still working - go back to it')} />
+                      <StatusDot label={t('An agent is still working - go back to the agent')} />
                     </Presence>
                   </NavLink>
                 )
@@ -144,7 +139,7 @@ export function PhoneMenuRows({ items, account, close }: PhoneMenuRowsProps) {
             )}
 
             {/* Desktop's Quit, in the position Sign out holds on server - and it has to be here,
-                because Quit moved off the header row into AppMenu, which is `hidden sm:flex`.
+                because Quit has no place on a phone-width window's header row.
                 Without this line a desktop user on a phone-width window would have no way to stop
                 Proxyma at all: the tray icon is unsupported under GNOME and Wayland, which is why
                 this control exists in the first place. */}

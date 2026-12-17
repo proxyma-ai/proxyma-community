@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   approvalContextRows, commentCard, foldCommentAge, foldContextLinks, isCommentContext, labeledByItsId, parseApprovalContext, timeAgo,
+  uploadsToYouTube,
 } from './approvalContext.ts'
 
 const youtube = {
@@ -14,7 +15,7 @@ const youtube = {
   ],
 }
 
-const words: Record<string, string> = { 'Video': 'Video', 'Viewer': 'Nguoi xem', 'Their comment': 'Binh luan', 'Reply to post': 'Tra loi se dang' }
+const words: Record<string, string> = { 'Video': 'Video', 'Viewer': 'Nguoi xem', 'Their comment': 'Binh luan', 'Reply to be posted': 'Tra loi se dang' }
 const t = (s: string) => words[s] ?? s
 
 test('a YouTube reply: video, viewer, comment and the reply to be posted, in the server\'s order', () => {
@@ -285,4 +286,57 @@ test('a reply\'s card names the comment that opened its thread, and only a reply
   assert.deepEqual(threaded?.thread, { author: '@vanthien', text: 'How much is that flute?', href: 'https://www.youtube.com/watch?v=v2&lc=t1' })
   assert.deepEqual(threaded?.rest, [], 'not drawn again as rows')
   assert.equal(commentCard(parseApprovalContext(server), tv, 'en', { now: NOW })?.thread, null)
+})
+
+test('a Karaoke song assistant\'s export is worded from its codes: the songs, every tone, and where they go - privately', () => {
+  // 2026-12-10, phase 2 of the song assistant: an upload it starts is always private.
+  const rows = approvalContextRows(parseApprovalContext({ fields: [
+    { key: 'songs', value: 'Kiem Hon, Alpha', kind: 'TEXT' },
+    { key: 'tones', value: 'EVERY_TONE', kind: 'TEXT' },
+    { key: 'exportTo', value: 'FOLDER_AND_YOUTUBE_PRIVATE', kind: 'TEXT' },
+    { key: 'clip', value: 'YES', kind: 'TEXT' },
+  ] }), s => s)
+  assert.deepEqual(rows.map(r => [r.label, r.value]), [
+    ['Songs', 'Kiem Hon, Alpha'],
+    ['Tones', 'Every tone'],
+    ['Export to', 'Saved to your export folder and uploaded to YouTube as private videos'],
+    ['Clip', 'Includes the 60-second 9:16 clip'],
+  ])
+  assert.equal(approvalContextRows(parseApprovalContext({ fields: [{ key: 'tones', value: 'F, G', kind: 'TEXT' }] }), s => s)[0].value, 'F, G')
+  assert.equal(approvalContextRows(parseApprovalContext({ fields: [{ key: 'exportTo', value: 'YOUTUBE_PRIVATE', kind: 'TEXT' }] }), s => s)[0].value,
+    'Uploaded to YouTube as private videos')
+})
+
+test('a Karaoke export\'s card names the YouTube channel it uploads to, by its title and handle, linked to its page', () => {
+  // 2026-12-13, the maintainer: the card did not say which channel.
+  const rows = approvalContextRows(parseApprovalContext({ fields: [
+    { key: 'songs', value: 'Kiem Hon', kind: 'TEXT' },
+    { key: 'tones', value: 'G', kind: 'TEXT' },
+    { key: 'exportTo', value: 'YOUTUBE_PRIVATE', kind: 'TEXT' },
+    { key: 'channel', value: 'Cam Am (@camam)', href: 'https://www.youtube.com/@camam', kind: 'LINK' },
+  ] }), s => s)
+  const channel = rows.find(r => r.key === 'channel')
+  assert.equal(channel?.label, 'YouTube channel')
+  assert.equal(channel?.value, 'Cam Am (@camam)')
+  assert.equal(channel?.href, 'https://www.youtube.com/@camam')
+  assert.equal(isCommentContext(parseApprovalContext({ fields: [{ key: 'channel', value: 'Plain', kind: 'TEXT' }] })), false)
+  // A channel with no handle known is said by its title alone, and not linked.
+  const plain = approvalContextRows(parseApprovalContext({ fields: [{ key: 'channel', value: 'Plain', kind: 'TEXT' }] }), s => s)[0]
+  assert.deepEqual([plain.label, plain.value, plain.href ?? null], ['YouTube channel', 'Plain', null])
+})
+
+test('a Karaoke export that uploads says whether the videos are made for kids, and carries YouTube\'s upload notice (2026-12-17)', () => {
+  const upload = parseApprovalContext({ fields: [
+    { key: 'songs', value: 'Kiem Hon', kind: 'TEXT' },
+    { key: 'exportTo', value: 'YOUTUBE_PRIVATE', kind: 'TEXT' },
+    { key: 'madeForKids', value: 'NO', kind: 'TEXT' },
+  ] })
+  const kids = approvalContextRows(upload, s => s).find(r => r.key === 'madeForKids')
+  assert.deepEqual([kids?.label, kids?.value], ['Made for kids', 'No, not made for kids'])
+  assert.equal(approvalContextRows(parseApprovalContext({ fields: [{ key: 'madeForKids', value: 'YES', kind: 'TEXT' }] }), s => s)[0].value,
+    'Yes, made for kids')
+  assert.equal(uploadsToYouTube(upload), true)
+  // Saved to the folder only: nothing uploaded, no notice.
+  assert.equal(uploadsToYouTube(parseApprovalContext({ fields: [{ key: 'exportTo', value: 'FOLDER', kind: 'TEXT' }] })), false)
+  assert.equal(uploadsToYouTube(null), false)
 })

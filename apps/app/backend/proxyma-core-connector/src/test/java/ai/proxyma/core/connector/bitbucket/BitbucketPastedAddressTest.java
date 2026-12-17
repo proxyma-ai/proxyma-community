@@ -64,7 +64,7 @@ class BitbucketPastedAddressTest {
         api.on("GET", "/rest/api/1.0/projects/PROJ/repos/demo")
                 .body("<!DOCTYPE html><html><body>Sign in</body></html>".getBytes(StandardCharsets.UTF_8), "text/html");
 
-        String sentence = "The server answered with a page instead of its API. Check the URL is the server's own address.";
+        String sentence = "The server answered with a web page instead of the API; check that the URL is the server's own address.";
         try (ConnectorSession s = session(api.baseUrl())) {
             assertThat(s.verifyAccess().detail()).isEqualTo(sentence);
         }

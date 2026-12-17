@@ -239,15 +239,16 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
 
         Map<String, String> query = new LinkedHashMap<>();
         query.put("response_type", "code");
-        query.put("client_id", client.id());
+        // The client's id and the scopes' separator as the vendor names them (TikTok's client_key and commas).
+        query.put(spec.clientIdParam(), client.id());
         query.put("redirect_uri", redirectUri);
         query.put("state", state);
-        query.put("code_challenge", challenge(verifier));
+        query.put("code_challenge", challenge(verifier, spec.challenge()));
         query.put("code_challenge_method", "S256");
         // Write scopes only while the connection's Write switch is on - incremental consent - less any
         // read scope they cover (OAuth2Spec.requestedScopes).
         List<String> scopes = spec.requestedScopes(c.isAllowWrite());
-        if (!scopes.isEmpty()) query.put("scope", String.join(" ", scopes));
+        if (!scopes.isEmpty()) query.put("scope", String.join(spec.scopeSeparator(), scopes));
         query.putAll(spec.extraAuthorizeParams());
         return new FlowStart(spec.authorizeUrl() + (spec.authorizeUrl().contains("?") ? "&" : "?") + form(query), binding);
     }
@@ -305,6 +306,14 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
             // empty object - is a failed sign-in like any refusal, never an exception out of the callback.
             applyGrant(secret, token);
             keepGrantFields(c, spec, token);
+            // A SHORT TOKEN EXCHANGED FOR A LONG ONE (Facebook, 2026-12-16): a few hours, then about 60 days, with no
+            // refresh token - a new sign-in then.
+            if (spec.exchangeGrant() != null) {
+                Map<String, String> exchange = new LinkedHashMap<>();
+                exchange.put("grant_type", spec.exchangeGrant());
+                exchange.put(spec.exchangeGrant(), secret.get(ACCESS_TOKEN));
+                applyGrant(secret, tokenRequest(spec, client, exchange));
+            }
         } catch (RuntimeException e) {
             log.warn("[OAuth] Exchanging the code for {} failed: {}", c.getProtocol(), e.getMessage());
             return failed(flow, Outcome.FAILED);
@@ -321,6 +330,8 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
         repository.save(c);
         failures.remove(c.getId());
         events.publishEvent(new ConnectionChangedEvent(c.getId(), false));
+        // Who it signed in as is read apart, off this callback (ConnectionNaming.onSignedIn).
+        events.publishEvent(new ConnectionSignedInEvent(c.getId()));
         AuditEntry.of(AuditCategory.SOURCES, "connection.signed-in")
                 .user(ConnectorConnection.LOCAL_OWNER.equals(c.getOwnerId()) ? null : c.getOwnerId())
                 .target(c.getName())
@@ -428,6 +439,13 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
             off.setContentType(MediaType.APPLICATION_JSON);
             return new ApiResponse(uri, 403, off, BUILT_IN_OFF_BODY.getBytes(StandardCharsets.UTF_8));
         }
+        // An upload has a share of its own (BuiltInQuota.spendUpload), refused as the service refuses an upload limit.
+        boolean upload = catalog.connectionPlugin(c.getProtocol()).map(p -> p.startsUpload(method, uri)).orElse(false);
+        if (upload && !quota.spendUpload(c.getProtocol())) {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            return new ApiResponse(uri, 403, headers, BuiltInQuota.UPLOADS_SPENT_BODY.getBytes(StandardCharsets.UTF_8));
+        }
         int units = catalog.connectionPlugin(c.getProtocol()).map(p -> p.requestUnits(method, uri)).orElse(0);
         String call = callOf(method, uri);
         if (quota.spend(c.getProtocol(), units, call)) return null;
@@ -495,6 +513,22 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
         }
         long budget = quota.budget(c.getProtocol());
         return budget > 0 && quota.spentToday(c.getProtocol()) >= budget
+                ? java.util.Optional.of(quota.resetsAt().toInstant()) : java.util.Optional.empty();
+    }
+
+    /**
+     * When a connection that signs in with the built-in client may start an upload again, while the install's uploads for
+     * its service today are all started (BuiltInQuota.spendUpload) - so a page can say so before anything is sent; empty for
+     * uploads left, a person's own client, or none counted.
+     */
+    public java.util.Optional<java.time.Instant> builtInUploadsSpentUntil(UUID connectionId) {
+        if (multiUser || quota == null || builtIn == null || connectionId == null) return java.util.Optional.empty();
+        ConnectorConnection c = repository.findById(connectionId).orElse(null);
+        if (c == null || c.getProtocol() == null || ownClient(c).isPresent() || builtIn.of(c.getProtocol()).isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        long budget = quota.uploadBudget(c.getProtocol());
+        return budget > 0 && quota.uploadsToday(c.getProtocol()) >= budget
                 ? java.util.Optional.of(quota.resetsAt().toInstant()) : java.util.Optional.empty();
     }
 
@@ -707,7 +741,7 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
                 token = tokenRequest(spec, null, form);
             } else {
                 Client client = ownClient(c).or(() -> multiUser ? deploymentClient(c.getProtocol()) : Optional.empty()).orElseThrow(() -> new ConnectorAuthException(
-                        "This connection has no client id and secret. Add them in Settings > Connections."));
+                        "This connection has no client id and secret; add the client id and secret in Settings > Connections."));
                 form.put("grant_type", "client_credentials");
                 if (spec.clientGrantScopes() && !spec.scopes().isEmpty()) form.put("scope", String.join(" ", spec.scopes()));
                 form.putAll(clientGrantParams(c, spec));
@@ -733,7 +767,7 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
     String serviceAccountAssertion(ConnectorConnection c, OAuth2Spec spec) {
         String keyJson = storedSecret(c).get("serviceAccountJson");
         if (keyJson == null || keyJson.isBlank()) {
-            throw new ConnectorAuthException("This connection has no service account key. Add it in Settings > Connections.");
+            throw new ConnectorAuthException("This connection has no service account key; add the service account key in Settings > Connections.");
         }
         try {
             JsonNode key = JSON.readTree(keyJson);
@@ -780,7 +814,7 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
                 builder.auth(ai.proxyma.core.connector.spi.ApiAuth.basic(urlEncode(client.id()),
                         client.secret() == null ? "" : urlEncode(client.secret())));
             } else {
-                body.put("client_id", client.id());
+                body.put(spec.clientIdParam(), client.id());
                 if (client.secret() != null && !client.secret().isBlank()) body.put("client_secret", client.secret());
             }
         }
@@ -799,6 +833,11 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
             throw new ConnectorHttpException("The sign-in service refused the request (" + reason + ").", 400,
                     tokenUri.getRawPath());
         }
+        // TikTok answers a refused code or refresh token with a 200 naming the error and no token: the 400 it stands for.
+        if (!token.hasNonNull("access_token") && token.path("error").isTextual() && !token.path("error").asText().isBlank()) {
+            throw new ConnectorHttpException("The sign-in service refused the request (" + token.path("error").asText() + ").", 400,
+                    tokenUri.getRawPath());
+        }
         return token;
     }
 
@@ -811,8 +850,8 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
         spec.clientGrantParams().forEach((param, key) -> {
             String value = settings.get(key);
             if (value == null || value.isBlank()) {
-                throw new ConnectorAuthException("This connection is missing a setting its sign-in needs ("
-                        + key + "). Add it in Settings > Connections.");
+                throw new ConnectorAuthException("This connection is missing a setting the sign-in needs ("
+                        + key + "); add the setting in Settings > Connections.");
             }
             out.put(param, value.strip());
         });
@@ -979,8 +1018,15 @@ public class OAuth2ConnectionService implements ConnectionTokenProvider {
     }
 
     static String challenge(String verifier) {
+        return challenge(verifier, OAuth2Spec.Challenge.BASE64URL);
+    }
+
+    /** The PKCE challenge as the vendor reads it: base64url (RFC 7636), or TikTok's desktop sign-in's hex. */
+    static String challenge(String verifier, OAuth2Spec.Challenge encoding) {
         try {
-            return b64(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
+            if (encoding == OAuth2Spec.Challenge.HEX) return java.util.HexFormat.of().formatHex(digest);
+            return b64(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

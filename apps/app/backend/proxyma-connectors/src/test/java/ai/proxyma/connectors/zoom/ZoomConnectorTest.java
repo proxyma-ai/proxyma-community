@@ -337,7 +337,7 @@ class ZoomConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Zoom is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Zoom is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 

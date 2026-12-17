@@ -42,7 +42,7 @@ import java.util.UUID;
  * API, and the app's stop at a mocked verifier.
  *
  * <p>{@code .claude/memory/licensing-model.md} recorded that none of it had ever run against a
- * live server. It has now.
+ * live server; the Help Center's languages are now.
  */
 public final class DevLicense {
 

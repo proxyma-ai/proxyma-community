@@ -667,7 +667,7 @@ public class ConfluenceConnector {
 
     private void requireConfig(String baseUrl, String accessToken) {
         if (baseUrl == null || baseUrl.isEmpty()) {
-            throw new IllegalStateException("The Confluence connection has no server URL. Set it in Settings > Connections.");
+            throw new IllegalStateException("The Confluence connection has no server URL; set the server URL in Settings > Connections.");
         }
         if (accessToken == null || accessToken.isEmpty()) {
             throw new IllegalStateException(

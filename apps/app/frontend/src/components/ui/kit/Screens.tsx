@@ -41,19 +41,22 @@ export function Page({ children, className, as: As = 'div' }: { children: ReactN
  * Administration an 18px one), the caption line under it, and the page's actions at the right. `back` is the way up
  * - a `BackLink` - above the title (a key account back to the list); it was drawn by hand twice.
  */
-export function PageHeader({ title, meta, actions, back, className }: {
+export function PageHeader({ title, meta, tooltip, actions, back, className }: {
   title: ReactNode
-  meta?: ReactNode
+  /** The caption line under the title: what the page is for, or its figures. REQUIRED (the maintainer, 2026-12-06: "Every section title ... must have a short, concise subtitle" - required, as the glass kit's Section is). */
+  meta: ReactNode
+  /** The detail `meta` leaves out, on hovering the title (PageTitle's `tooltip`). */
+  tooltip?: ReactNode
   actions?: ReactNode
   /** A `BackLink` above the title. */
   back?: ReactNode
   className?: string
 }) {
-  if (!back) return <PageTitle meta={meta} actions={actions} className={className}>{title}</PageTitle>
+  if (!back) return <PageTitle meta={meta} tooltip={tooltip} actions={actions} className={className}>{title}</PageTitle>
   return (
     <div className={className}>
       <div className="mb-2">{back}</div>
-      <PageTitle meta={meta} actions={actions}>{title}</PageTitle>
+      <PageTitle meta={meta} tooltip={tooltip} actions={actions}>{title}</PageTitle>
     </div>
   )
 }
@@ -107,10 +110,11 @@ export function AuthLayout({ logo, title, subtitle, description, back, children,
         <div className="w-full max-w-[420px]">
           <div data-auth-card="" className="surface-float border rounded-lg shadow-float p-6 sm:p-8">
             {back && <div className="mb-4">{back}</div>}
-            <div className="hidden sm:flex items-center gap-2 mb-6">{logo}</div>
-            <h1 className={cn(TEXT.pageTitle, 'sm:text-lg text-left sm:text-center')}>{title}</h1>
+            {/* Centered over the centered head (the UI review, 2026-12-06: a left logo over a centered title). */}
+            <div className="hidden sm:flex items-center justify-center gap-2 mb-6">{logo}</div>
+            <h1 className={cn(TEXT.pageTitle, 'sm:text-heading text-left sm:text-center')}>{title}</h1>
             {subtitle && <p className="mt-1 text-sm text-ink-caption text-left sm:text-center">{subtitle}</p>}
-            {description && <p className="mt-2 text-xs text-ink-caption text-left sm:text-center">{description}</p>}
+            {description && <p className="mt-1 text-xs text-ink-caption text-left sm:text-center">{description}</p>}
             <div className="mt-6">{children}</div>
             {footer && <div className="mt-6 text-left sm:text-center text-sm text-ink-caption">{footer}</div>}
           </div>
@@ -133,7 +137,7 @@ export function FormAlert({ tone = 'danger', children }: { tone?: 'danger' | 'su
         'rounded-lg px-4 py-3 mb-6 text-sm text-center animate-fade-in',
         tone === 'danger' && 'bg-danger/10 text-danger',
         tone === 'success' && 'bg-success/10 text-success',
-        tone === 'info' && 'bg-surface-alt text-brand-legible',
+        tone === 'info' && 'bg-lift text-brand-legible',
       )}
     >
       {children}
@@ -206,9 +210,9 @@ export function StatusScreen({ icon: Icon, busy, title, children, action, scrim 
       {/* The two parts an exit moves, when its dialog layer goes (useExitGhost). */}
       {scrim && <div data-scrim="" className={MODAL_SCRIM_DARK} />}
       {layer && <StatusLayerGuard panelRef={panelRef} />}
-      <div ref={panelRef} tabIndex={-1} data-motion-panel="" className="relative surface-float border rounded-lg shadow-float w-full max-w-sm px-6 py-6 flex flex-col items-center text-center gap-3 animate-slide-up outline-none">
+      <div ref={panelRef} tabIndex={-1} data-motion-panel="" className="relative surface-float float-dialog border rounded-lg shadow-float w-full max-w-sm px-6 py-6 flex flex-col items-center text-center gap-3 animate-slide-up outline-none">
         {busy ? <Spinner size={22} /> : Icon && <Icon size={28} className="text-brand-legible" aria-hidden="true" />}
-        <h2 id={titleId} className={TEXT.title}>{title}</h2>
+        <h2 id={titleId} className={TEXT.heading}>{title}</h2>
         {children && <div className="text-sm text-ink-secondary">{children}</div>}
         {action && <div className="mt-2">{action}</div>}
       </div>

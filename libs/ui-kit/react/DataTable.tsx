@@ -38,12 +38,27 @@ export const TABLE_BRIEF = 'table-stack-brief'
 export const TABLE_PAIRS = 'table-stack-pairs'
 
 /**
+ * A TABLE BESIDE A PANEL (2026-12-06, the UI review: a key account's tables scrolled sideways beside the assistant's panel
+ * at 1280): with TABLE_CLASS, its rows stack as on a phone while the size container round it - the nearest
+ * `container-type` - is under the ladder's `xl` (48rem), whatever the window. The card stays; a row's facts are two to a
+ * line and its actions sit at its top right. Only inside a size container: with none round it, it stacks on a phone alone, as any table does.
+ */
+export const TABLE_NARROW = 'table-stack-narrow'
+
+/**
  * A table WITHOUT a card around it, on the text column: from `sm` the first column has no left
  * padding and the last no right padding, so the words in the cells line up with the heading and
  * the paragraph above. It was typed out by hand at four call sites.
  */
 // `table-flush` is a marker the stacked table's CSS reads (proxyma-primitives.css): on a phone its rows add no side padding.
 export const TABLE_FLUSH = 'table-flush sm:[&_th:first-child]:pl-0 sm:[&_td:first-child]:pl-0 sm:[&_th:last-child]:pr-0 sm:[&_td:last-child]:pr-0'
+
+/**
+ * A table that runs to its card's sides, its first and last columns padded as the card is (`px-4 sm:px-6`): the text on
+ * the card's text edge, the head's fill and the rules from side to side (TableCard `flush`).
+ */
+// Its first and last columns on the page's text edge: no card round a table since 2026-12-09 (no cards, no boxes).
+export const TABLE_EDGE = 'sm:[&_th:first-child]:pl-0 sm:[&_td:first-child]:pl-0 sm:[&_th:last-child]:pr-0 sm:[&_td:last-child]:pr-0'
 
 /**
  * THE TABLE'S CARD: `Card padding="none"`, clipped, the table in an `HScroll` (so a wide one
@@ -59,9 +74,11 @@ export function TableCard({ children, footer, ariaLabel, flush, className }: {
   /** Names the scrolling region, where the table has no caption of its own. */
   ariaLabel?: string
   /**
-   * THE TABLE'S TEXT ON THE CARD'S TEXT EDGE: its first and last columns lose their outer padding and
-   * the card pads the table instead (`px-4 sm:px-6`, a card's own), so the words in the cells line
-   * up with a heading above them. Since 2026-10-29 (the depth review) a flush table on the page is
+   * THE TABLE'S TEXT ON THE CARD'S TEXT EDGE, THE TABLE ITSELF EDGE TO EDGE (the glass kit's, the maintainer,
+   * 2026-12-06: "Use the glass kit's table header style properly, edge to edge"): the table runs to the card's sides
+   * and its first and last columns take the card's own padding (`TABLE_EDGE`, 24px from `sm`), so the words in the cells
+   * still line up with the card's text while the head's fill and every row's rule cross the whole card. It was the card
+   * that was padded until then, and a fill stopped short of its edges. Since 2026-10-29 (the depth review) a flush table on the page is
    * still a card - the page is the canvas and a table of records stands on it as a sheet; it was no
    * card at all from 2026-10-28. INSIDE a card or a settings section's card it is that card's
    * content: no second card, only its rules (`.kit-card-flush` in proxyma-primitives.css). The app's,
@@ -72,9 +89,9 @@ export function TableCard({ children, footer, ariaLabel, flush, className }: {
 }) {
   if (flush) {
     return (
-      <Card padding="none" className={cn('kit-card-flush kit-list-card overflow-hidden px-4 sm:px-6', TABLE_FLUSH, className)}>
+      <Card padding="none" className={cn('kit-card-flush kit-list-card table-flush overflow-hidden', TABLE_EDGE, className)}>
         <HScroll aria-label={ariaLabel}>{children}</HScroll>
-        {footer && <div className="border-t border-line/30">{footer}</div>}
+        {footer && <div className="border-t border-line/30 px-4 sm:px-6">{footer}</div>}
       </Card>
     )
   }
@@ -86,14 +103,20 @@ export function TableCard({ children, footer, ariaLabel, flush, className }: {
   )
 }
 
-/** A body row. `interactive` for a row that opens something: pointer and the one row hover. */
+/**
+ * A body row. `interactive` for a row that opens something: pointer and the one row hover. `row-opens` marks it for the
+ * stylesheet, whose flush table then lets that hover fill reach 12px past the text (proxyma-primitives.css).
+ */
 // A row fades in as it mounts - in place of TableSkeletonRows, or as a refetch adds it. Rows are
 // keyed, so a re-sort or a live update of a row that is already there does not replay it.
-export const TR = 'border-b border-line/20 last:border-b-0 animate-fade-in'
-export const TR_INTERACTIVE = 'cursor-pointer transition-colors mouse:hover:bg-ink-caption/5 focus-within:bg-ink-caption/5'
+export const TR = 'border-b border-line last:border-b-0 animate-fade-in'
+export const TR_INTERACTIVE = 'row-opens cursor-pointer transition-colors mouse:hover:bg-ink-caption/5 focus-within:bg-ink-caption/5'
 
-/** The header row. */
-export const THEAD_TR = 'border-b border-line/40'
+/**
+ * The header row: its words over a line, with no fill - a fill is a box, and there are none since 2026-12-09 (the
+ * maintainer: "Avoid to use cards/boxes. Infact, review all and every pages").
+ */
+export const THEAD_TR = 'border-b border-line'
 
 /** A body cell's padding - one value, so rows line up across every table. */
 export const TD = 'px-4 py-3'
@@ -112,8 +135,11 @@ type Align = 'left' | 'right'
 /** `wrap`: a header may take two lines, bottom-aligned - a narrow figures column ("Cache write"). */
 const TH_WRAP = 'whitespace-normal align-bottom'
 
-export function Th({ children, align = 'left', compact, wrap, className }: { children?: ReactNode; align?: Align; compact?: boolean; wrap?: boolean; className?: string }) {
-  return <th scope="col" className={cn(compact ? TH_COMPACT : TH, align === 'right' ? 'text-right' : 'text-left', wrap && TH_WRAP, className)}>{children}</th>
+/** `data-pin`: a leading header's place beside pinned columns - `{...columns.leadProps(0)}` (useTableColumns). */
+export function Th({ children, align = 'left', compact, wrap, className, 'data-pin': pin }: {
+  children?: ReactNode; align?: Align; compact?: boolean; wrap?: boolean; className?: string; 'data-pin'?: string
+}) {
+  return <th scope="col" data-pin={pin} className={cn(compact ? TH_COMPACT : TH, align === 'right' ? 'text-right' : 'text-left', wrap && TH_WRAP, className)}>{children}</th>
 }
 
 export type SortDir = 'asc' | 'desc'
@@ -257,13 +283,17 @@ export function RowOpenButton({ onOpen, label, children }: {
  * WHO A ROW IS - a name over a second line (an email, a role, an id) in a table's first cell: the
  * name at the row's weight, the line under it in caption ink, both cut rather than wrapped. The
  * user tables drew it by hand, and the site's scenes copied them.
+ *
+ * `wrap` for a name that is a sentence - a plan's action: it wraps instead. A cut name holds its column at the whole
+ * name's width, since a table sizes a column by what it cannot break, and a long one pushed the plan past its card
+ * (the UI review, 2026-12-06).
  */
-export function IdentityCell({ name, sub, leading }: { name: ReactNode; sub?: ReactNode; leading?: ReactNode }) {
+export function IdentityCell({ name, sub, leading, wrap }: { name: ReactNode; sub?: ReactNode; leading?: ReactNode; wrap?: boolean }) {
   return (
     <div className="flex items-center gap-3 min-w-0">
       {leading}
       <div className="min-w-0">
-        <div className="text-sm font-medium text-ink-primary truncate">{name}</div>
+        <div className={cn('text-sm font-medium text-ink-primary', wrap ? 'break-words' : 'truncate')}>{name}</div>
         {sub && <div className="text-xs text-ink-caption truncate">{sub}</div>}
       </div>
     </div>

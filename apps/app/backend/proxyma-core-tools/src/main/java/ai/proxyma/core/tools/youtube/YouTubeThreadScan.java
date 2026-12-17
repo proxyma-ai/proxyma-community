@@ -363,7 +363,7 @@ final class YouTubeThreadScan {
                     : "Comments are turned off on all of the channel's newest " + videosRead + " videos (videos made for "
                             + "kids have none), so the channel has no comments to read.";
         }
-        return "YouTube does not list this channel's comments all at once, so its newest videos were read one by one: "
+        return "YouTube does not list this channel's comments all at once, so the channel's newest videos were read one by one: "
                 + videosRead + " read, " + commentsOff + " with comments turned off. Comments come grouped by video, the "
                 + "newest video first.";
     }

@@ -1,15 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import { MarkdownField } from '@/components/ui/MarkdownField'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { EditableMarkdown } from '@/components/ui/EditableMarkdown'
 import { quietly } from '@/components/ui/AutosaveFields'
 import { useAutosave } from '@/components/ui/useAutosave'
-import { SaveStatus } from '@/components/ui/SaveStatus'
-import { commaList, sameSet } from '@/components/ui/autosave'
+import { SaveStatus } from '@/components/ui/kit'
+import { commaList, sameSet } from '@/components/ui/kit'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import {
-  ActionMenu, Badge, Button, Checkbox, Chip, ConfirmDialog, DialogBody, DialogFooter, DialogHeader, EmptyState, FadeSwap, Field, FormColumns, FormStack, Input, List, ListRow, PickBox, Presence, SearchInput, SettingsSection, SettingsSections, SwitchRow, Textarea, TEXT, IconButton, usePhone,
+  Badge, Button, Chip, ConfirmDialog, DialogBody, DialogFooter, DialogHeader, EmptyState, FadeSwap, Field, FormColumns, FormStack, Input, List, ListRow, OptionalLabel, Presence, SettingsSection, SettingsSections, SwitchRow, Textarea, HoverActions, useContextMenu,
 } from '@/components/ui/kit'
 import { PagedItems } from '@/components/ui/ListPager'
 import { ListSkeleton, TitleAction } from '../pages/shared'
@@ -25,8 +25,14 @@ import { useTranslation } from '@/i18n'
 import { ModalShell, useFormDirty } from '@/components/ui/ModalShell'
 import { catalogTypeName } from '@/features/indexing/utils/catalogRegistry'
 import { withReason } from '@/services/apiError'
+import { toolDisplayName } from '@/features/chat/utils/toolDisplayName'
+import { SearchPickField, type SearchPickWords } from './SearchPickField'
 
-// Every field is the kit's - Input, Textarea, SearchInput, Checkbox - so a skill's text boxes are
+// The left column of a skill's dialog: from lg a column of the panel's height, the chosen tools taking what the short
+// fields leave and scrolling inside it.
+const LEFT_COLUMN = 'min-w-0 lg:min-h-0 lg:flex lg:flex-col'
+
+// Every field is the kit's - Input, Textarea, the search-and-choose box's FIELD_BASE - so a skill's text boxes are
 // cut into the panel like every other field in Settings (F22 of the 2026-09-30 review: they were a
 // `bg-surface` recipe of their own, then a FIELD_BASE textarea class retyped here).
 
@@ -50,7 +56,7 @@ export function SkillsTab() {
       queryClient.invalidateQueries({ queryKey: keys.chatSkills() })
       addToast(t('Skill deleted'), 'success')
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to delete skill'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not delete skill'), e), 'danger'),
   })
 
   // THREE GROUPS, each named once (F8 of the 2026-09-30 review): yours, the ones Proxyma ships,
@@ -62,10 +68,10 @@ export function SkillsTab() {
   const officialSkills = skills.filter(s => !s.mine && s.official)
   const sharedSkills = skills.filter(s => !s.mine && !s.official)
   const noSkills = skills.length === 0
-  const groups: { key: string; title: string; rows: SkillSummary[] }[] = [
-    { key: 'mine', title: t('My skills'), rows: mySkills },
-    { key: 'official', title: t('Made by {product}', { product: productName }), rows: officialSkills },
-    { key: 'shared', title: t('Shared'), rows: sharedSkills },
+  const groups: { key: string; title: string; caption: string; rows: SkillSummary[] }[] = [
+    { key: 'mine', title: t('My skills'), caption: t('Skills you wrote yourself.'), rows: mySkills },
+    { key: 'official', title: t('Made by {product}', { product: productName }), caption: t('Skills that come with {product}.', { product: productName }), rows: officialSkills },
+    { key: 'shared', title: t('Shared'), caption: t('Skills other people shared with you.'), rows: sharedSkills },
   ].filter(g => g.rows.length > 0)
 
   return (
@@ -100,14 +106,14 @@ export function SkillsTab() {
             </Button>
           )}
         >
-          {t('Instructions the agent reads when a question needs them.')}
+          {t('Instructions the agent loads only for relevant questions.')}
         </EmptyState>
       ) : (
         // Each group a SUBSECTION - ruled off from the one above with the tighter subsection rhythm,
         // so the three read as parts of one list rather than as the page's sections.
         <div>
           {groups.map(g => (
-            <SettingsSection key={g.key} title={g.title} gap="list" className="settings-subsection">
+            <SettingsSection key={g.key} title={g.title} caption={g.caption} gap="list" className="settings-subsection">
               {/* Each group twenty a page (LIST_PAGE_SIZE), in the browser - the composer's skills
                   menu reads the same list whole. */}
               <PagedItems items={g.rows}>
@@ -169,32 +175,33 @@ function SkillRow({ skill, onEditClick, onDeleteClick }: {
   onEditClick: () => void
   onDeleteClick: () => void
 }) {
-  const phone = usePhone()
   const { t } = useTranslation()
+  // Delete is its right-click menu, for a row opens by a click; the "..." shows on hover and focus, always on a phone
+  // (the maintainer, 2026-12-04: "We should try to use it as much as possible to simplify the UI").
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: skill.name }),
+    groups: [[skill.canDelete && { label: t('Delete'), icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onSelect: onDeleteClick }]],
+  })
   return (
-    <ListRow
-      onClick={onEditClick}
-      chevron
-      title={skill.name}
-      meta={(skill.mine && skill.shared) || skill.tags.length > 0 ? (
-        <>
-          {/* Only on YOUR skills: the other groups' headings already say who made or shared a
-              skill, but whether one of your own is shared is a fact about that row alone. */}
-          {skill.mine && skill.shared && <Badge label={t('Shared')} variant="outline" size="sm" />}
-          {/* A tag is a word the user typed - a Chip, not an upper-case status Badge. */}
-          {skill.tags.map(tag => <Chip key={tag} label={tag} />)}
-        </>
-      ) : undefined}
-      caption={skill.shortDescription && <span className="block truncate">{skill.shortDescription}</span>}
-      // ROW ACTIONS ARE ICONS in every Settings list (the maintainer, 2026-11-10), as Connections' and Providers' are.
-      // On a phone a red bin beside the row's chevron was two targets touching on a row that opens: it is the row's More.
-      action={skill.canDelete && (phone ? (
-        <ActionMenu label={t('More')} groups={[[{ label: t('Delete'), icon: <Trash2 size={16} />, danger: true, onSelect: onDeleteClick }]]} />
-      ) : (
-        <IconButton icon={Trash2} tone="danger" onClick={onDeleteClick}
-          label={t('Delete {name}', { name: skill.name })} tooltip={t('Delete')} />
-      ))}
-    />
+    <div ref={menu.ref}>
+      <ListRow
+        onClick={onEditClick}
+        chevron
+        title={skill.name}
+        meta={(skill.mine && skill.shared) || skill.tags.length > 0 ? (
+          <>
+            {/* Only on YOUR skills: the other groups' headings already say who made or shared a
+                skill, but whether one of your own is shared is a fact about that row alone. */}
+            {skill.mine && skill.shared && <Badge label={t('Shared')} variant="outline" size="sm" />}
+            {/* A tag is a word the user typed - a Chip, not an upper-case status Badge. */}
+            {skill.tags.map(tag => <Chip key={tag} label={tag} />)}
+          </>
+        ) : undefined}
+        caption={skill.shortDescription && <span className="block truncate">{skill.shortDescription}</span>}
+        action={skill.canDelete && <HoverActions>{menu.more}</HoverActions>}
+      />
+      {menu.menu}
+    </div>
   )
 }
 
@@ -264,7 +271,7 @@ function SkillEditDialog({ skill, onClose, onSaved }: {
       name: saved.name, shortDescription: saved.shortDescription, detail: saved.detail, tags: saved.tags,
       tools: saved.tools, connectorNames: saved.connectorNames, shared: saved.shared,
     }
-  }, { failure: t('Failed to update skill') })
+  }, { failure: t('Could not update skill') })
 
   // Until the detail arrives, the summary's own fields stand in - shown, not yet editable.
   const v: SkillFields = value ?? {
@@ -283,7 +290,7 @@ function SkillEditDialog({ skill, onClose, onSaved }: {
       try {
         d = await skillsApi.getDefault(skill.id)
       } catch (e) {
-        addToast(withReason(t('Failed to load the default for this skill'), e), 'danger')
+        addToast(withReason(t('Could not load the default for this skill'), e), 'danger')
         return
       }
       try {
@@ -302,6 +309,7 @@ function SkillEditDialog({ skill, onClose, onSaved }: {
       {() => (<>
         <DialogHeader
           title={t('Edit skill')}
+          subtitle={t('Instructions the agent loads only for relevant questions.')}
           actions={<>
             <SaveStatus word={status} />
             {skill.hasDefault && (
@@ -313,11 +321,11 @@ function SkillEditDialog({ skill, onClose, onSaved }: {
             )}
           </>}
         />
-        {/* The same three columns as the form below: the short fields, what the skill reaches for,
+        {/* The same two columns as the form below: the short fields and what the skill reaches for,
             then Detail - which fills its column and scrolls inside itself. */}
         <DialogBody scroll className="flex flex-col">
-          <FormColumns cols={3} from="lg" density="columns" className="md:grid-cols-2 lg:grid-rows-1 lg:flex-1 lg:min-h-0">
-          <FormStack className="min-w-0">
+          <FormColumns cols={2} ratio="2:3" from="md" density="columns" className="md:grid-rows-1 lg:flex-1 lg:min-h-0">
+          <FormStack className={LEFT_COLUMN}>
             <Field label={t('Name')} description={t('A short name others will see.')}>
               <EditableText
                 value={v.name}
@@ -328,7 +336,7 @@ function SkillEditDialog({ skill, onClose, onSaved }: {
                 onCommit={name => save({ name })}
               />
             </Field>
-            <Field label={t('Short description')} description={t('Sent with every prompt. Keep it short.')}>
+            <Field label={t('Short description')} description={t('Sent with every prompt; keep the description short.')}>
               <EditableText
                 value={v.shortDescription}
                 label={t('Short description')}
@@ -339,7 +347,7 @@ function SkillEditDialog({ skill, onClose, onSaved }: {
                 onCommit={shortDescription => save({ shortDescription })}
               />
             </Field>
-            <Field label={t('Tags')} description={t('Comma-separated.')}>
+            <Field label={<OptionalLabel word={t('optional')}>{t('Tags')}</OptionalLabel>} description={t('Comma-separated.')}>
               <EditableText
                 value={v.tags.join(', ')}
                 label={t('Tags')}
@@ -351,35 +359,35 @@ function SkillEditDialog({ skill, onClose, onSaved }: {
                 }}
               />
             </Field>
-            {!skill.official && (
-              <SwitchRow
-                className="py-0"
-                title={t('Shared')}
-                caption={t('Every user can see and use it.')}
-                checked={v.shared}
-                onChange={shared => quietly(save({ shared }))}
-                disabled={!loaded}
-              />
-            )}
-          </FormStack>
-
-          <div className="min-w-0 space-y-4 lg:min-h-0 lg:flex lg:flex-col">
             <SkillConnectorsField
               names={v.connectorNames}
               disabled={!loaded}
+              optional
               onAdd={n => { if (!v.connectorNames.includes(n)) quietly(save({ connectorNames: [...v.connectorNames, n] })) }}
               onRemove={n => quietly(save({ connectorNames: v.connectorNames.filter(x => x !== n) }))}
             />
             <SkillToolsField
               picked={v.tools}
               disabled={!loaded}
-              onToggle={n => quietly(save({ tools: v.tools.includes(n) ? v.tools.filter(x => x !== n) : [...v.tools, n] }))}
+              optional
+              onAdd={n => { if (!v.tools.includes(n)) quietly(save({ tools: [...v.tools, n] })) }}
+              onRemove={n => quietly(save({ tools: v.tools.filter(x => x !== n) }))}
             />
-          </div>
+            {!skill.official && (
+              <SwitchRow
+                className="py-0"
+                title={t('Shared')}
+                caption={t('Every user can see and use this skill.')}
+                checked={v.shared}
+                onChange={shared => quietly(save({ shared }))}
+                disabled={!loaded}
+              />
+            )}
+          </FormStack>
           <Field
             label={t('Detail')}
             description={t('Loaded only when this skill is needed.')}
-            className="md:col-span-2 lg:col-span-1 lg:min-h-0"
+            className="md:min-h-0"
           >
             {id => (
               <EditableMarkdown
@@ -458,7 +466,7 @@ function SkillForm({ skill, onClose, onSaved }: {
       onSaved?.(saved)
       onClose()
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to create skill'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not create skill'), e), 'danger'),
   })
 
   const handleSave = () => {
@@ -495,16 +503,16 @@ function SkillForm({ skill, onClose, onSaved }: {
       ariaLabel={readOnly && skill ? skill.name : t('Add skill')}
     >
       {requestClose => (<>
-        <DialogHeader title={readOnly && skill ? skill.name : t('Add skill')} />
-        {/* THREE COLUMNS FROM lg, since 2026-09-27 (the maintainer's rule that no dialog scrolls):
-            the short fields, then what the skill reaches for - connectors and tools - then Detail.
-            The panel has a fixed height there, and the two things of unknown length fill their
-            column and scroll inside it: the tool list and the Detail text. Two columns at md (Detail
-            across the bottom), one below, in the original order - where the body is the one region
-            that scrolls. */}
+        <DialogHeader title={readOnly && skill ? skill.name : t('Add skill')} subtitle={t('Instructions the agent loads only for relevant questions.')} />
+        {/* TWO COLUMNS FROM md (the maintainer, 2026-12-13 - three from lg since 2026-09-27, the middle one a checkbox
+            per tool): on the left the short fields and then what the skill reaches for - connectors and tools, each a
+            search with only what is chosen listed under it - and Detail on the right, taking the room the middle column
+            had. No dialog scrolls (DIA-4): from lg the panel has a fixed height, and the two things of unknown length
+            fill their column and scroll inside it - the chosen tools and the Detail text. One column below md, in the
+            same order, where the body is the one region that scrolls. */}
         <DialogBody scroll className="flex flex-col">
-          <FormColumns cols={3} from="lg" density="columns" className="md:grid-cols-2 lg:grid-rows-1 lg:flex-1 lg:min-h-0">
-          <FormStack className="min-w-0">
+          <FormColumns cols={2} ratio="2:3" from="md" density="columns" className="md:grid-rows-1 lg:flex-1 lg:min-h-0">
+          <FormStack className={LEFT_COLUMN}>
             <Field label={t('Name')} description={t('A short name others will see.')}>
               {id => (
                 <Input
@@ -520,7 +528,7 @@ function SkillForm({ skill, onClose, onSaved }: {
                 />
               )}
             </Field>
-            <Field label={t('Short description')} description={t('Sent with every prompt. Keep it short.')}>
+            <Field label={t('Short description')} description={t('Sent with every prompt; keep the description short.')}>
               {id => (
                 <Textarea
                   id={id}
@@ -534,7 +542,7 @@ function SkillForm({ skill, onClose, onSaved }: {
                 />
               )}
             </Field>
-            <Field label={t('Tags')} description={t('Comma-separated.')}>
+            <Field label={readOnly ? t('Tags') : <OptionalLabel word={t('optional')}>{t('Tags')}</OptionalLabel>} description={t('Comma-separated.')}>
               {id => (
                 <Input
                   id={id}
@@ -545,13 +553,27 @@ function SkillForm({ skill, onClose, onSaved }: {
                 />
               )}
             </Field>
+            <SkillConnectorsField
+              names={connectorNames}
+              disabled={readOnly}
+              optional={!readOnly}
+              onAdd={n => setConnectorNames(prev => prev.includes(n) ? prev : [...prev, n])}
+              onRemove={n => setConnectorNames(prev => prev.filter(x => x !== n))}
+            />
+            <SkillToolsField
+              picked={tools}
+              disabled={readOnly}
+              optional={!readOnly}
+              onAdd={n => setTools(prev => prev.includes(n) ? prev : [...prev, n])}
+              onRemove={n => setTools(prev => prev.filter(x => x !== n))}
+            />
 
             {/* Read-only only: whether somebody else's skill is shared, shown and not changed. */}
             {skill && !skill.official && (
               <SwitchRow
                 className="py-0"
                 title={t('Shared')}
-                caption={t('Every user can see and use it.')}
+                caption={t('Every user can see and use this skill.')}
                 checked={skill.shared}
                 onChange={() => undefined}
                 disabled
@@ -559,28 +581,13 @@ function SkillForm({ skill, onClose, onSaved }: {
             )}
           </FormStack>
 
-          {/* The middle column: connectors on top, then the tool list filling what is left of the
-              column and scrolling inside itself - there are dozens of tools. */}
-          <div className="min-w-0 space-y-4 lg:min-h-0 lg:flex lg:flex-col">
-            <SkillConnectorsField
-              names={connectorNames}
-              disabled={readOnly}
-              onAdd={n => setConnectorNames(prev => prev.includes(n) ? prev : [...prev, n])}
-              onRemove={n => setConnectorNames(prev => prev.filter(x => x !== n))}
-            />
-            <SkillToolsField
-              picked={tools}
-              disabled={readOnly}
-              onToggle={n => setTools(prev => prev.includes(n) ? prev.filter(x => x !== n) : [...prev, n])}
-            />
-          </div>
           {/* The right column. Stretches to the row's height (grid items do by default), and the
               textarea fills it - so Detail is as tall as the dialog allows, never less than the ten
               rows it used to be, and scrolls inside itself past that. */}
           <Field
             label={t('Detail')}
             description={t('Loaded only when this skill is needed.')}
-            className="md:col-span-2 lg:col-span-1 lg:min-h-0"
+            className="md:min-h-0"
           >
             {id => (
               <MarkdownField
@@ -614,120 +621,107 @@ function SkillForm({ skill, onClose, onSaved }: {
   )
 }
 
+/** The words of a skill's two search-and-choose fields. */
+function usePickWords(kind: 'connectors' | 'tools'): SearchPickWords {
+  const { t } = useTranslation()
+  const shared = {
+    loading: t('Loading...'),
+    clear: t('Clear search'),
+    remove: (name: string) => t('Remove {name}', { name }),
+  }
+  return kind === 'connectors' ? {
+    ...shared,
+    placeholder: t('Search connectors by name...'),
+    noMatches: t('No matching connectors.'),
+    noOptions: t('No connectors yet.'),
+    noneChosen: t('No connectors chosen.'),
+  } : {
+    ...shared,
+    placeholder: t('Search tools...'),
+    noMatches: t('No tools match your search.'),
+    noOptions: t('No tools available.'),
+    noneChosen: t('No tools chosen.'),
+  }
+}
+
 /**
- * The connectors a skill prefers - a search for one to add, and the chosen ones as chips. Disabled
- * while read-only (or loading): nothing can be added, and the field stays in place.
+ * The connectors a skill prefers: a search for one to add - the server matches the name, eight at a time - and under it
+ * only the chosen ones. Disabled while read-only (or loading): nothing can be added, and the field stays in place.
  */
-function SkillConnectorsField({ names, disabled, onAdd, onRemove }: {
+function SkillConnectorsField({ names, disabled, optional, onAdd, onRemove }: {
   names: string[]
   disabled: boolean
+  optional: boolean
   onAdd: (name: string) => void
   onRemove: (name: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
+  const words = usePickWords('connectors')
   const [search, setSearch] = useState('')
+  const [listOpen, setListOpen] = useState(false)
   const debounced = useDebounce(search.trim(), 300)
-  const { data: suggestions = [] } = useMentionSuggestions(debounced ? debounced : null)
-  const available = suggestions.filter(r => !names.includes(r.name))
+  // Asked only while the list is open; an empty box lists the first connectors there are.
+  const { data: suggestions = [], isPending } = useMentionSuggestions(listOpen ? debounced : null)
+  const options = useMemo(
+    // Beside each, its kind of source by name - never the type's code, so nothing while the catalog has not answered.
+    () => suggestions.map(r => {
+      const kind = catalogTypeName(r.type)
+      return { value: r.name, label: r.name, caption: kind ? t(kind) : undefined }
+    }),
+    [suggestions, t])
   return (
-    <Field label={t('Connectors')} description={t('Searched first with this skill.')}>
-      <div className="space-y-2">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={t('Search connectors by name...')}
-          ariaLabel={t('Connectors')}
-          clearLabel={t('Clear search')}
-          disabled={disabled}
-        />
-        <Presence show={!!search.trim()}>
-          <PickBox>
-            {available.length === 0 ? (
-              <EmptyState className="py-2">{t('No matching connectors.')}</EmptyState>
-            ) : (
-              <List>
-                {available.map(r => (
-                  <ListRow
-                    key={r.id}
-                    className="py-2"
-                    onClick={() => onAdd(r.name)}
-                    disabled={disabled}
-                    title={r.name}
-                    trailing={<span className={TEXT.caption}>{t(catalogTypeName(r.type) ?? r.type)}</span>}
-                  />
-                ))}
-              </List>
-            )}
-          </PickBox>
-        </Presence>
-        <Presence show={names.length > 0}>
-          <div className="flex flex-wrap gap-2">
-            {names.map(name => (
-              <Chip
-                key={name}
-                label={name}
-                onRemove={disabled ? undefined : () => onRemove(name)}
-                removeLabel={t('Remove {name}', { name })}
-              />
-            ))}
-          </div>
-        </Presence>
-      </div>
-    </Field>
+    <SearchPickField
+      label={optional ? <OptionalLabel word={t('optional')}>{t('Connectors')}</OptionalLabel> : t('Connectors')}
+      description={t('Searched first when this skill is used.')}
+      options={options}
+      chosen={names}
+      onAdd={onAdd}
+      onRemove={onRemove}
+      words={words}
+      disabled={disabled}
+      loading={listOpen && isPending}
+      serverFiltered
+      onOpenChange={setListOpen}
+      onQueryChange={setSearch}
+      locale={locale}
+      className="shrink-0"
+    />
   )
 }
 
-/** The tools a skill makes available - a filter over the catalog and a box per tool. */
-function SkillToolsField({ picked, disabled, onToggle }: {
+/**
+ * The tools a skill makes available: a search over the catalog, and under it only the chosen tools - each by the title a
+ * person reads (toolDisplayName), never the code name, and never the tool's description: that is written for the model
+ * ("call useServer first") and names other tools.
+ */
+function SkillToolsField({ picked, disabled, optional, onAdd, onRemove }: {
   picked: string[]
   disabled: boolean
-  onToggle: (name: string) => void
+  optional: boolean
+  onAdd: (name: string) => void
+  onRemove: (name: string) => void
 }) {
-  const { t } = useTranslation()
-  const { data: allTools = [] } = useQuery({ queryKey: keys.chatTools(), queryFn: skillsApi.listTools })
-  const [toolSearch, setToolSearch] = useState('')
-  const q = toolSearch.trim().toLowerCase()
-  const filtered = q
-    ? allTools.filter(tool => tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q))
-    : allTools
+  const { t, locale } = useTranslation()
+  const words = usePickWords('tools')
+  const { data: catalog = [], isPending } = useQuery({ queryKey: keys.chatTools(), queryFn: skillsApi.listTools })
+  const options = useMemo(
+    () => catalog.map(tool => ({ value: tool.name, label: toolDisplayName(tool.name, t) }))
+      .sort((a, b) => a.label.localeCompare(b.label, locale)),
+    [catalog, t, locale])
   return (
-    <Field
-      label={t('Tools')}
+    <SearchPickField
+      label={optional ? <OptionalLabel word={t('optional')}>{t('Tools')}</OptionalLabel> : t('Tools')}
       description={t('Tools this skill makes available.')}
+      options={options}
+      chosen={picked}
+      onAdd={onAdd}
+      onRemove={onRemove}
+      words={words}
+      disabled={disabled}
+      loading={isPending}
+      labelOf={name => toolDisplayName(name, t)}
+      locale={locale}
       className="lg:flex-1 lg:min-h-0"
-    >
-      <div className="space-y-2 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
-        <SearchInput
-          value={toolSearch}
-          onChange={setToolSearch}
-          placeholder={t('Search tools...')}
-          ariaLabel={t('Tools')}
-          clearLabel={t('Clear search')}
-          disabled={disabled}
-        />
-        <PickBox maxHeight="max-h-72" fill>
-          {filtered.length === 0 ? (
-            <EmptyState className="py-3">
-              {allTools.length === 0 ? t('No tools available.') : t('No tools match your search.')}
-            </EmptyState>
-          ) : (
-            <List>
-              {filtered.map(tool => (
-                <Checkbox
-                  key={tool.name}
-                  className="flex py-2"
-                  checked={picked.includes(tool.name)}
-                  onChange={() => { if (!disabled) onToggle(tool.name) }}
-                  disabled={disabled}
-                  hint={tool.description}
-                >
-                  {tool.name}
-                </Checkbox>
-              ))}
-            </List>
-          )}
-        </PickBox>
-      </div>
-    </Field>
+    />
   )
 }

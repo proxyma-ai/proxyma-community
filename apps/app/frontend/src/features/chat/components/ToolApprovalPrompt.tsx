@@ -127,7 +127,7 @@ export function ToolApprovalPrompt({ approval, conversationId, onOpenDetail, fro
       status={isSubmitting ? (
         <InlineNotice tone="progress">{t(IN_FLIGHT_LABEL[decision])}</InlineNotice>
       ) : (
-        <Readout>{t('Denied automatically in {time}', { time: formatElapsed(secondsLeft * 1000, t) })}</Readout>
+        <Readout>{t('Denies automatically in {time}', { time: formatElapsed(secondsLeft * 1000, t) })}</Readout>
       )}
       actions={(
         <>
@@ -139,7 +139,7 @@ export function ToolApprovalPrompt({ approval, conversationId, onOpenDetail, fro
           </Button>
           {/* Quiet danger: danger ink with no fill and no border, not a red fill. Denying is the
               safe choice - the filled red is for actions that destroy something. */}
-          <Button variant="danger-quiet" size="sm" className="ml-2" onClick={() => resolve('deny')} disabled={isSubmitting}>
+          <Button variant="danger-quiet" size="sm" className="ml-2 min-h-6 px-1" onClick={() => resolve('deny')} disabled={isSubmitting}>
             {t('Deny')}
           </Button>
         </>

@@ -147,7 +147,7 @@ export function useConnectionSignInWait(
       }
       if (state === 'refused') {
         // Nothing changed on the connection: a grant it held before still works.
-        if (end(id)) addToast(t('You did not allow Proxyma on the sign-in page, so {name} was not signed in.', { name }), 'warning')
+        if (end(id)) addToast(t('{name} was not signed in because access was denied on the sign-in page.', { name }), 'warning')
         return true
       }
       if (state === 'failed') {

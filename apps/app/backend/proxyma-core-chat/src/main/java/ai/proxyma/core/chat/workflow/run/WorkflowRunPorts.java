@@ -77,7 +77,7 @@ public final class WorkflowRunPorts {
                         "'" + toolName + "' is not a registered tool in this build.");
             }
             // Per CALL, not per tool: a GET through callJiraApi needs read access only, which the
-            // tool checks itself - refusing it for want of WRITE failed a read-only workflow node.
+            // tool checks itself, so the release was refused for want of WRITE failed a read-only workflow node.
             if (WriteToolRegistry.isWriteCall(toolName, arguments) && guard != null) {
                 String rejection = guard.checkWriteAllowed(toolName, userId);
                 if (rejection != null) {

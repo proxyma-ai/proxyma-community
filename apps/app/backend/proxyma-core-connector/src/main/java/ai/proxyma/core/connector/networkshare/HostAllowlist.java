@@ -98,8 +98,8 @@ public final class HostAllowlist {
     public void check(String host) {
         if (entries.isEmpty()) {
             throw new IllegalArgumentException(
-                    "This source has no usable Network share connection - add one for its file "
-                            + "server in Settings > Connections");
+                    "This source has no usable Network share connection; add a connection for the source's file server "
+                            + "in Settings > Connections");
         }
         if (!isAllowed(host)) {
             throw new IllegalArgumentException(

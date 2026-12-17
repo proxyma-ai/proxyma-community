@@ -1,7 +1,7 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronRight, Lock, MoreHorizontal } from 'lucide-react'
 import { cn } from './cn'
@@ -9,7 +9,9 @@ import { iconButton, type IconButtonSize } from './iconButton'
 import { place, type Place, type Placement } from './floating'
 import { MenuGroup, menuRow, type MenuTone } from './menu'
 import { exitingProps, usePresence } from './motion'
-import { useMenuFocus } from './useMenuFocus'
+import { focusTrigger, useMenuFocus } from './useMenuFocus'
+import { menuGroups } from './menuOrder'
+import { Tooltip } from './Tooltip'
 
 export type { Placement } from './floating'
 
@@ -40,6 +42,10 @@ export interface PopoverProps {
    * text field drives itself while the person types (the composer's mentions).
    */
   menuKeys?: boolean
+  /** Into the menu on opening, wherever focus was (`useMenuFocus`'s `enter`) - a context menu opened from the keyboard. */
+  enterOnOpen?: boolean
+  /** Where focus goes back to when that is not the trigger (`useMenuFocus`'s `returnRef`) - a context menu's item. */
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -57,7 +63,7 @@ export interface PopoverProps {
  */
 export function Popover({
   trigger, children, placement = 'bottom-end', widthClass = 'w-56', panelClassName, role = 'menu', ariaLabel,
-  open: controlled, onOpenChange, closeOnScroll = true, menuKeys,
+  open: controlled, onOpenChange, closeOnScroll = true, menuKeys, enterOnOpen, returnFocusRef,
 }: PopoverProps) {
   const [own, setOwn] = useState(false)
   const open = controlled ?? own
@@ -91,7 +97,11 @@ export function Popover({
       setOpen(false)
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setOpen(false); anchorRef.current?.focus() }
+      // A panel opened from inside this one (a chip's panel inside a "..." panel) closes first, and this one on the next Escape: the
+      // later one is the later element, and its own listener hears the key after this one's.
+      const top = Array.from(document.querySelectorAll('[data-floating-panel]')).pop()
+      if (e.key === 'Escape' && panelRef.current && top && top !== panelRef.current && !panelRef.current.contains(top)) return
+      if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setOpen(false); if (returnFocusRef?.current) focusTrigger(returnFocusRef.current); else anchorRef.current?.focus() }
     }
     // Focusing a half-hidden trigger scrolls it into view; that scroll must not shut the panel the
     // same click opened.
@@ -102,7 +112,13 @@ export function Popover({
       // opened from this menu (the composer's skills list, portaled beside it) scrolled its list,
       // and this menu took it for the page moving away and closed, taking the submenu with it.
       if (e.target instanceof Element && e.target.closest('[data-floating-panel]')) return
-      if (!closeOnScroll || performance.now() - openedAt < 300) { measure(); return }
+      // ONLY A SCROLL THAT MOVES THE ANCHOR closes it (the maintainer, 2026-12-10, of Karaoke video's Tempo panel: "This modal
+      // just auto close after a few seconds" - the song played, and the timeline and the line list beside it scrolled to
+      // follow it, both nowhere near the chip the panel hangs from). A list or a timeline elsewhere scrolling only re-measures.
+      const target = e.target
+      const movesAnchor = target === document || target === document.documentElement || target === document.body
+        || (target instanceof Node && !!anchorRef.current && target.contains(anchorRef.current))
+      if (!closeOnScroll || !movesAnchor || performance.now() - openedAt < 300) { measure(); return }
       setOpen(false)
     }
     document.addEventListener('pointerdown', onPointerDown)
@@ -115,7 +131,7 @@ export function Popover({
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', measure)
     }
-  }, [open, measure, setOpen, closeOnScroll])
+  }, [open, measure, setOpen, closeOnScroll, returnFocusRef])
 
   const onMenuKeyDown = useMenuFocus(panelRef, {
     open,
@@ -123,6 +139,8 @@ export function Popover({
     triggerRef: anchorRef,
     close: () => setOpen(false),
     enabled: menuKeys ?? role === 'menu',
+    enter: enterOnOpen,
+    returnRef: returnFocusRef,
   })
 
   return (
@@ -158,27 +176,40 @@ export function Popover({
  * for the chosen one, a chevron for a submenu, a lock for something the plan does not include.
  * Built on `menuRow()`, so it is every other menu's row. `tone="brand"` is "Create new...".
  */
-export function MenuRow({ icon, title, description, trailing, tone = 'default', onSelect, disabled, role = 'menuitem' }: {
+export function MenuRow({ icon, title, description, trailing, tone = 'default', onSelect, disabled, disabledReason, role = 'menuitem' }: {
   icon?: ReactNode
   title: ReactNode
   description?: ReactNode
+  /**
+   * WHY the row cannot be chosen now, translated: its tooltip while it is disabled (the maintainer, 2026-12-14: "Disabled items must
+   * have tooltip saying why") - the row keeps its hover and the arrow keys' focus for it. A finger has no tooltip: there it is said
+   * under the title.
+   */
+  disabledReason?: ReactNode
   trailing?: 'check' | 'chevron' | 'lock' | ReactNode
   tone?: MenuTone | 'brand' | 'locked'
   onSelect: () => void
   disabled?: boolean
-  role?: 'menuitem' | 'menuitemradio' | 'option'
+  /** `menuitemcheckbox` for one of several choices that toggle (a column's filter values), checked by `trailing="check"`. */
+  role?: 'menuitem' | 'menuitemradio' | 'menuitemcheckbox' | 'option'
 }) {
   const kitTone: MenuTone = tone === 'brand' || tone === 'locked' ? 'default' : tone
-  return (
+  const reasonId = useId()
+  const why = disabled && disabledReason ? disabledReason : null
+  const row = (
     <button
       type="button"
       role={role}
-      aria-checked={role === 'menuitemradio' ? trailing === 'check' : undefined}
-      disabled={disabled}
-      onClick={onSelect}
+      aria-checked={role === 'menuitemradio' || role === 'menuitemcheckbox' ? trailing === 'check' : undefined}
+      // With a reason it is aria-disabled, so it can be pointed at and reached; a press on it does nothing.
+      disabled={disabled && !why}
+      aria-disabled={why ? true : undefined}
+      aria-describedby={why ? reasonId : undefined}
+      onClick={why ? e => e.stopPropagation() : onSelect}
       className={cn(
         menuRow(kitTone),
         'disabled:opacity-50 disabled:pointer-events-none',
+        why && 'cursor-not-allowed opacity-50 mouse:hover:bg-transparent',
         description && 'items-start',
         tone === 'brand' && 'text-brand-legible mouse:hover:text-brand-legible',
         tone === 'locked' && 'text-ink-disabled',
@@ -189,6 +220,7 @@ export function MenuRow({ icon, title, description, trailing, tone = 'default', 
       <span className="flex-1 min-w-0">
         <span className="block truncate">{title}</span>
         {description && <span className="block text-xs text-ink-caption whitespace-normal">{description}</span>}
+        {why && <span id={reasonId} className="hidden touch:block text-xs text-ink-caption whitespace-normal">{why}</span>}
       </span>
       {trailing === 'check' ? <Check size={14} className="shrink-0 text-brand-legible" aria-hidden="true" />
         : trailing === 'chevron' ? <ChevronRight size={14} className="shrink-0 text-ink-caption" aria-hidden="true" />
@@ -196,6 +228,7 @@ export function MenuRow({ icon, title, description, trailing, tone = 'default', 
             : trailing}
     </button>
   )
+  return why ? <Tooltip label={why} fullWidth>{row}</Tooltip> : row
 }
 
 /** The line a menu shows when it has no rows ("No skills yet"). */
@@ -208,7 +241,8 @@ export interface ActionMenuItem {
   icon?: ReactNode
   onSelect: () => void
   danger?: boolean
-  disabled?: boolean
+  /** WHY it cannot be chosen now, translated - or nothing where it can: an item is never disabled without saying why (MenuRow's tooltip). */
+  disabled?: string | false | null
 }
 
 /** Groups of rows, divided by hairlines. A falsy entry is dropped, so call sites can inline conditions. */
@@ -226,7 +260,8 @@ export function ActionMenu({ label, groups, size = 'md', placement = 'bottom-end
   size?: IconButtonSize
   placement?: Placement
 }) {
-  const visible = groups.map(g => g.filter((i): i is ActionMenuItem => !!i)).filter(g => g.length > 0)
+  // What was left out dropped and the destructive rows last, in one group of their own (menuOrder.ts).
+  const visible = menuGroups(groups)
   if (visible.length === 0) return null
   return (
     <Popover
@@ -254,7 +289,8 @@ export function ActionMenu({ label, groups, size = 'md', placement = 'bottom-end
               icon={item.icon}
               title={item.label}
               tone={item.danger ? 'danger' : 'default'}
-              disabled={item.disabled}
+              disabled={!!item.disabled}
+              disabledReason={item.disabled || undefined}
               onSelect={() => { close(); item.onSelect() }}
             />
           ))}

@@ -25,8 +25,11 @@ export function slugify(text) {
 function fontFaces() {
   return [
     // The reading face of the documents is the app's own (maintainer, 2026-10-16: "use Proxyma's
-    // font"), as are the UI guideline's specimens.
-    `@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:300 700;font-display:swap;src:url(data:font/woff2;base64,${b64('design/docs-theme/fonts/space-grotesk-var-latin.woff2')}) format('woff2')}`,
+    // font"), as are the UI guideline's specimens: Inter since 2026-10-30, the kit's --font-ui, at
+    // the four weights the app loads (proxyma-fonts.css). This embedded Space Grotesk until
+    // 2026-12-06, which the tokens no longer named, so every document fell back to the system face.
+    ...[400, 500, 600, 700].map(w =>
+      `@font-face{font-family:'Inter';font-style:normal;font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${b64(`design/docs-theme/fonts/inter-${w}-latin.woff2`)}) format('woff2')}`),
     `@font-face{font-family:'Orbitron';font-style:normal;font-weight:700;font-display:swap;src:url(data:font/woff2;base64,${b64('design/docs-theme/fonts/orbitron-700-latin.woff2')}) format('woff2')}`,
   ].join('\n')
 }
@@ -83,15 +86,53 @@ export function outline(body) {
 
 const CARET = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>'
 
-function tocHtml(sections) {
+function tocHtml(sections, open = false) {
   const items = sections.map((s, i) => {
     if (!s.children.length) return `<li><div class="toc-row"><a href="#${s.id}">${esc(s.text)}</a></div></li>`
     const subId = `sub-${i}`
     const kids = s.children.map(c => `<li><a href="#${c.id}">${esc(c.text)}</a></li>`).join('')
-    return `<li><div class="toc-row"><a href="#${s.id}">${esc(s.text)}</a><button class="toc-caret" type="button" aria-expanded="false" aria-controls="${subId}" aria-label="Expand ${esc(s.text)}">${CARET}</button></div><ol id="${subId}" hidden>${kids}</ol></li>`
+    return `<li><div class="toc-row"><a href="#${s.id}">${esc(s.text)}</a><button class="toc-caret" type="button" aria-expanded="${open}" aria-controls="${subId}" aria-label="${open ? 'Collapse' : 'Expand'} ${esc(s.text)}">${CARET}</button></div><ol id="${subId}"${open ? '' : ' hidden'}>${kids}</ol></li>`
   })
   return `<ol>${items.join('')}</ol>`
 }
+
+/**
+ * THE SEARCH INDEX of a document with `search` (the UI guideline, 2026-12-12 - the maintainer: "can't search"): one entry
+ * per h2, h3 and h4 - its id, its title, the titles of the headings above it, and the start of its text - written into
+ * the page as JSON for doc-search.js, so the search runs with no network and no build step. ASCII out, as every
+ * generated document is.
+ */
+function searchIndex(html) {
+  const heads = []
+  const re = /<h([234])(\s[^>]*)?>([\s\S]*?)<\/h\1>/g
+  let m
+  while ((m = re.exec(html))) {
+    const id = (/\sid="([^"]+)"/.exec(m[2] || '') || [])[1]
+    heads.push({ level: Number(m[1]), id, title: stripTags(m[3].replace(/<\/span>/g, '</span> ')), start: m.index, end: re.lastIndex })
+  }
+  const path = []
+  return heads.filter(h => h.id).map((h, i) => {
+    const next = heads[i + 1]
+    path.length = h.level - 2
+    const parents = path.filter(Boolean).slice()
+    path[h.level - 2] = h.title
+    const part = html.slice(h.end, next ? next.start : undefined)
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      // What a reader would not search for - a component's level and file - is marked to be left out.
+      .replace(/<(\w+)[^>]*\sdata-nosearch[^>]*>[\s\S]*?<\/\1>/g, ' ')
+      .replace(/<(td|th|li|p)\b/g, ' <$1')
+    const text = decode(stripTags(part))
+    // A chapter's number is the contents' business, not the path's.
+    return { id: h.id, t: decode(h.title.replace(/^\d+\s+/, '')), p: parents.map(x => decode(x.replace(/^\d+\s+/, ''))).join(' / '), l: h.level, x: text.slice(0, 360) }
+  })
+}
+
+const decode = t => t.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+
+const asciiJson = v => JSON.stringify(v).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).replace(/</g, '\\u003c')
+
+const SEARCH_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>'
 
 // Runs before first paint, so a stored appearance never flashes the default one, nor a stored
 // contents width the default width. Mirrors apply() and the TOC_* bounds in doc-theme.js; change
@@ -116,8 +157,12 @@ const MOON = '<svg class="moon" viewBox="0 0 16 16" fill="none" stroke="currentC
  * @param {string} [o.themeLayer] puts the theme in this cascade layer, so unlayered CSS after it
  *                                (a component stylesheet scoped to a subtree) wins whatever its
  *                                specificity. Omitted, the theme is unlayered as it always was.
+ * @param {boolean} [o.search]    a search box over the contents, searching every h2, h3 and h4 (doc-search.js)
+ * @param {boolean} [o.panelIntro] the title and the lede at the top of the contents panel, as the user manual has
+ *                                them, rather than over the first section
+ * @param {boolean} [o.openContents] every section of the contents open at first, as the manual's chapters are
  */
-export function renderDocPage({ title, doctype, description, lede = '', body, extraCss = '', extraHead = '', footer = '', themeLayer }) {
+export function renderDocPage({ title, doctype, description, lede = '', body, extraCss = '', extraHead = '', footer = '', themeLayer, search = false, panelIntro = false, openContents = false }) {
   const { html, sections } = outline(body)
   const tokens = read('libs/ui-kit/tokens/proxyma-tokens.css')
   const theme = readFileSync(join(HERE, 'doc-theme.css'), 'utf8') +
@@ -137,33 +182,39 @@ export function renderDocPage({ title, doctype, description, lede = '', body, ex
 <style>${themeLayer ? `@layer ${themeLayer}{
 ${theme}}` : theme}</style>
 
+${search ? `<style>${readFileSync(join(HERE, 'doc-search.css'), 'utf8')}</style>` : ''}
 ${extraCss ? `<style>${extraCss}</style>` : ''}
 ${extraHead}
 </head>
 <body>
 <div class="layout">
-  <aside class="toc" id="toc">
+  <aside class="toc${openContents ? ' toc-chapters' : ''}" id="toc">
     <div class="toc-head">
       <div class="toc-brand">
         <a class="brandmark" href="#top">${logoSvg('toc-logo')}<span>Proxyma</span></a>
         <button class="appearance" type="button" role="switch" aria-checked="false" aria-label="Dark appearance" title="Dark appearance"><span class="thumb">${SUN}${MOON}</span></button>
       </div>
-      <p class="doctype">${esc(doctype)}</p>
+      ${panelIntro ? '' : `<p class="doctype">${esc(doctype)}</p>`}
+      ${search ? `<div class="doc-search" role="search"><span class="doc-search-icon">${SEARCH_ICON}</span><input id="doc-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search this document" aria-controls="doc-results"><kbd class="doc-search-key" aria-hidden="true">/</kbd></div>` : ''}
       ${sections.some(s => s.children.length) ? `<div class="toc-tools" hidden><button type="button" data-toc-all="open">Expand all</button><button type="button" data-toc-all="close">Collapse all</button></div>` : ''}
     </div>
     <div class="toc-body">
-      <nav aria-label="Contents">${tocHtml(sections)}</nav>
+      ${panelIntro ? `<div class="toc-intro"><p class="toc-title">${esc(title)}</p>${lede ? `<p class="toc-lede">${lede}</p>` : ''}</div>` : ''}
+      ${search ? '<div class="doc-results" id="doc-results" role="region" aria-live="polite" hidden></div>' : ''}
+      <nav aria-label="Contents">${tocHtml(sections, openContents)}</nav>
       ${footer ? `<div class="toc-foot">${footer}</div>` : ''}
     </div>
   </aside>
   <div class="toc-resize" role="separator" aria-orientation="vertical"></div>
   <main class="content" id="top">
-    <h1>${esc(title)}</h1>
-    ${lede ? `<p class="lede">${lede}</p>` : ''}
+    <h1${panelIntro ? ' class="sr-only"' : ''}>${esc(title)}</h1>
+    ${lede && !panelIntro ? `<p class="lede">${lede}</p>` : ''}
     ${html}
   </main>
 </div>
 <script>${behavior}</script>
+${search ? `<script type="application/json" id="doc-search-index">${asciiJson(searchIndex(html))}</script>
+<script>${readFileSync(join(HERE, 'doc-search.js'), 'utf8')}</script>` : ''}
 </body>
 </html>
 `

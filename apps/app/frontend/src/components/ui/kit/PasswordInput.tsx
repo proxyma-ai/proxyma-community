@@ -12,8 +12,7 @@ import { useId, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { cn } from './cn'
 import { FIELD_BASE, FIELD_NO_NATIVE_PASSWORD_UI, fieldBorder, fieldWords } from './field'
-import { FIELD_BODY, FIELD_HEAD, FIELD_STACK, FieldHint, FieldNote } from './Input'
-import { TEXT } from './typeScale'
+import { FIELD_BODY, FIELD_HEAD, FIELD_STACK, FieldNote, FieldTitle } from './Input'
 
 export interface PasswordInputLabels {
   /** The reveal toggle's name while the password is hidden ("Show password"). */
@@ -55,10 +54,7 @@ export function PasswordInput({ label, hint, error, shake, labels, className, id
     <div className={cn('flex flex-col', label && FIELD_STACK)}>
       {label && (
         <div className={FIELD_HEAD}>
-          <label htmlFor={inputId} className={cn(TEXT.label, 'block', words.hintAbove ? 'mb-1' : 'mb-2')}>
-            {label}
-          </label>
-          {words.hintAbove && <FieldHint id={words.hintId}>{hint}</FieldHint>}
+          <FieldTitle htmlFor={inputId} label={label} hint={words.hintAbove ? hint : undefined} hintId={words.hintId} />
         </div>
       )}
       <div className={FIELD_BODY}>

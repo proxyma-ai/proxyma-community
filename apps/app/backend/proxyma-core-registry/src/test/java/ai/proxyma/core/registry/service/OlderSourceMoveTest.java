@@ -138,7 +138,7 @@ class OlderSourceMoveTest {
     @DisplayName("another key is still another project, and refused")
     void anotherKeyIsStillRefused() {
         assertThatThrownBy(() -> service.updateConnectorConfig(row.getId(), Map.of("projectKey", "RH"), null))
-                .hasMessage("That would make it a different source. Add it as a new source instead.");
+                .hasMessage("That change would make a different source; add a new source instead.");
     }
 
     private RegisteredConnector older(ConnectorType type, String name, String config) {

@@ -160,7 +160,7 @@ export function RuledColumns({ items, variant = 'fact', columns = 3, boxed, titl
   )
   if (!boxed) return grid
   return (
-    <div className={cardClass({ variant: 'outline', padding: 'lg' })}>
+    <div className={cardClass({ variant: 'outline', item: true, padding: 'lg' })}>
       {title && <h3 className="text-xl font-semibold text-ink-primary">{title}</h3>}
       {grid}
     </div>
@@ -239,7 +239,8 @@ export function LinkCard({ href, icon: Icon, title, summary, external, render }:
   /** For a framework link (Next.js `Link`): receives the classes and the body. */
   render?: (className: string, body: ReactNode) => ReactNode
 }) {
-  const cls = cn(cardClass({ variant: 'outline', padding: 'lg' }), 'block h-full no-underline transition-colors mouse:hover:border-brand-solid focus-ring')
+  // An item of a collection, so a card (the maintainer, 2026-12-09: "this kind of things should be cards").
+  const cls = cn(cardClass({ variant: 'outline', item: true, padding: 'lg' }), 'block h-full no-underline transition-colors mouse:hover:border-brand-solid focus-ring')
   const body = (
     <>
       {Icon && <Icon size={20} className="text-brand-legible mb-3" aria-hidden="true" />}
@@ -317,9 +318,11 @@ export function Timeline({ items, className }: {
  * standing in for a vendor's product is what the site's rules forbid, and the vendors' own marks
  * are not licensed for this use.
  */
-export function DownloadRow({ id, name, audience, needs, action, note, className }: {
+export function DownloadRow({ id, name, audience, needs, action, note, level = 3, className }: {
   id?: string
   name: ReactNode
+  /** The name's heading level: 2 where the rows stand right under the page's title, so no level is skipped. */
+  level?: 2 | 3
   audience: ReactNode
   /** What it runs on - a sentence or a short list. */
   needs: ReactNode
@@ -332,7 +335,9 @@ export function DownloadRow({ id, name, audience, needs, action, note, className
   return (
     <div id={id} className={cn('grid grid-cols-1 gap-3 border-t border-line py-6 scroll-mt-24 lg:grid-cols-12 lg:gap-8', className)}>
       <div className="min-w-0 lg:col-span-4">
-        <h3 className="text-lg font-semibold text-ink-primary">{name}</h3>
+        {level === 2
+          ? <h2 className="text-lg font-semibold text-ink-primary">{name}</h2>
+          : <h3 className="text-lg font-semibold text-ink-primary">{name}</h3>}
         <p className="mt-1 text-sm text-ink-secondary">{audience}</p>
       </div>
       <div className="min-w-0 text-sm text-ink-secondary lg:col-span-5">{needs}</div>
@@ -410,7 +415,7 @@ export const FOOTER_LINK = 'block text-sm mb-2 text-ink-caption mouse:hover:text
 export function LinkColumn({ heading, children }: { heading: ReactNode; children: ReactNode }) {
   return (
     <div>
-      <h4 className="text-sm font-semibold text-ink-primary mb-3">{heading}</h4>
+      <h2 className="text-sm font-semibold text-ink-primary mb-3">{heading}</h2>
       {children}
     </div>
   )

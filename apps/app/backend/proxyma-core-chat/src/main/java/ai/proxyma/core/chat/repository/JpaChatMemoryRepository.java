@@ -72,7 +72,7 @@ public class JpaChatMemoryRepository implements ChatMemoryRepository {
     @Override
     public void saveAll(String conversationId, List<Message> messages) {
         throw new UnsupportedOperationException(
-                "A conversation is never rewritten whole - append, condense or rewind it instead.");
+                "A conversation is never rewritten whole; append to, condense or rewind the conversation instead.");
     }
 
     /**

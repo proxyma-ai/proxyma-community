@@ -145,9 +145,9 @@ final class YouTubeSession implements ConnectorSession {
         // did not reach is not purged.
         return Listings.partialIf(all, () -> perVideo
                 ? (commentsOff == videosAsked
-                        ? "Comments are turned off for this channel or its videos (videos made for kids have none), so "
-                                + "there are no comments to read."
-                        : "YouTube does not list this channel's comments all at once, so its newest " + videosAsked
+                        ? "Comments are turned off for this channel or the channel's videos (videos made for kids have none), "
+                                + "so there are no comments to read."
+                        : "YouTube does not list this channel's comments all at once, so the channel's newest " + videosAsked
                                 + " videos were read one by one (" + commentsOff + " with comments turned off).")
                 : videosCapped || threadsCapped
                         ? "Only the newest " + maxVideos + " videos and " + maxThreads + " comment threads are read each time."

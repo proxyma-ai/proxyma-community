@@ -18,14 +18,17 @@ import { editionMentionNamed } from '../utils/editionMentions'
 import { useEditionMentions } from '@edition'
 import type { EditionMention } from '@/edition/types'
 import { stripConversationMediaUrls } from '../utils/stripMediaUrls'
-import type { ChatMessage } from '../types/chat.types'
+import type { ChatMessage, ChatSource } from '../types/chat.types'
 import { attachmentUrl } from '../services/chatAttachmentApi'
 import { FilePreviewDialog } from './FilePreviewDialog'
 import { useChatStore } from '../instance/ChatInstanceContext'
 import { useTranslation } from '@/i18n'
 import { withReason } from '@/services/apiError'
 import { GUARDRAIL_NOTE_ORDER, guardrailNotes, sameWithheld } from '../utils/guardrailNotes'
+import { sameFound } from '../utils/foundIn'
 import type { WithheldSources } from '../utils/guardrailNotes'
+import { turnFailure } from '../utils/turnFailure'
+import { TurnFailureFix, TurnFailureText } from './TurnFailureNotice'
 import { guardrailCategoryLabel } from '@/features/audit/utils/auditLabels'
 
 // Read-only counterpart to MentionRichInput's inline chips - the same kit chip, `solid` in the
@@ -78,19 +81,24 @@ interface Props {
   // What the retrieval guardrail held back on the way to this answer - set by ChatWindow on the
   // turn's final answer only (withheldByAnswer), read from the turn's stored tool results.
   withheld?: WithheldSources
+  // Where the turn's searches found its facts - set by ChatWindow on the turn's final answer only (foundInByAnswer).
+  found?: ChatSource[]
 }
 
 // Every icon-only trigger in the chat UI (feedback, rewind, copy, share) is the kit's
 // iconButton('sm'): no background, only the icon's own color shifts on hover. A state (rated,
 // copied) is the rest color, passed with tone null.
 
-function MessageBubbleImpl({ message, onRetry, isLast, latest = false, endsTurn = true, conversationId, allMessages, messageIndex, streaming, onRewind, readOnly, withheld }: Props) {
+function MessageBubbleImpl({ message, onRetry, isLast, latest = false, endsTurn = true, conversationId, allMessages, messageIndex, streaming, onRewind, readOnly, withheld, found }: Props) {
   const { t } = useTranslation()
   const isUser = message.role === 'user'
   // Not on a shared copy: the reader's own sources say nothing about the author's.
   const mentionTypes = useMentionTypes(isUser && !readOnly ? message.mentions : undefined)
   const editionMentions = useEditionMentions()
   const isError = !isUser && message.error
+  // What kind of failure the server's text is, where the page can tell (turnFailure.ts): said in the
+  // reader's words with the way to the fix, rather than as a status line and an address.
+  const failure = isError ? turnFailure(message.content) : null
   // A guardrail held something back. Its own state rather than a flavor of isError: an error is
   // the product failing, and it is rendered in the danger color with a Retry button beside it.
   // This is the product doing exactly what its operator configured, and retrying the identical
@@ -143,23 +151,34 @@ function MessageBubbleImpl({ message, onRetry, isLast, latest = false, endsTurn 
       {/* Eases away once the agent takes the message, rather than in one frame. */}
       <Presence show={isUser && !!message.queued}>
         <Caption className="mt-1">
-          {message.injectAccepted ? t('Queued - read at the next step') : t('Queued')}
+          {message.injectAccepted ? t('Queued for the next step') : t('Queued')}
         </Caption>
       </Presence>
       {/* The sources arrive as the turn ends; the fold eases in under the answer. */}
-      <Presence show={!isUser && !isError && !isGuardrail && !!message.sources?.length}>
-        {message.sources && <SourceCitations sources={message.sources} />}
+      <Presence show={!isUser && !isError && !isGuardrail && !!(message.sources?.length || found?.length)}>
+        {(message.sources?.length ? message.sources : found) && <SourceCitations sources={message.sources?.length ? message.sources : found ?? []} />}
       </Presence>
       {!isUser && !isError && (
         <GuardrailNotes redacted={isRedacted ? message.guardrail?.categories ?? [] : undefined} withheld={withheld} />
       )}
+      {/* Stop pressed while this was being written: said, so a cut-off answer is not read as whole. */}
+      <Presence show={!isUser && !!message.stopped}>
+        <Caption className="mt-1">{t('You stopped this answer.')}</Caption>
+      </Presence>
       <Presence show={!isUser && message.stepLimit !== undefined}>
         {message.stepLimit !== undefined && <StepLimitNotice limit={message.stepLimit} spaced={!!message.content} />}
       </Presence>
       {/* A text link, not the destructive variant: Retry is the way back from a failure, and
           danger-quiet is for an action that removes something (CHAT-28). */}
-      <Presence show={!!(isError && isLast && onRetry)}>
-        <Button variant="hyperlink" className="mt-2" onClick={() => onRetry?.()}>{t('Try again')}</Button>
+      {/* Not where asking again cannot help - no model set up, a refused key: the fix is offered
+          instead (the 2026-12-09 UX audit). Side by side where both apply. */}
+      <Presence show={!!(isError && isLast && (failure?.fix || (onRetry && failure?.retry !== false)))}>
+        <div className="flex flex-wrap items-center gap-x-4">
+          {failure && isLast && <TurnFailureFix failure={failure} />}
+          {onRetry && failure?.retry !== false && (
+            <Button variant="hyperlink" className="mt-2" onClick={() => onRetry?.()}>{t('Try again')}</Button>
+          )}
+        </div>
       </Presence>
     </>
   )
@@ -182,7 +201,7 @@ function MessageBubbleImpl({ message, onRetry, isLast, latest = false, endsTurn 
           size="sm"
           icon={RotateCcw}
           label={t('Rewind to this message')}
-          tooltip={t('Edit and resend this message. Everything after it is removed.')}
+          tooltip={t('Edit and resend this message. Later messages are removed.')}
           onClick={() => onRewind!(message.id!)}
         />
       )}
@@ -197,7 +216,9 @@ function MessageBubbleImpl({ message, onRetry, isLast, latest = false, endsTurn 
       {isUser
         ? <p className="whitespace-pre-wrap break-words">{renderMessageContent(message.content, message.mentions, message.skillMentions, mentionTypes, editionMentions)}</p>
         : isError
-          ? <p className="whitespace-pre-wrap break-words">{message.content}</p>
+          ? failure
+            ? <TurnFailureText failure={failure} />
+            : <p className="whitespace-pre-wrap break-words">{message.content}</p>
           : isGuardrail
             ? <GuardrailNotice message={message} />
             : message.content && <MarkdownRenderer content={message.content} />}
@@ -224,7 +245,8 @@ function messageBubblePropsEqual(prev: Props, next: Props): boolean {
     prev.conversationId === next.conversationId &&
     prev.messageIndex === next.messageIndex &&
     prev.readOnly === next.readOnly &&
-    sameWithheld(prev.withheld, next.withheld)
+    sameWithheld(prev.withheld, next.withheld) &&
+    sameFound(prev.found, next.found)
   )
 }
 
@@ -326,8 +348,8 @@ function MessageFeedbackRow({ messageId, content, conversationId, allMessages, m
             onToggle={() => handleRate('GOOD')}
             label={t('Good response')}
             tooltip={rating === 'GOOD'
-              ? t('Rated helpful - click again to take it back')
-              : t('Helpful. If diagnostics are on, this reply and its question are sent anonymously.')}
+              ? t('Rated helpful - click again to remove the rating')
+              : t('Helpful. If diagnostics are on, this reply and the question asked are sent anonymously to Proxyma for the Proxyma team to read.')}
           />
           <IconToggleButton
             size="sm"
@@ -337,8 +359,8 @@ function MessageFeedbackRow({ messageId, content, conversationId, allMessages, m
             onToggle={() => handleRate('BAD')}
             label={t('Bad response')}
             tooltip={rating === 'BAD'
-              ? t('Rated unhelpful - click again to take it back')
-              : t('Not helpful. If diagnostics are on, this reply and its question are sent anonymously.')}
+              ? t('Rated unhelpful - click again to remove the rating')
+              : t('Not helpful. If diagnostics are on, this reply and the question asked are sent anonymously to Proxyma for the Proxyma team to read.')}
           />
         </>
       )}
@@ -399,8 +421,8 @@ function ShareButton({ conversationId, messageId }: { conversationId: string; me
     // arm here could never show (CHAT-24).
     <CopyButton
       icon={Share2}
-      label={t('Copy share link for this conversation')}
-      tooltip={t('Copy a read-only link up to this reply. Anyone signed in can read it until you delete the conversation.')}
+      label={t('Copy share link')}
+      tooltip={t('Copy a read-only link up to this reply, readable by anyone signed in until you delete the conversation.')}
       copiedLabel={t('Share link copied')}
       status
       copiedMs={SHARE_COPIED_MS}

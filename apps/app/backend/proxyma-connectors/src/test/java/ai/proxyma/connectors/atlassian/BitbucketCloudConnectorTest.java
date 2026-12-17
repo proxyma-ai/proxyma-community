@@ -222,11 +222,11 @@ class BitbucketCloudConnectorTest {
         }
         assertThat(api.last().header("Authorization")).isEqualTo("Bearer repo-access-token");
         try (ConnectorSession s = session(accessToken(), Map.of("repository", "acme/nope"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Bitbucket has no repository acme/nope, or the credential cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Bitbucket has no repository acme/nope, or the credential cannot see that repository.");
         }
         api.on("GET", "/repositories/acme/locked").status(401).json("{}");
         try (ConnectorSession s = session(accessToken(), Map.of("repository", "acme/locked"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Bitbucket did not accept the credential. Replace it in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Bitbucket did not accept the credential; replace the credential in Settings > Connections.");
         }
     }
 
@@ -245,7 +245,7 @@ class BitbucketCloudConnectorTest {
         try (ConnectorSession s = session(apiToken(), Map.of("repository", "acme/web"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Bitbucket is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Bitbucket is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 

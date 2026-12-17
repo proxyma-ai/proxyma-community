@@ -65,6 +65,8 @@ public class YouTubeCommentSync implements ChannelCommentsProvider {
     /** How many of the newest uploads a pass reads, and how often: one call, at most hourly a connection. */
     static final int NEW_UPLOADS = 5;
     static final java.time.Duration UPLOADS_EVERY = java.time.Duration.ofHours(1);
+    /** How often a NEWEST read - the owner on the channel's pages - reads them. */
+    static final java.time.Duration UPLOADS_EVERY_NEWEST = java.time.Duration.ofMinutes(5);
 
     /** When each connection's newest uploads were last read. In memory: a restart reads them at its first pass. */
     private final Map<UUID, Instant> uploadsReadAt = new java.util.concurrent.ConcurrentHashMap<>();
@@ -218,7 +220,7 @@ public class YouTubeCommentSync implements ChannelCommentsProvider {
         }
 
         // Into the older ones: one step a pass uncounted, else page after page until the batch is full.
-        boolean wantsOlder = want < 0 || (want > 0 && fresh.getAsInt() < want);
+        boolean wantsOlder = want == UNCOUNTED || (want > 0 && fresh.getAsInt() < want);
         if (wantsOlder && !backlogDone) {
             YouTubeThreadScan older = YouTubeThreadScan.channel(api, channel, counted ? BATCH_PAGES : BACKLOG_PAGES)
                     .startAt(backlogToken);
@@ -269,19 +271,21 @@ public class YouTubeCommentSync implements ChannelCommentsProvider {
         for (YouTubeConversation.Pending p : pending.values()) out.add(comment(p, titleOf.get(p.videoId())));
         Cursor next = new Cursor(backlogToken, from.backlogBefore(), backlogDone, newSince);
         return new Pass(channelId, channelTitle, out, settled, next, calls[0], null,
-                newUploads(api, channel, connectionId, began, calls));
+                newUploads(api, channel, connectionId, began, calls, want == NEWEST ? UPLOADS_EVERY_NEWEST : UPLOADS_EVERY));
     }
 
     /**
      * NEW VIDEOS FIRST (2026-11-10): the channel's {@link #NEW_UPLOADS} newest uploads and when each was published - one
-     * {@code playlistItems.list}, at most every {@link #UPLOADS_EVERY} a connection, since the quota a Google project has
-     * is shared. Null when not due or not read: the caller keeps what it had.
+     * {@code playlistItems.list}, at most every {@link #UPLOADS_EVERY} a connection ({@link #UPLOADS_EVERY_NEWEST} for a
+     * NEWEST read), since the quota a Google project has is shared. Null when not due or not read: the caller keeps what
+     * it had.
      */
-    private Map<String, Instant> newUploads(ApiClient api, JsonNode channel, UUID connectionId, Instant now, int[] calls) {
+    private Map<String, Instant> newUploads(ApiClient api, JsonNode channel, UUID connectionId, Instant now, int[] calls,
+                                            java.time.Duration every) {
         String uploads = channel.path("contentDetails").path("relatedPlaylists").path("uploads").asText("");
         if (uploads.isBlank() || connectionId == null) return null;
         Instant last = uploadsReadAt.get(connectionId);
-        if (last != null && last.plus(UPLOADS_EVERY).isAfter(now)) return null;
+        if (last != null && last.plus(every).isAfter(now)) return null;
         try {
             calls[0]++;
             JsonNode page = YouTubeCalls.json(api, YouTubeCalls.Api.DATA, api.get(YouTubeTools.V3 + "playlistItems",

@@ -243,11 +243,15 @@ class ApprovalDoneElsewhereTest {
                 null, "u-1", Map.of());
 
         assertThat(checks).singleElement().satisfies(ids -> assertThat(ids).containsExactly("c1", "c2", "c3"));
-        assertThat(out).isEqualTo(new ApprovalInbox.Decided(2, 0, 1, List.of(ANSWERED)));
+        assertThat(out).isEqualTo(new ApprovalInbox.Decided(2, 0, 1, List.of(ANSWERED), Map.of(b, ANSWERED)));
         assertThat(sent).containsExactlyInAnyOrder("c1", "c3");
         assertThat(row(b).getStatus()).isEqualTo(ToolApprovalRequest.WITHDRAWN);
         assertThat(row(b).getNote()).isEqualTo(ANSWERED);
         assertThat(row(a).getStatus()).isEqualTo(ToolApprovalRequest.APPROVED);
+
+        // Asked again: each request that was not decided is named, with nothing to say but that it no longer waits.
+        assertThat(approvals.decideAll(List.of(row(a), row(b)), ApprovalInbox.Decision.DENY, null, "u-1", Map.of()))
+                .isEqualTo(new ApprovalInbox.Decided(0, 2, 0, List.of(), Map.of(a, "", b, "")));
     }
 
     @Test
@@ -256,7 +260,7 @@ class ApprovalDoneElsewhereTest {
         String a = park("c1");
         world.put("c1", ANSWERED);
         ApprovalInbox.Decided denied = approvals.decideAll(List.of(row(a)), ApprovalInbox.Decision.DENY, null, "u-1", Map.of());
-        assertThat(denied).isEqualTo(new ApprovalInbox.Decided(1, 0, 0, List.of()));
+        assertThat(denied).isEqualTo(new ApprovalInbox.Decided(1, 0, 0, List.of(), Map.of()));
         assertThat(checks).isEmpty();
 
         String b = park("c2");

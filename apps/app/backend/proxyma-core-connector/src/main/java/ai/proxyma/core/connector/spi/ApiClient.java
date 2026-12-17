@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.StreamingHttpOutputMessage;
 import org.springframework.http.client.ClientHttpRequest;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpResponse;
@@ -17,9 +18,14 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.URLEncoder;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,6 +38,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.LongConsumer;
 
 /**
  * One connector's client for one service: every request a session makes goes through here, so
@@ -180,6 +187,22 @@ public final class ApiClient {
     }
 
     /**
+     * A FILE AS THE BODY, read from disk as it is sent - a video of hundreds of megabytes is never held in memory - from
+     * {@code offset} for {@code length} bytes, with its own content type: a resumable upload's PUT (YouTube's videos.insert)
+     * or a picture's POST (YouTube's thumbnails.set). {@code sent}, when given, hears the bytes sent so far as they go. Not
+     * checked. A body cut short is the CALLER'S to resume - it asks the server how much arrived - so a client meant for it
+     * is built with {@code maxAttempts(1)}, and this one never sends a part of it twice by itself.
+     */
+    public ApiResponse sendFile(HttpMethod method, String pathOrUrl, Map<String, ?> query, Path file, long offset, long length,
+                                String contentType, Map<String, String> headers, LongConsumer sent) {
+        Objects.requireNonNull(file, "file");
+        if (offset < 0 || length < 0) throw new IllegalArgumentException("A part of a file starts and runs at 0 or more");
+        URI uri = resolve(pathOrUrl, query);
+        Body body = new FileBody(file, offset, length, sent);
+        return execute(method, uri, body, contentType, headers == null ? Map.of() : headers).buffer(uri);
+    }
+
+    /**
      * A body to read as a stream - a file's bytes, of any size. The caller closes it. Anything but
      * 2xx throws the sentence for its status (a 404 or 410 as {@link ConnectorHttpException#isNotFound}).
      */
@@ -227,7 +250,7 @@ public final class ApiClient {
         int status = response.status();
         String path = response.uri() == null ? null : response.uri().getRawPath();
         if (rateLimit.waitFor(response, clock.instant()).isPresent() || status == 429) {
-            return new ConnectorHttpException(service + " is limiting how often it is asked. The next sync will try again.",
+            return new ConnectorHttpException(service + " is limiting how often Proxyma can ask; the next sync will try again.",
                     status, path);
         }
         String why = switch (status) {
@@ -236,13 +259,13 @@ public final class ApiClient {
         };
         if (why != null) log.warn("[ConnectorHttp] {} refused {} ({}): {}", service, path, status, why);
         return switch (status) {
-            case 401 -> new ConnectorHttpException(service + " refused the connection's credential. "
-                    + "Replace it, or sign in again, in Settings > Connections.", status, path);
+            case 401 -> new ConnectorHttpException(service + " refused the connection's credential; replace the credential or sign in again in Settings > "
+                    + "Connections.", status, path);
             case 403 -> why == null
-                    ? new ConnectorHttpException(service + " refused access with the connection's credential. "
-                            + "Check that its account may read this.", status, path)
-                    : new ConnectorHttpException(service + " refused access with the connection's credential. "
-                            + "Check that its account may read this. " + service + " said: " + why, status, path);
+                    ? new ConnectorHttpException(service + " refused access with the connection's credential; check that the connection's account may read the "
+                            + "content.", status, path)
+                    : new ConnectorHttpException(service + " refused access with the connection's credential; check that the connection's account may read the "
+                            + "content. " + service + " said: " + why, status, path);
             case 404, 410 -> new ConnectorHttpException(service + " has nothing at that address (" + status + ").",
                     status, path);
             default -> status >= 500
@@ -276,10 +299,52 @@ public final class ApiClient {
     private ApiResponse exchange(HttpMethod method, String pathOrUrl, Map<String, ?> query, byte[] body,
                                  String contentType, Map<String, String> headers) {
         URI uri = resolve(pathOrUrl, query);
-        return execute(method, uri, body, contentType, headers).buffer(uri);
+        return execute(method, uri, body == null ? null : new BytesBody(body), contentType, headers).buffer(uri);
     }
 
-    private Raw execute(HttpMethod method, URI uri, byte[] body, String contentType, Map<String, String> headers) {
+    /** What a request carries: bytes in hand, or a part of a file read as it is sent ({@link #sendFile}). */
+    private sealed interface Body permits BytesBody, FileBody {
+        long length();
+
+        void writeTo(OutputStream out) throws IOException;
+    }
+
+    private record BytesBody(byte[] bytes) implements Body {
+        @Override public long length() { return bytes.length; }
+
+        @Override public void writeTo(OutputStream out) throws IOException { out.write(bytes); }
+    }
+
+    // A part of a file, copied as it is sent in blocks of 64 KB; `sent` told after each megabyte and at the end.
+    private record FileBody(Path file, long offset, long length, LongConsumer sent) implements Body {
+        private static final int BLOCK = 64 * 1024;
+        private static final long TELL_EVERY = 1024 * 1024;
+
+        @Override
+        public void writeTo(OutputStream out) throws IOException {
+            try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
+                channel.position(offset);
+                java.io.InputStream in = Channels.newInputStream(channel);
+                byte[] block = new byte[BLOCK];
+                long done = 0;
+                long told = 0;
+                while (done < length) {
+                    int n = in.read(block, 0, (int) Math.min(BLOCK, length - done));
+                    if (n < 0) throw new IOException("The file ended before the part being sent");
+                    out.write(block, 0, n);
+                    done += n;
+                    if (sent != null && done - told >= TELL_EVERY) {
+                        sent.accept(done);
+                        told = done;
+                    }
+                }
+                out.flush();
+                if (sent != null && told != done) sent.accept(done);
+            }
+        }
+    }
+
+    private Raw execute(HttpMethod method, URI uri, Body body, String contentType, Map<String, String> headers) {
         Duration waited = Duration.ZERO;
         boolean refreshed = false;
         IOException lastFailure = null;
@@ -389,16 +454,16 @@ public final class ApiClient {
         lastRequestNanos = System.nanoTime();
     }
 
-    private Raw sendFollowingRedirects(HttpMethod method, URI uri, byte[] body, String contentType,
+    private Raw sendFollowingRedirects(HttpMethod method, URI uri, Body body, String contentType,
                                        Map<String, String> headers) throws IOException {
         URI current = uri;
         HttpMethod currentMethod = method;
-        byte[] currentBody = body;
+        Body currentBody = body;
         boolean withAuth = true;
         for (int hop = 0; ; hop++) {
             OutboundAddressPolicy.check(current);
             if (DotSegmentGuard.climbs(current)) {
-                throw new ConnectorHttpException("That address climbs out of the service's API, so it was not asked for.",
+                throw new ConnectorHttpException("That address points outside the service's API, so the address was not requested.",
                         0, current.getRawPath());
             }
             ClientHttpRequest request = factory.createRequest(current, currentMethod);
@@ -408,9 +473,15 @@ public final class ApiClient {
             defaultHeaders.forEach(h::set);
             headers.forEach(h::set);
             if (withAuth) auth.apply(h);
-            if (currentBody != null) {
+            if (currentBody instanceof BytesBody bytes) {
                 if (contentType != null) h.set(HttpHeaders.CONTENT_TYPE, contentType);
-                request.getBody().write(currentBody);
+                request.getBody().write(bytes.bytes());
+            } else if (currentBody instanceof FileBody file) {
+                // Its length said first, and its bytes written as the request goes out, never gathered in memory first.
+                if (contentType != null) h.set(HttpHeaders.CONTENT_TYPE, contentType);
+                h.setContentLength(file.length());
+                if (request instanceof StreamingHttpOutputMessage streaming) streaming.setBody(file::writeTo);
+                else file.writeTo(request.getBody());
             }
             ClientHttpResponse response = request.execute();
             int status = response.getStatusCode().value();
@@ -562,8 +633,8 @@ public final class ApiClient {
             try (ClientHttpResponse r = response; InputStream in = r.getBody()) {
                 byte[] bytes = in.readNBytes(MAX_BUFFERED_BYTES + 1);
                 if (bytes.length > MAX_BUFFERED_BYTES) {
-                    throw new ConnectorHttpException("The answer was larger than " + (MAX_BUFFERED_BYTES / (1024 * 1024))
-                            + " MB, so it was not read.", status, uri.getRawPath());
+                    throw new ConnectorHttpException("Could not read a response larger than " + (MAX_BUFFERED_BYTES / (1024 * 1024))
+                            + " MB.", status, uri.getRawPath());
                 }
                 buffered = new ApiResponse(uri, status, headers, bytes, service);
             } catch (IOException e) {

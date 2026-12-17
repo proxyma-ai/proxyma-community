@@ -82,8 +82,8 @@ function SharedConversationView({ token }: { token: string }) {
             : t('Shared by {who}.', { who: data?.sharedByName ?? t('another user') })}
           {' '}
           <Rich
-            text={t('It cannot be continued from here - {link}.')}
-            parts={{ link: <Link to="/" className={textLink('brand', { inline: true })}>{t('start your own chat')}</Link> }}
+            text={t('This shared conversation is read-only - {link}.')}
+            parts={{ link: <Link to="/" className={textLink('brand', { inline: true })}>{t('start a new chat')}</Link> }}
           />
         </Caption>
       </div>

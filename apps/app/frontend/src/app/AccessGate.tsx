@@ -64,7 +64,7 @@ function AccessCodeScreen() {
       window.location.replace('/')
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number } })?.response?.status
-      setError(status === 401 ? t('That access code is not right.') : t('Proxyma did not answer. Try again.'))
+      setError(status === 401 ? t('The access code is incorrect.') : t('Proxyma did not respond. Try again.'))
       shake.trigger()
       setLoading(false)
     }
@@ -75,7 +75,7 @@ function AccessCodeScreen() {
       <AuthLayout
         logo={<Logo size={22} />}
         title={t('Enter the access code')}
-        description={t('Proxyma prints it in its log at startup.')}
+        description={t('Proxyma writes the access code to the log at startup.')}
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Input

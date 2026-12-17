@@ -574,9 +574,9 @@ class YouTubeToolsTest {
                 "accessNotConfigured", "The YouTube Data API v3 is not enabled in the connection's Google Cloud project. Tell "
                         + "the user to enable it in Google Cloud > APIs & Services > Library, then try again. YouTube said: "
                         + "accessNotConfigured (Not allowed.)",
-                "commentsDisabled", "Comments are turned off for this channel or its videos (videos made for kids have none), "
+                "commentsDisabled", "Comments are turned off for this channel or the channel's videos (videos made for kids have none), "
                         + "so there are no comments to read. YouTube said: commentsDisabled (Not allowed.)",
-                "forbidden", "YouTube refused access with the connection's credential. Check that its account may read this. "
+                "forbidden", "YouTube refused access with the connection's credential; check that the connection's account may read the content. "
                         + "YouTube said: forbidden (Not allowed.)");
         for (Map.Entry<String, String> e : expected.entrySet()) {
             api.reset();

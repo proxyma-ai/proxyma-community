@@ -77,7 +77,7 @@ final class SalesforceApi {
             return new Org(client(http, instance, ApiAuth.bearer(signed)), instance);
         }
         if (!connection.hasBaseUrl()) {
-            throw new ConnectorAuthException("This connection has no My Domain URL. Add it in Settings > Connections.");
+            throw new ConnectorAuthException("This connection has no My Domain URL; add the My Domain URL in Settings > Connections.");
         }
         String base = myDomain(connection.baseUrl());
         // A sign-in's token answer names the org's API address (instance_url, kept on the connection

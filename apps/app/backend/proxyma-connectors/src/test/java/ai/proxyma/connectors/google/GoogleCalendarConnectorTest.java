@@ -215,8 +215,7 @@ class GoogleCalendarConnectorTest {
             assertThat(s.verifyAccess()).isEqualTo(AccessCheck.verified());
         }
         try (ConnectorSession s = session(Map.of("calendars", List.of("primary", "nope@group.calendar.google.com")))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Google Calendar has no calendar nope@group.calendar.google.com, "
-                    + "or the connection's account cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Google Calendar has no calendar nope@group.calendar.google.com, or the connection's account cannot see that calendar.");
         }
         api.reset();
         api.on("GET", "/calendar/v3/calendars/primary").status(401).json("{'error':{'code':401}}");
@@ -242,7 +241,7 @@ class GoogleCalendarConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.getErrorMessage())
-                    .isEqualTo("Google Calendar is limiting how often it is asked. The next sync will try again.");
+                    .isEqualTo("Google Calendar is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 

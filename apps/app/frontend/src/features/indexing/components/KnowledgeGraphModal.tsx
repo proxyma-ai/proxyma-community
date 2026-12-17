@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import {
-  Caption, Card, EmptyState, FadeSwap, InlineNotice, LoadingState, MetaList, Presence, TEXT, Title, cn,
+  Caption, Card, EmptyState, FadeSwap, InlineNotice, MetaList, Presence, Skeleton, TEXT, Title, cn,
 } from '@/components/ui/kit'
 import { useDebounce } from '@/hooks/useDebounce'
 import { indexingApi } from '../services/indexingApi'
@@ -12,6 +12,26 @@ import type { GraphNode } from '../types/indexing.types'
 import { useTranslation } from '@/i18n'
 import { ModalShell } from '@/components/ui/ModalShell'
 import { withReason } from '@/services/apiError'
+
+// A few nodes of a graph, scattered about the middle - where the picture will be drawn - in place of a spinner (the
+// maintainer, 2026-12-10: "instead of showing empty modal like this, use skeleton loading"). Bigger and nearer the middle
+// as the drawn graph's best-connected nodes are.
+const SKELETON_NODES = [
+  'left-[48%] top-[46%] size-10', 'left-[38%] top-[36%] size-6', 'left-[58%] top-[34%] size-7', 'left-[62%] top-[55%] size-5',
+  'left-[40%] top-[60%] size-7', 'left-[30%] top-[48%] size-4', 'left-[68%] top-[44%] size-4', 'left-[52%] top-[66%] size-5',
+  'left-[46%] top-[26%] size-4', 'left-[33%] top-[28%] size-3', 'left-[72%] top-[30%] size-3', 'left-[26%] top-[62%] size-3',
+]
+
+function GraphSkeleton({ label }: { label: string }) {
+  return (
+    <div className="absolute inset-0 animate-fade-in">
+      <span role="status" className="sr-only">{label}</span>
+      <div aria-hidden="true">
+        {SKELETON_NODES.map(c => <Skeleton key={c} className={cn('absolute rounded-full', c)} />)}
+      </div>
+    </div>
+  )
+}
 
 interface Props {
   connectorId: string
@@ -131,19 +151,19 @@ export function KnowledgeGraphModal({ connectorId, documentId, title, onClose }:
   return (
     <ModalShell
       onClose={onClose}
-      // The kit's `viewport` panel: the whole window but a margin - see the note above on why this
+      // The ladder's `full` step at its ceiling (`fill`): a canvas - see the note above on why this
       // stays a thing opened OVER something, with a strip of backdrop to tap on every side.
-      size="viewport"
-      panelClassName="overflow-hidden"
+      size="full"
+      fill
       ariaLabelledBy={titleId}
     >
         {/* Loading, a failure, nothing yet and the graph itself fade from one to the next. */}
         <FadeSwap swapKey={state} className="absolute inset-0">
           {graph.isPending ? (
-            <LoadingState centered />
+            <GraphSkeleton label={t('Loading the knowledge graph')} />
           ) : graph.isError ? (
             <div className="absolute inset-0 flex items-center justify-center px-8 animate-fade-in">
-              <InlineNotice tone="danger" size="md">{withReason(t('Failed to load the graph'), graph.error)}</InlineNotice>
+              <InlineNotice tone="danger" size="md">{withReason(t('Could not load the graph'), graph.error)}</InlineNotice>
             </div>
           ) : nodes.length === 0 ? (
             // Two different reasons land here and the copy says neither, deliberately: this modal
@@ -151,7 +171,7 @@ export function KnowledgeGraphModal({ connectorId, documentId, title, onClose }:
             // Both are answered by the same sentence and the same place to go and look. The box is
             // centred on the empty canvas; the sentence in it is the kit's left-aligned one.
             <div className="absolute inset-0 flex items-center justify-center px-8">
-              <EmptyState title={t('Nothing in the knowledge graph for this yet.')}>
+              <EmptyState title={t('No knowledge graph data yet.')}>
                 {t('Turn on "Build a knowledge graph" in this source\'s settings.')}
               </EmptyState>
             </div>
@@ -182,7 +202,7 @@ export function KnowledgeGraphModal({ connectorId, documentId, title, onClose }:
                   so there are no colours to label, and the thing worth saying is the rule the eye
                   is already following. */}
               <Caption className="absolute left-3 bottom-3 pointer-events-none">
-                {t('Bigger and brighter means more connections')}
+                {t('Larger, brighter nodes have more connections')}
               </Caption>
 
               {/* Bottom-right, and pointer-events-none so it can never eat a drag that passes
@@ -204,7 +224,7 @@ export function KnowledgeGraphModal({ connectorId, documentId, title, onClose }:
                       the way out of a selection, stated once, where the selection is. */}
                   <Presence show={!!selected && described.id === selected.id}>
                     <Caption className="mt-1">
-                      {t('Click another node to follow it, or the background to clear')}
+                      {t('Click another node to go to that node, or click the background to clear the selection')}
                     </Caption>
                   </Presence>
                 </Card>
@@ -223,8 +243,8 @@ export function KnowledgeGraphModal({ connectorId, documentId, title, onClose }:
             <Title id={titleId} className="truncate">{title}</Title>
             <Caption className="mt-0.5">
               {documentId
-                ? t('What this item put into the knowledge graph.')
-                : t('Everything in this source, in one graph.')}
+                ? t('Entities and relationships extracted from this item.')
+                : t('All entities and relationships in this source.')}
               {first && !graph.isPending && nodes.length > 0 && (
                 <> {' '}{t('{entities} entities, {relations} relationships.', {
                   entities: String(first.totalNodes), relations: String(first.totalEdges),
@@ -244,7 +264,7 @@ export function KnowledgeGraphModal({ connectorId, documentId, title, onClose }:
             </Presence>
             <Presence show={!!(first?.truncated && !hasNextPage && !isFetchingNextPage)}>
               <Caption tone="warning" className="mt-1">
-                {t('Showing the {count} most connected.', {
+                {t('Showing the {count} most connected entities.', {
                   count: String(nodes.length),
                 })}
               </Caption>

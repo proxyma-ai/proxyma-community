@@ -414,8 +414,7 @@ public class WebCrawlConnector implements ConnectorPlugin {
             HtmlContentExtractor.ExtractedContent extracted = htmlContentExtractor.extract(doc, null);
             String markdown = extracted.markdown() == null ? "" : extracted.markdown();
             if (looksLikeSignInPage(title, asksForPassword, markdown)) {
-                throw new ConnectorException("The page at " + url + " now answers with a sign-in page - "
-                        + "it needs a login this crawler does not have.");
+                throw new ConnectorException("The page at " + url + " now answers with a sign-in page and needs a login the crawler does not have.");
             }
             return new ByteArrayInputStream(markdown.getBytes(StandardCharsets.UTF_8));
         } catch (ChallengePageException e) {
@@ -661,9 +660,7 @@ public class WebCrawlConnector implements ConnectorPlugin {
                 // everything this way.
                 if (looksLikeSignInPage(md.getTitle(), asksForPassword, markdown)) {
                     if (url.equals(cfg.seedUrl())) {
-                        throw new IllegalStateException("Could not crawl " + url + " because the site "
-                                + "answered with its sign-in page, so nothing was crawled. The site needs "
-                                + "a login this crawler does not have.");
+                        throw new IllegalStateException("Could not crawl " + url + ": the site answered with a sign-in page and needs a login the crawler does not have.");
                     }
                     takeDiscoveredMarkdown(cfg.ownerUserId(), url);
                     signInPages++;
@@ -919,15 +916,13 @@ public class WebCrawlConnector implements ConnectorPlugin {
             byte[] body = resp.body();
             if (body == null || body.length == 0) {
                 if (throwOnFailure) {
-                    throw new ConnectorException("The page at " + url + " returned nothing - it may have "
-                            + "been removed.");
+                    throw new ConnectorException("The page at " + url + " returned nothing; the page may have been removed.");
                 }
                 return null;
             }
             if (!contentType.isEmpty() && !contentType.contains("html") && !contentType.contains("xml")) {
                 if (throwOnFailure) {
-                    throw new NotAPageException("The address " + url + " no longer serves a web page - "
-                            + "it now returns " + contentType + ".");
+                    throw new NotAPageException("The address " + url + " no longer serves a web page; the address now returns " + contentType + ".");
                 }
                 return null;
             }
@@ -1014,7 +1009,7 @@ public class WebCrawlConnector implements ConnectorPlugin {
         }
         byte[] body = resp.body();
         if (body == null || body.length == 0) {
-            throw new ConnectorException("The PDF at " + url + " returned nothing - it may have been removed.");
+            throw new ConnectorException("The PDF at " + url + " returned nothing; the PDF may have been removed.");
         }
         return body;
     }

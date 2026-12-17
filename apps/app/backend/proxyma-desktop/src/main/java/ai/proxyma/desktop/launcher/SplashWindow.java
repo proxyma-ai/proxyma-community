@@ -48,14 +48,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 // the bar.
 class SplashWindow extends JFrame implements Splash {
 
-    // -- tokens, mirroring the Dark appearance of proxyma-tokens.css (neutral since 2026-10-30) ---
+    // -- tokens, mirroring the Dark appearance of proxyma-tokens.css (the glass kit's since 2026-12-06) ---
     // The fill is the app window's own dark gray (--field-base, desktop-shell's backgroundColor), so
     // the splash and the window it hands over to are one color - no teal tint in either.
-    static final Color FILL         = new Color(0x18, 0x18, 0x18); // --field-base   #181818
-    static final Color LINE         = new Color(0x3C, 0x3C, 0x3C); // --line         #3c3c3c
-    static final Color INK_PRIMARY  = new Color(0xF5, 0xF6, 0xF7); // --ink-primary  #f5f6f7
-    static final Color INK_CAPTION  = new Color(0xA0, 0xA1, 0xA4); // --ink-caption  #a0a1a4
-    private static final Color INK_DISABLED = new Color(0x7A, 0x7B, 0x7E); // --ink-disabled #7a7b7e
+    static final Color FILL         = new Color(0x0F, 0x0F, 0x10); // --field-base   #0f0f10
+    static final Color LINE         = new Color(0x36, 0x36, 0x38); // --line         #363638
+    static final Color INK_PRIMARY  = new Color(0xF2, 0xF2, 0xF2); // --ink-primary  #f2f2f2
+    static final Color INK_CAPTION  = new Color(0xA0, 0xA0, 0xA0); // --ink-caption  #a0a0a0
+    private static final Color INK_DISABLED = new Color(0x76, 0x76, 0x78); // --ink-disabled #767678
     static final Color BRAND_LEGIBLE= new Color(0xA6, 0xD6, 0xE7); // --brand-legible p300
     static final Color BRAND_ACCENT = new Color(0x78, 0xBE, 0xD9); // --brand-accent   p400
     private static final Color DANGER       = new Color(0xF8, 0x71, 0x71); // --danger
@@ -66,7 +66,8 @@ class SplashWindow extends JFrame implements Splash {
     // along the bottom.
     static final int W = 880;
     static final int H = 580;
-    private static final int RADIUS   = 14;  // the app's largest surface radius (rounded-3xl)
+    // The kit's surface corner (rounded-lg, 10px since the glass kit, 2026-12-06) - a dialog's, a card's.
+    private static final int RADIUS   = 10;
     private static final int STRIP_Y  = H - 76;
     // The kit's Logo at the size the app's header draws it (Logo.tsx): a 28px mark, 8px, the wordmark at
     // text-base - 13px in the kit's type scale.
@@ -600,11 +601,11 @@ class SplashWindow extends JFrame implements Splash {
 
         private void drawMinimizeButton(Graphics2D g2) {
             if (minHover) {
-                // The app's own icon-button hover: ink-caption at 10%, on a ROUNDED SQUARE (6px, the
-                // app's rounded-md), not a circle - every other icon button in the product is a
-                // rounded square (maintainer's feedback, 2026-10-01).
+                // The app's own icon-button hover: ink-caption at 10%, on a ROUNDED SQUARE (8px, the
+                // app's rounded-md since the glass kit), not a circle - every other icon button in the
+                // product is a rounded square (maintainer's feedback, 2026-10-01).
                 g2.setColor(new Color(INK_CAPTION.getRed(), INK_CAPTION.getGreen(), INK_CAPTION.getBlue(), 26));
-                g2.fillRoundRect(minBtn.x, minBtn.y, minBtn.width, minBtn.height, 12, 12);
+                g2.fillRoundRect(minBtn.x, minBtn.y, minBtn.width, minBtn.height, 16, 16);
             }
             g2.setColor(minHover ? INK_PRIMARY : INK_DISABLED);
             g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));

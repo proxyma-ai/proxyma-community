@@ -419,7 +419,7 @@ public class GuardrailSettings {
      * The DENSE similarity floor that decides whether any policy applies to a message at all.
      *
      * <p>Below it nothing is retrieved and no classifier call is made, which is what keeps this
-     * layer from adding a cost to every turn. It has to be the dense arm that decides: BM25 takes
+     * layer from adding a cost to every turn; the Help Center's languages are to be the dense arm that decides: BM25 takes
      * no floor and returns its best matches for any query with any word in it, so a fused hybrid
      * result is never empty and "no policy bears on this" would be inexpressible. See
      * {@code PolicyRetriever.anythingRelevant}.

@@ -23,8 +23,10 @@
    person reads or rests their eye. The brand teal is reserved for what
    acts or marks: the one primary fill (`brand-solid`, ONE ramp step per mode), teal text and links
    (`brand-legible`), the focus line, decorative accents. A selected row or chip is a NEUTRAL fill
-   (`brand-pale` is the surface-alt grey since 2026-10-28) with a teal indicator or ink - never a
-   teal fill; the review measured #909090 on a #172e36 history row at 4.46:1.
+   (`brand-pale` is the surface-alt grey since 2026-10-28) with teal ink - never a teal tint; the
+   review measured #909090 on a #172e36 history row at 4.46:1. The one other brand fill is the chosen
+   option of a row of choices - SegmentedControl, SubNavTabs, FilterChips - with white words on it at
+   9.1:1 (the glass kit's, since 2026-12-06).
 
    DEPTH, SINCE 2026-10-29 (the maintainer: "flat ... it doesn't have depth, and contrast"). Four
    planes, each with one job:
@@ -34,15 +36,16 @@
      surface-alt    a SUNKEN well - a rail, a segmented control's track, a code block, a hover or
                     selected fill - with `shadow-well`
      surface-float  what floats - menus, popovers, dialogs, toasts, tooltips - with `shadow-float`
-   In Light the canvas is a cool gray and a card is white: a SHEET on the page. (Until then the
-   page was white and a card a shade darker, so a card read as a hole.) In Dark higher is lighter:
-   the canvas near black, a card a step up, a floating panel another. A field takes `field`: white
-   in Light, a well in Dark.
+   In Light the page is a quiet neutral gray and a card a shade lighter with a hairline: a SHEET on
+   the page (the glass kit's, since 2026-12-06). (Until 2026-10-29 the page was white and a card a
+   shade darker, so a card read as a hole.) In Dark higher is lighter: the canvas near black, a card
+   a step up, a floating panel another. A field takes `field`: the lightest plane in Light, a step
+   over its card in Dark.
 
    GLASS, SINCE 2026-10-29 (the maintainer's request). In an APP SHELL the same planes are panes of
-   glass over a field of teal light - the sheet, the card, the float, the bar - with the solid
-   planes re-pointed to what that glass composites to. See "THE GLASS" below and the blocks at the
-   end of this file. The landing site keeps the solid planes.
+   glass over a flat field - the sheet, the card, the float, the bar - with the solid planes
+   re-pointed to what that glass composites to. See "THE GLASS" below and the blocks at the end of
+   this file. The landing site keeps the solid planes.
 
    Every ink/plane pair below was checked against WCAG AA (4.5:1 text, 3:1 UI); the ratios are in
    the comments, on canvas / surface / surface-alt / surface-float.
@@ -103,13 +106,15 @@
   /* --- Semantic tokens: LIGHT -----------------------------------------------------
      The four planes (see the header): the page, the card on it, the well sunk into a card, and
      what floats over all of them. Dark keeps the meaning and turns lightness into height. */
-  --canvas:        242 244 245; /* #f2f4f5 - the page */
-  --surface:       255 255 255; /* #ffffff - cards, panels, bars */
-  --surface-alt:   233 236 238; /* #e9ecee - sunken wells, hover and selected fills */
-  --surface-float: 255 255 255; /* #ffffff - menus, popovers, dialogs, toasts (.surface-float) */
+  /* THE GLASS KIT'S PLANES since 2026-12-06 (the maintainer: "I want to achieve the same design as the
+     kit"): a quiet neutral page, a card a shade lighter with a hairline, what floats the lightest. */
+  --canvas:        237 237 239; /* #ededef - the page */
+  --surface:       250 250 250; /* #fafafa - cards, panels, bars */
+  --surface-alt:   231 231 233; /* #e7e7e9 - the frame; the solid behind sunken wells */
+  --surface-float: 252 252 253; /* #fcfcfd - menus, popovers, dialogs, toasts (.surface-float) */
   /* A field's fill: white, so a field on a white card is drawn by its line and never reads as a
      gray slab. (A field was `canvas`, "a hole in the surface", while the canvas was white.) */
-  --field:         255 255 255; /* #ffffff */
+  --field:         252 252 253; /* #fcfcfd */
 
   /* NEIGHBORS ARE ONE STEP APART (the maintainer, 2026-10-31: "avoid not-continuous color elements
      sitting next to each other"). The ramp is frame < page < card < float; two regions that touch -
@@ -120,37 +125,53 @@
      step down (`bg-surface-alt`: wells, selected and active fills, code blocks), a light over it
      one step up (`bg-lift`: the pill lifted out of a well, the sidebar's current row). --surface-alt
      stays the SOLID frame color, for what must be opaque (the frame's no-blur fallback). */
-  --sunk:          16 24 40;     /* a cool shade: white -> #f4f5f5, the page -> #e8eaec */
-  --sunk-alpha:    0.045;
-  --lift:          255 255 255;  /* the frame #e9ecee -> #f2f4f5, the page -> #f8f9f9 */
+  --sunk:          0 0 0;        /* a neutral shade: a card #fafafa -> #f5f5f5, the page -> #e8e8ea */
+  --sunk-alpha:    0.02;
+  --lift:          255 255 255;  /* the frame #e7e7e9 -> #f1f1f2, the page -> #f5f5f6 */
   --lift-alpha:    0.42;
-  /* A hairline, 1.27:1 on surface - decorative, so not held to 3:1. Most call sites lighten it
+  /* A hairline, 1.24:1 on surface - decorative, so not held to 3:1. Most call sites lighten it
      further with an opacity modifier; a field's edge is drawn at full strength. */
-  --line:          225 229 232; /* #e1e5e8 */
-
+  --line:          226 226 229; /* #e2e2e5 */
+  /* HOW STRONG A SECTION'S OR A ROW'S HAIRLINE IS (2026-12-09): with no cards left, a hairline is all that separates two
+     sections or two rows, and Light's line at 45% read at 1.04:1 on the page - not there at all. Light draws it whole;
+     Dark keeps 45%, where the line is already lighter than the page. */
+  --hairline-alpha: 1;
+  /* THE EDGE OF A CONTROL (the glass kit's, 2026-12-06): a button's outline, a field's border, a
+     segmented track - a step stronger than a card's hairline, 1.6:1 on a card, so a control reads as
+     something to press or type in. Its hover is ink-caption at 60%. */
+  --edge:          200 200 206; /* #c8c8ce */
+  /* An outlined button's fill under the pointer: a card's step down. */
+  --surface-hover: 245 245 246; /* #f5f5f6 */
+  /* A KNOB'S CAP (Knob.tsx, the Flute studio's mockup of 2026-12-06): lit from above - its top, middle and rim. */
+  --knob-cap-hi:   255 255 255;
+  --knob-cap-mid:  242 242 244;
+  --knob-cap-lo:   222 222 226;
   /* Contrast on canvas / surface / surface-alt / surface-float. */
-  --ink-primary:    15 18 21;   /* #0f1215 - 17.0 / 18.8 / 15.8 / 18.8 */
-  --ink-secondary:  53 59 66;   /* #353b42 - 10.3 / 11.3 /  9.5 / 11.3 - the body-copy default */
-  --ink-caption:    91 99 108;  /* #5b636c -  5.5 /  6.1 /  5.1 /  6.1 - AA text on every plane */
-  --ink-disabled:  128 135 143; /* #80878f -  3.3 /  3.6 /  3.1 /  3.6 - 3:1, for UI only (a
-                                   disabled control, a placeholder), never for text that must be read */
+  --ink-primary:    26 26 28;   /* #1a1a1c - 14.9 / 16.7 / 14.1 / 17.0 */
+  --ink-secondary:  58 58 62;   /* #3a3a3e -  9.7 / 10.9 /  9.2 / 11.0 - the body-copy default */
+  --ink-caption:    96 96 102;  /* #606066 -  5.3 /  6.0 /  5.1 /  6.1 - AA text on every plane (the
+                                   glass kit's #6c6c72 is 4.5 on its page; one step darker here) */
+  --ink-disabled:  134 134 140; /* #86868c -  3.1 /  3.5 /  2.9 /  3.5 - 3:1 on the page and a card,
+                                   for UI only (a disabled control, a switch's off track), never for
+                                   text that must be read. The frame carries none. */
 
   /* THE BRAND, ONE STEP PER MODE. `brand-solid` is the FILL of the one primary action - a
      primary button, a checked switch, radio or box - and nothing else is that step in this
      mode. `brand-legible` is teal TEXT: a link, a selected row's ink. A fill and a piece of small
      text in "the brand colour" have different contrast needs against the same page. */
-  --brand-solid:    22 78 99;    /* p900 - white on it 9.1:1; 8.3 / 9.1 / 7.7 / 9.1 as a fill */
+  --brand-solid:    22 78 99;    /* p900 - white on it 9.1:1; 7.8 / 8.7 / 7.4 / 8.9 as a fill */
   --brand-accent:   32 111 141;  /* p700 - DECORATIVE only: dots, meter fills, borders */
   --brand-on-solid: 255 255 255;
-  --brand-legible:  26 94 119;   /* p800 - 6.5 / 7.2 / 6.1 / 7.2 */
-  --brand-accent-legible: 32 111 141; /* p700 - 5.1 / 5.7 / 4.8 / 5.7 */
+  --brand-legible:  26 94 119;   /* p800 - 6.2 / 6.9 / 5.8 / 7.0 */
+  --brand-accent-legible: 32 111 141; /* p700 - 4.8 / 5.4 / 4.6 / 5.5 */
   /* NEUTRAL, NOT TEAL, since 2026-10-28: the fill of a selected row, an active chip, the open
      tab's pill - surface-alt. Its ink (`brand-chip-text`) is brand-legible, so a selection says
      "this one" in teal on grey. The name stayed so no call site changed. */
-  --brand-pale:    233 236 238;  /* = surface-alt */
+  --brand-pale:    231 231 233;  /* = surface-alt */
 
-  /* Status inks are TEXT colors, AA on every plane: 5.0 / 5.5 / 4.6 / 5.5 (success), 5.9 / 6.5 /
-     5.5 / 6.5 (danger), 5.1 / 5.6 / 4.7 / 5.6 (warning). */
+  /* Status inks are TEXT colors, AA on the page, a card and what floats: 4.7 / 5.3 / 4.4 / 5.4
+     (success), 5.5 / 6.2 / 5.2 / 6.3 (danger), 4.8 / 5.4 / 4.6 / 5.5 (warning). The solid frame
+     (surface-alt) carries the sidebar's rows and no status text. */
   --success: 4 120 87;
   --danger:  185 28 28;
   --warning: 168 77 10;
@@ -166,6 +187,9 @@
   --danger-solid:  220 38 38;
   --warning-solid: 180 83 9;
   --on-status:     255 255 255;
+  /* A recorder's record dot and arm button: pure red, as on every recorder (the maintainer, 2026-12-04: "Use pure red").
+     Mode-invariant, an icon and never text. */
+  --record:        255 0 0;
 
   /* The knob of a switch: white in every appearance, on the brand fill or on the line. */
   --thumb: 255 255 255;
@@ -179,22 +203,22 @@
        shadow-well   INSET - a sunken well: a rail, a segmented control's track, a code block
      Mode-aware: the soft cool shadows that read as depth on a light page vanish on a dark one,
      where a shadow needs near-opaque black and a 5% highlight along the top to give a card its
-     edge. No colored shadow and no glow - see --focus-line. */
-  --shadow-card:  0 1px 2px rgba(16,24,40,0.05), 0 1px 3px rgba(16,24,40,0.07);
-  --shadow-float: 0 2px 4px -2px rgba(16,24,40,0.06), 0 12px 32px -4px rgba(16,24,40,0.14);
-  --shadow-well:  inset 0 1px 2px rgba(0,0,0,0.06);
+     edge. No colored shadow; the one glow is a field's soft NEUTRAL focus shadow (--focus-shadow). */
+  /* The glass kit's soft neutral shadows (2026-12-06): a card barely lifts; what floats a little more. */
+  --shadow-card:  0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);
+  --shadow-float: 0 1px 2px rgba(0,0,0,0.05), 0 8px 24px -4px rgba(0,0,0,0.1);
+  --shadow-well:  inset 0 1px 1px rgba(0,0,0,0.03);
 
   /* THE GLASS (the maintainer's request, 2026-10-29: "I want to have the glass effect ... applied
      correctly and completely across elements"). Every surface of an APP SHELL (`data-app-shell` on
-     <html>: the app and both consoles) is a pane over a FIELD - one flat cool color behind
-     everything; since 2026-10-30 the only light is the PAGE's, in its bottom-right corner
-     (the maintainer: the gradient belongs to the content area). The layers, bottom up:
+     <html>: the app and both consoles) is a pane over a FIELD - one flat neutral color behind
+     everything, with no light anywhere since 2026-12-06 (the glass kit's; the page kept a teal light
+     in its bottom-right corner from 2026-10-30 - `--sheet-accent-alpha` is 0 now). The layers, bottom up:
        field    the window behind it all (.app-field; the body of an app shell)
        frame    the frosted frame holding the sidebar, from `lg` (.app-glass)
-       sheet    the PAGE: a translucent pane with a blur and an accent of teal light in its top-left
-                and bottom-right corners (.app-sheet)
+       sheet    the PAGE: a translucent pane with a blur (.app-sheet)
        card     a card on the sheet: a translucent fill, a light edge and a top highlight - NO blur
-                (.surface-card); a card in a card is a well (--well)
+                (.surface-card); a card in a card a step above it (the lift tint)
        float    what floats - menus, popovers, lists, tooltips, toasts, dialogs, the composer: the
                 most opaque glass, with the strongest blur (.surface-float)
        bar      the header and the phone menu's bar below `lg` (.header-bar)
@@ -204,57 +228,50 @@
      so does an app shell whose reader asks for less transparency or whose browser has no backdrop
      blur (the solid equivalents below).
 
-     CONTRAST is measured on the COMPOSITED color of each plane over the field's two extremes (its
-     base and each light at full strength, the sheet's accent at its peak), never on the token
-     alone: the worst case of primary / secondary / caption ink, in Light -
-       frame 15.0 / 9.0 / 4.9   sheet 15.5 / 9.3 / 5.0   card 17.5 / 10.5 / 5.7   well 15.9 / 9.6 / 5.2
-       field 18.4 / 11.1 / 6.0  float 17.0 / 10.2 / 5.5 (over the scrim)  bar 15.8 / 9.5 / 5.1;
-     brand-legible 5.7 at worst (the frame), success / danger / warning 4.5 / 5.3 / 4.6 at worst on the
-     sheet. The frame carries the sidebar's rows and no status text (its status inks are 4.4 / 4.5).
-     The opacities were RAISED until those held: the sheet from 0.74 to 0.80, the frame from 0.55 to
-     0.64, and the corner light held to 6.5%. Composited by plain sRGB alpha blending; a backdrop's
-     `saturate()` is not modelled. */
-  /* Since 2026-10-30 (the maintainer: the same colors as Dark, so no teal tint) the glass
-     composites to the SOLID Light planes: the sidebar's frame #e9ecee (surface-alt), the page
-     #f2f4f5 (canvas), a card and what floats white, over a flat field of the frame's own color.
-     The only teal is the page's corner light. Worst case, the page under that light - primary /
-     secondary / caption 15.8 / 9.5 / 5.1, brand-legible 6.1, success / danger / warning
-     4.6 / 5.5 / 4.7. */
-  --field-base:   233 236 238;  /* #e9ecee - flat, the frame's own color */
-  --glass:        233 236 238;  /* the frame: #e9ecee */
+     CONTRAST is measured on the COMPOSITED color of each plane, never on the token alone. Since
+     2026-12-06 the panes are the glass kit's and composite to the solid Light planes - the frame
+     #e7e7e9, the page #ededef, a card #fafafa, what floats #fcfcfd over whatever is under it - with no
+     corner light. Worst case of primary / secondary / caption ink: the frame 14.1 / 9.2 / 5.1, the
+     page 14.9 / 9.7 / 5.3; brand-legible 5.8 and success / danger / warning 4.4 / 5.2 / 4.6 on the
+     frame, which carries the sidebar's rows and no status text, 4.7+ on the page. A menu's text sits
+     on 74% of #fcfcfd over a card or the page, never darker than the page. Composited by plain sRGB
+     alpha blending; a backdrop's `saturate()` is not modelled. */
+  --field-base:   231 231 233;  /* #e7e7e9 - flat, the frame's own color */
+  --glass:        231 231 233;  /* the frame: #e7e7e9 */
   --glass-alpha:  0.6;
-  --glass-edge:   rgba(255,255,255,0.75);
-  --sheet:        244 245 246;  /* the page: composites to #f2f4f5 */
+  --glass-edge:   rgba(255,255,255,0.7);
+  --sheet:        238 238 240;  /* the page: 0.85 over the field composites to #ededef */
   --sheet-alpha:  0.85;
-  --sheet-accent: 42 140 178;   /* p600 - the light in the sheet's corners */
-  --sheet-accent-alpha: 0.065;
-  --card:         255 255 255;  /* a card on the sheet: white */
+  --sheet-accent: 42 140 178;   /* p600 - kept for the gradient look; the flat page draws none */
+  --sheet-accent-alpha: 0;
+  --card:         251 251 251;  /* a card on the sheet: composites to #fafafa */
   --card-alpha:   0.92;
-  --card-edge:    rgba(255,255,255,0.6);
-  --well:         15 20 25;     /* a well in a card: a neutral shade */
-  --well-alpha:   0.07;
-  --float:        255 255 255;  /* what floats */
-  --float-alpha:  0.9;
-  --float-edge:   rgba(255,255,255,0.7);
-  --bar:          255 255 255;  /* the header below lg */
+  --card-edge:    rgb(226 226 229);
+  --well:         0 0 0;        /* a well in a card: a neutral shade */
+  --well-alpha:   0.02;
+  --float:        252 252 253;  /* what floats */
+  --float-alpha:  0.74;
+  --float-edge:   rgb(226 226 229);
+  --bar:          250 250 250;  /* the header below lg */
   --bar-alpha:    0.72;
-  --field-alpha:  1;            /* the opacity of a text control's fill - solid here, 0.72 in an app shell */
-  --scrim:        20 22 25;     /* behind a dialog: a neutral shade, not black, on a light page */
-  --scrim-alpha:  0.32;
-  /* Blur radii, the GPU's budget: only these layers blur, and none past 24px. */
+  --field-alpha:  1;            /* the opacity of a text control's fill - solid in every look since 2026-12-06 */
+  --scrim:        0 0 0;        /* behind a dialog */
+  --scrim-alpha:  0.4;
+  /* Blur radii, the GPU's budget: only these layers blur, at most 28px - what floats, the glass kit's. */
   --blur-frame:   24px;
   --blur-sheet:   16px;
-  --blur-float:   20px;
+  --blur-float:   28px;
   --blur-bar:     16px;
-  --blur-scrim:   6px;
+  --blur-scrim:   4px;
   --shadow-frame: 0 24px 60px -12px rgba(16,40,52,0.28), 0 2px 6px rgba(16,40,52,0.08);
 
-  /* NO GLOW ANYWHERE, since 2026-09-26 (maintainer's decision): no halo on fields, no glow
-     shadow. (The glass's field and the sheet's corner light, since 2026-10-29, are the window's
-     light, not emphasis on anything.) Emphasis is a BORDER - this is the color a
-     .focus-border takes on hover and focus. TEAL in both modes since 2026-10-28: the focus line
-     is the brand acting. */
-  --focus-line: rgb(var(--p700) / 0.6);
+  /* EMPHASIS ON A FIELD (the glass kit's, since 2026-12-06; it reverses 2026-09-26's "no glow"):
+     its edge darkens on hover (--hover-line), and on focus takes the accent (--focus-line) with a
+     soft NEUTRAL shadow around it (--focus-shadow, `.focus-glow`) - a hairline ring and a faint
+     spread, never a colored halo. A button keeps its focus RING (`.focus-ring`). */
+  --hover-line: rgb(var(--ink-caption) / 0.6);
+  --focus-line: rgb(var(--brand-accent));
+  --focus-shadow: 0 0 0 1px rgba(0,0,0,0.12), 0 2px 12px rgba(0,0,0,0.06);
 
   /* --- Motion ----------------------------------------------------------------------
      ONE motion vocabulary for four apps (maintainer, 2026-10-10: every change of state is
@@ -283,15 +300,18 @@
   --mark-turn: 12s;
 
   /* --- Radius ----------------------------------------------------------------------
-     By ROLE, in the Tailwind preset, with no tokens of its own (since 2026-10-28; 8/12/6 since
-     2026-10-29, the depth review - it was 6/10/4):
+     By ROLE, in the Tailwind preset, with no tokens of its own (since 2026-10-28; 8/10/6 since
+     2026-12-06, the glass kit's - 8/12/6 from 2026-10-29, 6/10/4 before):
        rounded-sm   6px  a SMALL box: a badge or a chip (the button's corner in proportion, since
-                         2026-11-08 - never a pill), a kbd, an inline code token's corner at 12px
-       rounded      8px  \ every CONTROL - buttons, fields, menu rows
+                         2026-11-08 - never a pill), a kbd, a chosen option inside a track
+       rounded      8px  \ every CONTROL - buttons, fields, menu rows, a segmented track
        rounded-md   8px  /
-       rounded-lg  12px  every SURFACE - panels, dialogs, popovers, menus, cards, the composer
+       rounded-lg  10px  every SURFACE - panels, dialogs, popovers, menus, cards
+       rounded-xl  16px  \ the composer and the few large frames that ask for them by name; restored
+       rounded-2xl 20px   | on 2026-10-29 after every `rounded-xl` in four apps drew square
+       rounded-3xl 24px  /
        rounded-full      a genuine circle or pill - avatars, status dots, switches
-     Nothing else: no 2, 4, 5, 10 or 14px step. */
+     Nothing else: no 2, 4, 5 or 14px step. */
 
   /* --- Type ------------------------------------------------------------------------
      The var(..., fallback) form is what lets ONE token file serve both build systems.
@@ -333,95 +353,95 @@
 }
 
 /* --- Semantic tokens: DARK -----------------------------------------------------------
-   Dark grays EXACTLY NEUTRAL (red = green = blue) and VS CODE'S OWN since 2026-10-31 (the maintainer:
-   "refer to the color of the VS Code window behind") - Dark Modern's side bar #181818 for the frame,
-   its editor #1f1f1f for the page - never warm - and white-to-gray ink. HIGHER IS LIGHTER: the
-   page is near black, a card a step up, a floating panel another; a well is sunk below the card.
+   Dark grays NEUTRAL, a hair cool at most - the glass kit's since 2026-12-06: the frame #0f0f10, the
+   page #141415, a card #222223, what floats #282829 (VS Code's Dark Modern #181818 / #1f1f1f / #252525
+   from 2026-10-31) - never warm - and white-to-gray ink. HIGHER IS LIGHTER: the page is near black,
+   a card a step up, a floating panel another; a well is sunk below the card, a field raised over it.
    Brand, status and chart tokens re-step for the dark page; the ramps above do not move. */
 :root[data-mode="dark"] {
-  --canvas:        31 31 31;    /* #1f1f1f - the page: VS Code's editor, a step ABOVE the frame */
+  --canvas:        20 20 21;    /* #141415 - the page (the glass kit's, 2026-12-06), a step above the frame */
   /* The mark at the ramp's middle steps, as it always was (Light takes them a step darker). */
   --mark-outer: var(--p700);
   --mark-inner: var(--p600);
   --mark-spoke: var(--p500);
   --mark-disc:  var(--p400);
-  --surface:       37 37 37;    /* #252525 - cards, panels, bars */
-  --surface-alt:   24 24 24;    /* #181818 - sunken wells, hover and selected fills: VS Code's side bar */
-  --surface-float: 37 37 37;    /* #252525 - what floats: ONE step over the page it mostly covers,
-                                   the card's own gray; a border and shadow-float tell it apart, as
-                                   VS Code's menus are (#2b2b2b until 2026-10-31: two steps up) */
-  /* A field is a WELL in Dark, sunk into the card or dialog it sits on. */
-  --field:         24 24 24;    /* #181818 */
-  --line:          60 60 60;    /* #3c3c3c - VS Code's input border; 1.4:1 on surface, decorative */
-  /* The two tints (see the Light block): one step of this ramp is about 6-7 levels, a black shade
-     at 0.20 or a white light at 0.03 - frame #181818 + lift = page #1f1f1f, + lift = card #252525. */
-  --sunk:          0 0 0;        /* the page -> #191919, a card -> #1e1e1e */
+  --surface:       34 34 35;    /* #222223 - cards, panels, bars */
+  --surface-alt:   15 15 16;    /* #0f0f10 - the frame; the solid behind sunken wells */
+  --surface-float: 40 40 41;    /* #282829 - what floats: a step over a card */
+  /* A field is RAISED in Dark, as the glass kit draws it: a step over the card it sits on. */
+  --field:         40 40 41;    /* #282829 */
+  --line:          54 54 56;    /* #363638 - a hairline, decorative */
+  --hairline-alpha: 0.45;
+  --edge:          86 86 90;    /* #56565a - a control's edge, 2.2:1 on a card */
+  --surface-hover: 27 27 28;    /* #1b1b1c - an outlined button under the pointer, a step down */
+  --knob-cap-hi:   61 61 65;     /* #3d3d41 */
+  --knob-cap-mid:  38 38 42;     /* #26262a */
+  --knob-cap-lo:   29 29 32;     /* #1d1d20 */
+  /* The two tints (see the Light block): about one step of this ramp each, a black shade at 0.20 or a
+     white light at 0.03. */
+  --sunk:          0 0 0;        /* the page -> #101011, a card -> #1b1b1c */
   --sunk-alpha:    0.20;
-  --lift:          255 255 255;  /* the frame -> #1f1f1f, the page -> #262626 */
+  --lift:          255 255 255;  /* the frame -> #161617, the page -> #1b1b1c */
   --lift-alpha:    0.03;
 
   /* Contrast on canvas / surface / surface-alt / surface-float. */
-  --ink-primary:   245 246 247; /* #f5f6f7 - 15.2 / 14.2 / 16.4 / 14.2 */
-  --ink-secondary: 207 208 210; /* #cfd0d2 - 10.7 /  9.9 / 11.5 /  9.9 - the body-copy default */
-  --ink-caption:   160 161 164; /* #a0a1a4 -  6.4 /  5.9 /  6.9 /  5.9 */
-  --ink-disabled:  122 123 126; /* #7a7b7e -  3.9 /  3.6 /  4.2 /  3.6 - 3:1, UI only */
+  --ink-primary:   242 242 242; /* #f2f2f2 - 16.5 / 14.2 / 17.1 / 13.2 */
+  --ink-secondary: 214 214 214; /* #d6d6d6 - 12.7 / 10.9 / 13.2 / 10.1 - the body-copy default */
+  --ink-caption:   160 160 160; /* #a0a0a0 -  7.0 /  6.1 /  7.3 /  5.6 */
+  --ink-disabled:  118 118 120; /* #767678 -  4.1 /  3.5 /  4.2 /  3.3 - 3:1, UI only */
 
   /* p700, not the primary itself: #164E63 is a 2.0:1 invisible slab on a near-black page. White
-     on it 5.6:1; as a fill 2.9 / 2.7 / 3.1 on canvas / surface / surface-alt, and 2.7 on a
+     on it 5.6:1; as a fill 3.3 / 2.8 / 3.4 on canvas / surface / surface-alt, and 2.6 on a
      floating panel, where its white label is what names it. p700 is the ONLY brand fill step in
      Dark, as p900 is in Light. */
   --brand-solid:    32 111 141; /* p700 */
   --brand-accent:  120 190 217; /* p400 - DECORATIVE only: dots, meter fills, borders */
   --brand-on-solid: 255 255 255;
-  --brand-legible:        166 214 231; /* p300 - 12.5 / 11.2 / 12.1 / 10.2 */
+  --brand-legible:        166 214 231; /* p300 - 11.7 / 10.1 / 12.2 / 9.4 */
   --brand-accent-legible: 166 214 231; /* p300 */
-  --brand-pale:     24 24 24;   /* = surface-alt - the neutral selected fill */
+  --brand-pale:     15 15 16;   /* = surface-alt - the neutral selected fill */
 
-  /* Brightened to read on a dark page: 8.6 / 8.0 / 9.2 / 8.0 (success), 6.0 / 5.5 / 6.4 / 5.5
-     (danger), 9.9 / 9.2 / 10.6 / 9.2 (warning). */
+  /* Brightened to read on a dark page: 9.6 / 8.3 / 10.0 / 7.7 (success), 6.7 / 5.8 / 6.9 / 5.3
+     (danger), 11.0 / 9.5 / 11.5 / 8.8 (warning). */
   --success: 52 211 153;  /* emerald-400 */
   --danger:  248 113 113; /* red-400 */
   --warning: 251 191 36;  /* amber-400 */
 
   /* A dark card is told from the page by a step of lightness, a near-black edge and a 5% highlight
      along its top - a light from above, which a shadow alone cannot say on near black. */
-  --shadow-card:  inset 0 1px 0 rgba(255,255,255,0.05), 0 1px 2px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.2);
-  --shadow-float: inset 0 1px 0 rgba(255,255,255,0.05), 0 2px 6px rgba(0,0,0,0.5), 0 16px 40px rgba(0,0,0,0.55);
-  --shadow-well:  inset 0 1px 2px rgba(0,0,0,0.45);
+  --shadow-card:  0 1px 2px rgba(0,0,0,0.3);
+  --shadow-float: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -4px rgba(0,0,0,0.5);
+  --shadow-well:  inset 0 1px 2px rgba(0,0,0,0.3);
 
-  /* The glass at night: it composites EXACTLY to the SOLID Dark planes above - the glass changes
-     no color, it only blurs a flat field of the frame's own color. Each pane's color below is
-     solved from its alpha so the blend lands on the plane (a*c + (1-a)*under, rounded): the
-     sidebar's frame #181818 (surface-alt), the page #1f1f1f (canvas), a card #252525
-     (surface), what floats the card's #252525 (one step over the page). VS Code's Dark Modern
-     since 2026-10-31; #101011 / #18181a / #212124 / #29292d the day before. The only teal is the page's faint corner
-     light. Worst-case contrast - primary / secondary / caption:
-       frame 16.4 / 11.5 / 6.9   sheet 15.2 / 10.7 / 6.4   card 14.2 / 9.9 / 5.9
-       float 14.2 /  9.9 / 5.9   bar 16.4 / 11.5 / 6.9;
-     brand-legible 9.8, success / danger / warning 8.0 / 5.5 / 9.2 at worst (a card, or what floats). */
-  --field-base:   24 24 24;     /* #181818 - flat, the frame's own color */
-  --glass:        24 24 24;     /* the frame: #181818 */
+  /* The glass at night: it composites to the SOLID Dark planes above, the glass kit's since
+     2026-12-06 - the frame #0f0f10, the page #141415, a card #222223 and what floats #282829 at 74%
+     - over a flat field of the frame's own color, with no corner light. Worst-case contrast -
+     primary / secondary / caption: frame 17.1 / 13.2 / 7.3, page 16.5 / 12.7 / 7.0, card 14.2 /
+     10.9 / 6.1, float 13.2 / 10.1 / 5.6; brand-legible 9.4, success / danger / warning 7.7 / 5.3 /
+     8.8 at worst (what floats). */
+  --field-base:   15 15 16;     /* #0f0f10 - flat, the frame's own color */
+  --glass:        15 15 16;     /* the frame: #0f0f10 */
   --glass-alpha:  0.6;
-  --glass-edge:   rgba(255,255,255,0.07);
-  --sheet:        32 32 32;     /* the page: 0.85 over the field composites to #1f1f1f */
+  --glass-edge:   rgba(255,255,255,0.05);
+  --sheet:        21 21 22;     /* the page: 0.85 over the field composites to #141415 */
   --sheet-alpha:  0.85;
-  --sheet-accent: 32 111 141;   /* p700 */
-  --sheet-accent-alpha: 0.05;   /* a faint light, the page's only gradient */
-  --card:         38 38 38;     /* a card: 0.92 over the page composites to #252525 */
+  --sheet-accent: 32 111 141;   /* p700 - kept for the gradient look; the flat page draws none */
+  --sheet-accent-alpha: 0;
+  --card:         35 35 36;     /* a card: 0.92 over the page composites to #222223 */
   --card-alpha:   0.92;
-  --card-edge:    rgba(255,255,255,0.08);
+  --card-edge:    rgb(54 54 56);
   --well:         0 0 0;
-  --well-alpha:   0.22;
-  --float:        38 38 38;     /* what floats: 0.88 over the page composites to #252525 */
-  --float-alpha:  0.88;
-  --float-edge:   rgba(255,255,255,0.1);
-  --bar:          24 24 24;
+  --well-alpha:   0.2;
+  --float:        40 40 41;     /* what floats, at the kit's 74% */
+  --float-alpha:  0.74;
+  --float-edge:   rgb(54 54 56);
+  --bar:          15 15 16;
   --bar-alpha:    0.72;
   --scrim:        0 0 0;
-  --scrim-alpha:  0.5;
+  --scrim-alpha:  0.4;
   --shadow-frame: 0 24px 60px -12px rgba(0,0,0,0.6);
-
-  --focus-line: rgb(var(--p400) / 0.6);
+  --focus-line: rgb(var(--brand-accent));
+  --focus-shadow: 0 0 0 1px rgba(255,255,255,0.18), 0 0 16px rgba(255,255,255,0.05);
 
   --chart-series-1: 57 135 229;  /* #3987e5 */
   --chart-series-2: 217 89 38;   /* #d95926 */
@@ -435,34 +455,32 @@
    `data-app-shell` on <html> (the app, both consoles) means the page is drawn over the field, in
    glass (since 2026-10-29). The solid planes above are kept for what must HIDE what is under it -
    a sticky row, a table's header, the pinned question's fade - and they are re-pointed here to the
-   color the glass composites to over the field (an average, the field's base weighted twice), so a
-   solid plane among glass ones does not read as a patch: in Light the base Light planes - the
-   sheet #f2f4f5, a card #ffffff, a well #e9ecee; in Dark the base Dark planes themselves - the sheet #1f1f1f, a card
-   #252525, a well #181818 and what floats #252525. The same values are the SOLID EQUIVALENTS below. Every ink stays AA on them: caption
-   is 5.3 at its lowest in Light (the well) and 5.9 in Dark (a card or surface-float), the status inks 4.7+. The shadows add the glass's light edge: a
-   highlight along the top. */
+   color the glass composites to over the field, so a solid plane among glass ones does not read as a
+   patch. Since 2026-12-06 that is the base planes themselves in both appearances - in Light the page
+   #ededef, a card #fafafa, the frame #e7e7e9, what floats #fcfcfd; in Dark #141415, #222223, #0f0f10
+   and #282829 - and the same values are the SOLID EQUIVALENTS below. Every ink stays AA on them (the
+   numbers beside the base tokens). The float shadow adds the glass's light edge: a highlight along
+   the top. */
 :root[data-app-shell]:not([data-mode="dark"]) {
-  --canvas:        242 244 245; /* #f2f4f5 */
-  --surface:       255 255 255;
-  --surface-alt:   233 236 238; /* #e9ecee */
-  --surface-float: 255 255 255;
-  --brand-pale:    233 236 238;
-  --line:          225 229 232; /* #e1e5e8 */
-  --field-alpha:   0.72;
-  --shadow-card:  inset 0 1px 0 rgba(255,255,255,0.9), 0 1px 2px rgba(16,24,40,0.06), 0 4px 14px -4px rgba(16,24,40,0.12);
-  --shadow-float: inset 0 1px 0 rgba(255,255,255,0.9), 0 0 0 1px rgba(16,24,40,0.05), 0 2px 4px -2px rgba(16,24,40,0.08), 0 16px 40px -8px rgba(16,24,40,0.2);
+  --canvas:        237 237 239; /* #ededef */
+  --surface:       250 250 250;
+  --surface-alt:   231 231 233; /* #e7e7e9 */
+  --surface-float: 252 252 253;
+  --brand-pale:    231 231 233;
+  /* A step darker than the page's base line: the app's page is #ededef, on which #e2e2e5 hardly shows. */
+  --line:          216 216 221; /* #d8d8dd */
+  --field-alpha:   1;
+  --shadow-float: inset 0 1px 0 rgba(255,255,255,0.7), 0 1px 2px rgba(0,0,0,0.05), 0 8px 24px -4px rgba(0,0,0,0.1);
 }
 :root[data-app-shell][data-mode="dark"] {
-  --canvas:        31 31 31;    /* #1f1f1f */
-  --surface:       37 37 37;    /* #252525 */
-  --surface-alt:   24 24 24;    /* #181818 */
-  --surface-float: 37 37 37;    /* #252525 */
-  --brand-pale:    24 24 24;
-  --line:          60 60 60;    /* #3c3c3c */
-  --field:         0 0 0;       /* a field is a shade sunk into its card */
-  --field-alpha:   0.22;
-  --shadow-card:  inset 0 1px 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.3), 0 4px 12px -4px rgba(0,0,0,0.35);
-  --shadow-float: inset 0 1px 0 rgba(255,255,255,0.08), 0 2px 6px rgba(0,0,0,0.3), 0 18px 44px -8px rgba(0,0,0,0.55);
+  --canvas:        20 20 21;    /* #141415 */
+  --surface:       34 34 35;    /* #222223 */
+  --surface-alt:   15 15 16;    /* #0f0f10 */
+  --surface-float: 40 40 41;    /* #282829 */
+  --brand-pale:    15 15 16;
+  --line:          54 54 56;    /* #363638 */
+  --field-alpha:   1;
+  --shadow-float: inset 0 1px 0 rgba(255,255,255,0.05), 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -4px rgba(0,0,0,0.5);
 }
 
 /* SOLID EQUIVALENTS: a reader who asks for less transparency, or a browser with no backdrop blur,
@@ -479,7 +497,6 @@
     --bar:   var(--surface);       --bar-alpha: 1;
     --field-alpha: 1;
   }
-  :root[data-app-shell][data-mode="dark"] { --field: 24 24 24; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-app-shell]:not([data-mode="dark"]),
@@ -491,7 +508,6 @@
     --bar:   var(--surface);       --bar-alpha: 1;
     --field-alpha: 1;
   }
-  :root[data-app-shell][data-mode="dark"] { --field: 24 24 24; }
 }
 
 /* --- ACCENT COLORS (the maintainer, 2026-11-09: "allow the user to select the accent color as well") ---
@@ -592,10 +608,11 @@
     --text-lg: 16px;   --leading-lg: 22px;
     --text-xl: 18px;   --leading-xl: 24px;
     --text-code: 13px; --leading-code: 20px;
-    /* The large title and the section heading (the mobile audit, 2026-11-16): three levels that read apart -
-       a page 26, a section 17, its text 15. */
+    /* THE HEADINGS ON GLASS (2026-12-12): each level a step over the next - a page 26, a dialog 21, a section 18, a group
+       in it 16 (lg), a label 15. */
     --text-page: 26px; --leading-page: 32px;
-    --text-section: 17px; --leading-section: 22px;
+    --text-heading: 21px; --leading-heading: 28px;
+    --text-section: 18px; --leading-section: 24px;
   }
 }
 

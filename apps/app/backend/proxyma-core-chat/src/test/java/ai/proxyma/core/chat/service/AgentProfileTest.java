@@ -58,6 +58,8 @@ class AgentProfileTest {
     private static final class AgentModule implements ChatModule {
         AgentProfile profile;
         boolean fails;
+        boolean ownSetsOnly;
+        boolean ownSetsFail;
         String askedFor;
         String pending;
 
@@ -71,6 +73,10 @@ class AgentProfileTest {
             askedFor = userId;
             if (fails) throw new IllegalStateException("database is down");
             return AGENT_CONVERSATION.equals(conversationId) ? Optional.ofNullable(profile) : Optional.empty();
+        }
+        @Override public boolean ownToolSetsOnly(String conversationId) {
+            if (ownSetsFail) throw new IllegalStateException("database is down");
+            return ownSetsOnly && AGENT_CONVERSATION.equals(conversationId);
         }
         @Override public boolean hasPendingInput(String conversationId) {
             return pending != null && AGENT_CONVERSATION.equals(conversationId);
@@ -386,6 +392,61 @@ class AgentProfileTest {
             }
             assertThat(org.mockito.Mockito.mockingDetails(readSkill).getInvocations())
                     .filteredOn(i -> i.getMethod().getName().equals("call")).hasSize(2);
+        }
+
+        /**
+         * A YOUTUBE CHANNEL'S ASSISTANT TAKES NOTHING FROM THE REST OF THE APP (2026-12-14): its page offers no skill,
+         * source, server, file or workflow, and a request naming one all the same switches nothing on.
+         */
+        @Test
+        @DisplayName("a conversation kept to its agent's own sets takes no other pick: no skill, server, source or workflow a request names")
+        void picksKeptToItsOwnSets() {
+            module.profile = youtubeOnly();
+            ChatService chat = chat(new ToolSkillGating[1], tool("readSkill"));
+            ai.proxyma.core.chat.external.ExternalToolSource external = mock(ai.proxyma.core.chat.external.ExternalToolSource.class);
+            when(external.owns(anyString())).thenAnswer(i -> ((String) i.getArgument(0)).startsWith("MCP: "));
+            chat.setExternalTools(external);
+            List<String> skills = List.of("YouTube", "Jira", "MCP: GitHub", "Reply style", "Weekly workflow");
+            List<String> mentions = List.of("PRX Jira", "Release readiness");
+            List<String> files = List.of("C:/data/attachments/prices.pdf");
+
+            assertThat(chat.picksFor(AGENT_CONVERSATION, "u-1", skills, mentions, files))
+                    .as("a Constellations agent's picks are left to its profile, as before")
+                    .isEqualTo(new ChatService.Picks(skills, mentions, files, true));
+            module.ownSetsOnly = true;
+            assertThat(chat.picksFor(AGENT_CONVERSATION, "u-1", skills, mentions, files))
+                    .isEqualTo(new ChatService.Picks(List.of("YouTube"), List.of(), List.of(), false));
+            assertThat(chat.picksFor(AGENT_CONVERSATION, "u-1", null, null, null)).isEqualTo(new ChatService.Picks(List.of(), List.of(), List.of(), false));
+            ToolSkillGating gating = (ToolSkillGating) org.springframework.test.util.ReflectionTestUtils.getField(chat, "toolSkillGating");
+            when(gating.skillsUnlocking("convertDocument")).thenReturn(Set.of("Documents & Files"));
+            assertThat(chat.picksFor(AGENT_CONVERSATION, "u-1", null, null, files).files()).as("nothing it is given reads a file").isEmpty();
+            when(gating.skillsUnlocking("convertDocument")).thenReturn(Set.of("Documents & Files", "YouTube"));
+            assertThat(chat.picksFor(AGENT_CONVERSATION, "u-1", null, null, files).files()).as("one given a set that does").isEqualTo(files);
+            assertThat(chat.picksFor("conv-ordinary", "u-1", skills, mentions, files)).as("the main chat")
+                    .isEqualTo(new ChatService.Picks(skills, mentions, files, true));
+            module.ownSetsFail = true;
+            assertThat(chat.picksFor(AGENT_CONVERSATION, "u-1", skills, mentions, files).mentions()).as("not knowing, nothing is let in").isEmpty();
+        }
+
+        @Test
+        @DisplayName("nor does its agent read a person's own skill it asks for by name, and a withheld server's instructions stay out of any agent's history")
+        void ownSetsAtTheCall() {
+            module.profile = youtubeOnly();
+            module.ownSetsOnly = true;
+            ToolCallback readSkill = tool("readSkill");
+            ChatService chat = chat(new ToolSkillGating[1], readSkill);
+            SearchContext.setUserId("u-1");
+            ToolResponseMessage answer = chat.callTools(AGENT_CONVERSATION, List.of(new ToolCall("t-1", "function", "readSkill",
+                    "{\"skillName\":\"Reply style\"}")), new AtomicBoolean());
+            assertThat(answer.getResponses().get(0).responseData()).contains("is not given to this agent");
+            verify(readSkill, never()).call(anyString());
+
+            module.ownSetsOnly = false;
+            ai.proxyma.core.chat.external.ExternalToolSource external = mock(ai.proxyma.core.chat.external.ExternalToolSource.class);
+            when(external.owns(anyString())).thenReturn(true);
+            chat.setExternalTools(external);
+            chat.applyPickedMcpServers(AGENT_CONVERSATION, List.of("MCP: GitHub"), "u-1");
+            verify(external, never()).readSkill(anyString(), any());
         }
 
         @Test

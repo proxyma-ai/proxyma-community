@@ -1,5 +1,5 @@
 import {
-  AuthLayout, Card, ChatMessageSkeleton, FieldSkeleton, Page, SOURCE_LIST_BOX, Skeleton, SourceRowSkeleton, StatGrid, StatTile, TABLE_CLASS,
+  AuthLayout, ChatMessageSkeleton, FieldSkeleton, Page, SOURCE_LIST_BOX, Skeleton, SourceRowSkeleton, StatGrid, StatTile, TABLE_CLASS,
   THREAD_COLUMN, TableCard, TableSkeletonRows, cn,
 } from '@/components/ui/kit'
 import { useTranslation } from '@/i18n'
@@ -47,14 +47,14 @@ export function BackupScheduleSkeleton() {
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <Skeleton className="h-3 w-24" />
-        <Skeleton className="h-8 w-40 rounded-md" />
+        <Skeleton className="h-7 w-40 rounded-md" />
       </div>
       <div className="flex items-center gap-3">
         <Skeleton className="h-3 w-10" />
         <div className="flex items-center gap-2">
-          <Skeleton className="h-8 w-20 rounded-md" />
-          <Skeleton className="h-8 w-20 rounded-md" />
-          <Skeleton className="h-8 w-20 rounded-md" />
+          <Skeleton className="h-7 w-20 rounded-md" />
+          <Skeleton className="h-7 w-20 rounded-md" />
+          <Skeleton className="h-7 w-20 rounded-md" />
         </div>
       </div>
       <div className="flex items-center gap-3 pt-3 border-t border-line/30">
@@ -84,16 +84,16 @@ export function AnnouncementBannerSkeleton() {
       </div>
       <div className="flex flex-col gap-2">
         <Skeleton className="h-3 w-16" />
-        <Skeleton className="h-9 w-full rounded-md" />
+        <Skeleton className="h-7 w-full rounded-md" />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-7 w-full rounded-md" />
         </div>
         <div className="flex flex-col gap-2">
           <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-7 w-full rounded-md" />
         </div>
       </div>
     </div>
@@ -112,14 +112,14 @@ export function HardMaintenanceStatusSkeleton() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-7 w-full rounded-md" />
         </div>
         <div className="flex flex-col gap-2">
           <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-7 w-full rounded-md" />
         </div>
       </div>
-      <Skeleton className="h-9 w-48 rounded-md" />
+      <Skeleton className="h-7 w-48 rounded-md" />
     </div>
   )
 }
@@ -184,9 +184,10 @@ export function ChatPageSkeleton() {
 // under it does not jump. The page draws it too, so the route's skeleton and the page's agree.
 export function FilterChipsSkeleton() {
   return (
-    // The filters' well: 40px, a 12px track (FilterChips).
-    <div className="inline-flex items-center gap-3 h-10 px-3 rounded-lg bg-surface-alt shadow-well animate-fade-in" aria-hidden="true">
-      {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-3.5 w-16" />)}
+    // The filter row's chips (choiceChipClass, 28px), each its own shape on the page: the well they once sat in went with
+    // FilterChips, and a box the real row does not draw turned into something else on arrival (2026-12-09, no boxes).
+    <div className="inline-flex items-center gap-2 h-10 animate-fade-in" aria-hidden="true">
+      {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-7 w-20 rounded-md" />)}
     </div>
   )
 }
@@ -213,7 +214,7 @@ export function SourcesPageSkeleton() {
       </div>
       <div className="space-y-3">
         <FilterChipsSkeleton />
-        <Skeleton className="h-9 w-full sm:max-w-sm rounded-md" />
+        <Skeleton className="h-7 w-full sm:max-w-sm rounded-md" />
       </div>
       <SourceListSkeleton />
     </Page>
@@ -257,7 +258,7 @@ export function KeyAccountsPageSkeleton() {
           {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-6 w-20 rounded-md" />)}
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <Skeleton className="h-8 w-40 rounded-md" />
+          <Skeleton className="h-7 w-40 rounded-md" />
           <div className="flex items-center gap-2 sm:ml-auto">
             <Skeleton className="h-5 w-9 rounded-full" />
             <Skeleton className="h-3 w-32" />
@@ -284,16 +285,16 @@ export function KeyAccountPageSkeleton() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <PageTitleSkeleton width="w-64" meta />
           <div className="flex items-center gap-2">
-            <Skeleton className="h-8 w-20 rounded-md" />
-            <Skeleton className="h-8 w-24 rounded-md" />
-            <Skeleton className="h-9 w-9 rounded-md" />
+            <Skeleton className="h-7 w-20 rounded-md" />
+            <Skeleton className="h-7 w-24 rounded-md" />
+            <Skeleton className="h-7 w-7 rounded-md" />
           </div>
         </div>
       </div>
       <div className="space-y-3">
         <div className="flex items-center gap-3">
-          <Skeleton className="h-8 w-48 rounded-md" />
-          <Skeleton className="h-8 w-28 rounded-md" />
+          <Skeleton className="h-7 w-48 rounded-md" />
+          <Skeleton className="h-7 w-28 rounded-md" />
         </div>
         <TabRowSkeleton count={9} />
       </div>
@@ -307,20 +308,20 @@ export function KeyAccountPageSkeleton() {
 }
 
 // Full-page skeleton, the generic Suspense fallback for a route with no dedicated one (the dev-only
-// kit gallery): a title and a list of kit cards.
+// kit gallery): a title and a list of rows, a hairline between them (no cards since 2026-12-09).
 export function PageSkeleton() {
   return (
     <Page>
       <PageTitleSkeleton width="w-48" meta />
-      <div className="space-y-3">
+      <div className="divide-y divide-line/45">
         {Array.from({ length: 4 }, (_, i) => (
-          <Card key={i} className="space-y-2">
+          <div key={i} className="space-y-2 py-4 first:pt-0">
             <Skeleton className="h-4 w-48" />
             <div className="flex items-center gap-3">
               <Skeleton className="h-3 w-20" />
               <Skeleton className="h-3 w-24" />
             </div>
-          </Card>
+          </div>
         ))}
       </div>
     </Page>
@@ -334,7 +335,7 @@ export function AuthPageSkeleton() {
     <AuthLayout logo={<Skeleton className="h-8 w-36" />} title={<Skeleton className="h-6 w-48 mx-auto" />}>
       <div className="space-y-4" aria-hidden="true">
         <FieldSkeleton />
-        <Skeleton className="h-9 w-full rounded-md" />
+        <Skeleton className="h-7 w-full rounded-md" />
       </div>
     </AuthLayout>
   )

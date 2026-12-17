@@ -25,6 +25,8 @@ import java.util.Set;
  *   previous.txt      the one before it, kept so a release that cannot start rolls back
  *   staged.txt        downloaded by the updater, becomes active at the next restart
  *   rejected.txt      the version a rollback left, which the updater does not offer again
+ *   addons.txt        the add-on parts installed here on request, one name a line: the updater
+ *                     keeps these current, and no other add-on part is ever downloaded unasked
  *   app/&lt;id&gt;/       one directory per installed part, named by its content id
  *   .download/        partial downloads, resumed where they stopped
  * </pre>
@@ -48,7 +50,14 @@ public final class PartsStore {
     private static final String PREVIOUS = "previous.txt";
     private static final String STAGED = "staged.txt";
     private static final String REJECTED = "rejected.txt";
+    private static final String WANTED = "addons.txt";
     static final String DOWNLOADS = ".download";
+
+    /**
+     * The system property the launcher sets on the application JVM to the parts directory it started
+     * it from. A jar run by hand has none, and then nothing updates or downloads a part.
+     */
+    public static final String DIR_PROPERTY = "proxyma.parts.dir";
 
     private final Path root;
 
@@ -68,9 +77,44 @@ public final class PartsStore {
         return Files.isDirectory(dir(part));
     }
 
-    /** The parts of {@code manifest} that are not installed yet. */
+    /** The parts of {@code manifest} that are not installed yet. Never an add-on part: see {@link #wantedMissing}. */
     public List<PartsManifest.Part> missing(PartsManifest manifest) {
         return manifest.parts().stream().filter(p -> !installed(p)).toList();
+    }
+
+    /** The add-on parts installed here on request (addons.txt), in the order they were first asked for. */
+    public Set<String> wanted() {
+        Path file = root.resolve(WANTED);
+        Set<String> out = new java.util.LinkedHashSet<>();
+        if (!Files.isRegularFile(file)) return out;
+        try {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                String name = line.trim();
+                if (name.matches("[a-z][a-z0-9-]{0,31}")) out.add(name);
+            }
+        } catch (IOException e) {
+            log.warn("Ignoring unreadable {}: {}", file, e.getMessage());
+        }
+        return out;
+    }
+
+    /** Remembers that {@code name} was installed on request, so the updater keeps it current from now on. */
+    public void want(String name) throws IOException {
+        Set<String> names = wanted();
+        if (!names.add(name)) return;
+        Files.createDirectories(root);
+        Path tmp = root.resolve(WANTED + ".tmp");
+        Files.writeString(tmp, String.join("\n", names) + "\n", StandardCharsets.UTF_8);
+        moveReplacing(tmp, root.resolve(WANTED));
+    }
+
+    /**
+     * The add-on parts of {@code manifest} to download with it: those installed here before (addons.txt)
+     * that it offers and that are not installed yet. An add-on nobody installed is never among them.
+     */
+    public List<PartsManifest.Part> wantedMissing(PartsManifest manifest) {
+        Set<String> wanted = wanted();
+        return manifest.addons().stream().filter(p -> wanted.contains(p.name()) && !installed(p)).toList();
     }
 
     public Optional<PartsManifest> active()   { return read(ACTIVE); }
@@ -162,7 +206,7 @@ public final class PartsStore {
     public void collectGarbage() {
         Set<Path> keep = new HashSet<>();
         for (Optional<PartsManifest> m : List.of(active(), previous(), staged())) {
-            m.ifPresent(manifest -> manifest.parts().forEach(p -> keep.add(dir(p).toAbsolutePath().normalize())));
+            m.ifPresent(manifest -> everyPart(manifest).forEach(p -> keep.add(dir(p).toAbsolutePath().normalize())));
         }
         if (!Files.isDirectory(root)) return;
         try (var names = Files.list(root)) {
@@ -183,7 +227,7 @@ public final class PartsStore {
         // DOES want is kept, so it resumes.
         Set<String> wanted = new HashSet<>();
         for (Optional<PartsManifest> m : List.of(active(), previous(), staged())) {
-            m.ifPresent(manifest -> manifest.parts().forEach(p -> wanted.add(p.file() + ".part")));
+            m.ifPresent(manifest -> everyPart(manifest).forEach(p -> wanted.add(p.file() + ".part")));
         }
         if (Files.isDirectory(downloads())) {
             try (var files = Files.list(downloads())) {
@@ -194,6 +238,13 @@ public final class PartsStore {
                 log.debug("Could not clean up {}: {}", downloads(), e.getMessage());
             }
         }
+    }
+
+    // An add-on part a manifest offers is kept like any other once installed: it is what the add-on runs.
+    private static List<PartsManifest.Part> everyPart(PartsManifest manifest) {
+        List<PartsManifest.Part> all = new ArrayList<>(manifest.parts());
+        all.addAll(manifest.addons());
+        return all;
     }
 
     private Optional<PartsManifest> read(String name) {

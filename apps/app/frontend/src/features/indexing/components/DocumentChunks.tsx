@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { DialogBody, DialogHeader, EmptyState, Eyebrow, InlineNotice, LIST_PAGE_SIZE, LoadingState, TEXT, cn, usePagedList } from '@/components/ui/kit'
+import { DialogBody, DialogHeader, EmptyState, Eyebrow, InlineNotice, LIST_PAGE_SIZE, Skeleton, TEXT, cn, usePagedList } from '@/components/ui/kit'
 import { ListPager } from '@/components/ui/ListPager'
 import { indexingApi } from '../services/indexingApi'
 import { keys } from '@/services/queryKeys'
@@ -33,10 +33,23 @@ export function DocumentChunks({ connectorId, documentId, enabled = true }: {
   const { page, pages, setPage, pageItems } = usePagedList(chunks.data?.chunks ?? [], documentId)
 
   if (chunks.isPending) {
-    return <LoadingState className="py-3" />
+    // Shaped like the chunks that are coming - a numbered label over a paragraph each - never a spinner line (the
+    // maintainer, 2026-12-10: "use skeleton loading").
+    return (
+      <div className="space-y-2" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="space-y-1.5 pb-1">
+            <Skeleton className="h-3 w-16 mb-1" />
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-3.5 w-11/12" />
+            <Skeleton className="h-3.5 w-3/5" />
+          </div>
+        ))}
+      </div>
+    )
   }
   if (chunks.isError) {
-    return <InlineNotice tone="danger" className="py-2">{withReason(t('Failed to load preview'), chunks.error)}</InlineNotice>
+    return <InlineNotice tone="danger" className="py-2">{withReason(t('Could not load preview'), chunks.error)}</InlineNotice>
   }
   if ((chunks.data?.chunks.length ?? 0) === 0) {
     return <EmptyState className="py-2">{t('No content indexed for this item yet')}</EmptyState>
@@ -66,7 +79,7 @@ export function DocumentPreviewDialog({ connectorId, documentId, title, onClose 
 }) {
   const { t } = useTranslation()
   return (
-    <ModalShell onClose={onClose} size="xl" fill ariaLabel={title}>
+    <ModalShell onClose={onClose} size="lg" fill ariaLabel={title}>
       <DialogHeader title={title} subtitle={t('The indexed text of this document.')} />
       <DialogBody scroll>
         <DocumentChunks connectorId={connectorId} documentId={documentId} />

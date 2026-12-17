@@ -328,7 +328,7 @@ function ListRenderer({ list, depth }: { list: ListBlock; depth: number }) {
       ))}
     </li>
   ))
-  return list.ordered ? <ol className={cls}>{items}</ol> : <ul className={cls}>{items}</ul>
+  return list.ordered ? <ol className={cls} start={list.start}>{items}</ol> : <ul className={cls}>{items}</ul>
 }
 
 function BlockRenderer({ block }: { block: Block }) {

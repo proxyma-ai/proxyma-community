@@ -57,7 +57,7 @@ public class FreshdeskConnectionPlugin implements ConnectionPlugin {
             if (e.status() == 404) {
                 // The domain sentence only when the domain is what was used.
                 if (connection.hasBaseUrl()) {
-                    return ConnectionTestResult.failed("Freshdesk has nothing at {address}. Check the connection's address.",
+                    return ConnectionTestResult.failed("No Freshdesk account found at {address}. Check the connection's address.",
                             "address", FreshdeskApi.accountUrl(connection));
                 }
                 return ConnectionTestResult.failed("Freshdesk has no account at that domain. Check the domain.");

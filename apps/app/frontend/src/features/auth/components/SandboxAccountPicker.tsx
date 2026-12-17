@@ -50,7 +50,7 @@ export function SandboxAccountPicker({ onPick }: { onPick: (email: string, passw
   // Kit list rows that are buttons: the role's glyph, its name, and what it can do under it.
   return (
     <div className="mb-6">
-      <Eyebrow>{t('Try it as')}</Eyebrow>
+      <Eyebrow>{t('Try Proxyma as')}</Eyebrow>
       <List className="mt-1">
         {data.accounts.map(account => {
           const Icon = ROLE_ICON[account.role]

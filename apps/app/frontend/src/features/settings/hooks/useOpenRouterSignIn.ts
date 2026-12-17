@@ -63,7 +63,7 @@ export function useOpenRouterSignIn() {
     const s = status.data
     if (!s || s.state !== 'SIGNED_IN' || !s.providerId) {
       fail(s?.state === 'DENIED' ? t('The sign-in was declined on OpenRouter.')
-        : s?.state === 'EXPIRED' || !s || s.state === 'PENDING' ? t('The sign-in took too long. Start it again.')
+        : s?.state === 'EXPIRED' || !s || s.state === 'PENDING' ? t('The sign-in timed out. Try again.')
         : t('The sign-in was not completed. Try again.'))
       return
     }
@@ -73,7 +73,7 @@ export function useOpenRouterSignIn() {
       try {
         const { models } = await providerModelsApi.listModels(providerId)
         const picked = pickOpenRouterModel(models)
-        if (!picked) throw new Error(t('OpenRouter answered, but listed no model to use. Choose one in Settings > Agents.'))
+        if (!picked) throw new Error(t('OpenRouter listed no models. Choose a model in Settings > Agents.'))
         await settingsApi.saveField('chat', 'provider', providerId)
         await settingsApi.saveField('chat', 'model', picked)
         setModel(picked)

@@ -53,10 +53,18 @@ public interface PartsTransport {
      * </ul>
      */
     static PartsTransport jdk() {
+        return jdk(null);
+    }
+
+    /**
+     * {@link #jdk()} through {@code proxy} - the application's own, from Settings > Network, for a part it
+     * downloads while it runs (an add-on's engine). Null is {@link #jdk()}'s choice.
+     */
+    static PartsTransport jdk(ProxySelector proxy) {
         HttpClient.Builder builder = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .connectTimeout(Duration.ofSeconds(20));
-        ProxySelector proxy = envProxy();
+        if (proxy == null) proxy = envProxy();
         builder.proxy(proxy != null ? proxy : ProxySelector.getDefault());
         SSLContext ssl = sslWithOsRoots();
         if (ssl != null) builder.sslContext(ssl);

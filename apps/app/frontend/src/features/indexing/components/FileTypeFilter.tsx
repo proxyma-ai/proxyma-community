@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Caption, CheckAll, Chip, Field, FieldLabel, FieldSkeleton, Input, Presence, Skeleton } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { keys } from '@/services/queryKeys'
 import { indexingApi } from '../services/indexingApi'
 import { useTranslation } from '@/i18n'
@@ -149,7 +149,7 @@ export function FileTypeFilter({ value, onChange, disabled, saved }: Props) {
 
       <Presence show={value.length === 0}>
         <Caption>
-          {t('Nothing selected: every supported type is indexed.')}
+          {t('None selected: all supported types are indexed.')}
         </Caption>
       </Presence>
     </div>

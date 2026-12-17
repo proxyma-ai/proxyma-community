@@ -101,24 +101,90 @@ function noteFor(name) {
 
 // -- the body -----------------------------------------------------------------------------------
 
-const R = kit.REGISTRY
-const parts = [guidelineBody({ repo: REPO, kit, picture })]
-parts.push(componentsIntro(kit))
-let specimenCount = 0
-for (const g of R.KIT_GROUPS) {
-  parts.push(`<h2 id="group-${g.id}">${esc(g.title)}</h2>`)
-  parts.push(`<p class="lede-sm">${md(g.summary)} <span class="badge">${esc(g.level)}</span></p>`)
-  for (const e of R.KIT_REGISTRY.filter(x => x.group === g.id)) {
-    const list = [...(kit.SPECIMENS.SPECIMENS[e.name] ?? []), ...(kit.GUIDE.OPEN[e.name] ?? [])]
-    specimenCount += list.length
-    const html = list.map((s, i) => specimen(s, `${e.name} #${i + 1}`)).join('')
-    let note = noteFor(e.name)
-    // A markdown-ish link in a note: [text](#anchor).
-    parts.push(componentEntry(e, html, { note }).replace(/\[([^\]]+)\]\((#[\w-]+)\)/g, '<a href="$2">$1</a>'))
-  }
+// THE CHAPTERS (the maintainer, 2026-12-12: "The page doesn't have a good chapter organization ... Remake it similar to
+// the user manual"). A chapter is an h2, numbered, with a sentence under it; each part the words below write as an h2
+// becomes one of its sections (h3), and its parts details (h4) - in the contents a chapter lists its sections, and the
+// search finds every level. A section that no chapter names fails the build, so a new one cannot quietly go missing.
+const CHAPTERS = [
+  // A SUMMARY FIRST (the maintainer, 2026-12-12: "make a summary page with all element, from page title until the smallest
+  // element, with all components, so I can easily review it and decide"): every text level, a page put together, and one
+  // picture of every component, each linked to its entry - the whole kit on one screenful after another.
+  { id: 'glance', title: 'At a glance', lede: 'Everything on one page to review: every text level from a page\'s title to the smallest, a page put together, and every component of the kit, drawn once.', sections: [] },
+  { id: 'foundations', title: 'Foundations', lede: 'What every surface is made of: the principles, the two appearances, color, type, space, shape, motion, icons and access for everyone.',
+    sections: ['principles', 'appearance', 'color', 'typography', 'spacing', 'shape', 'motion', 'icons', 'accessibility'] },
+  { id: 'patterns', title: 'Patterns', lede: 'How the parts are put together: windows of every size, dialogs, lists, fields, menus, states and the agent at work.',
+    sections: ['responsive', 'dialogs', 'patterns'] },
+  { id: 'brand', title: 'Brand and words', lede: 'The logo and the assets around it, the words in the product, and how Proxyma speaks for itself.',
+    sections: ['brand-logo', 'brand-assets', 'words', 'messaging'] },
+  { id: 'components', title: 'Components', lede: null, sections: [] },
+  { id: 'reference', title: 'Reference', lede: 'Everything the kit exports that is not a component, and how to add to the kit.', sections: [] },
+]
+
+// One step down: a section's h2 becomes an h3 and its h3 an h4.
+const demote = html => html.replace(/<(\/?)h3\b/g, '<$1h4').replace(/<(\/?)h2\b/g, '<$1h3')
+const chapterHead = (n, c, lede) => `<h2 id="${c.id}" class="chapter"><span class="num">${n}</span>${esc(c.title)}</h2>\n${lede ? `<p class="chapter-lede">${lede}</p>` : ''}`
+
+const guideBlocks = new Map()
+for (const block of guidelineBody({ repo: REPO, kit, picture }).split(/(?=<h2 )/)) {
+  const id = (/^<h2 id="([^"]+)"/.exec(block) || [])[1]
+  if (id) guideBlocks.set(id, block)
+  else if (block.trim()) throw new Error('the guideline body has words before its first section')
 }
-parts.push(apiIndex(REPO, kit))
-parts.push(extending())
+
+const R = kit.REGISTRY
+const parts = []
+let specimenCount = 0
+CHAPTERS.forEach((c, i) => {
+  const n = i + 1
+  if (c.id === 'components') {
+    // The components' own introduction is the chapter's opening; each group a section, each component a detail.
+    const intro = componentsIntro(kit).replace(/^<h2 id="components">[^<]*<\/h2>\n?/, '')
+    parts.push(chapterHead(n, c, null), intro)
+    for (const g of R.KIT_GROUPS) {
+      parts.push(`<h3 id="group-${g.id}">${esc(g.title)}</h3>`)
+      parts.push(`<p class="lede-sm">${md(g.summary)} <span class="badge">${esc(g.level)}</span></p>`)
+      for (const e of R.KIT_REGISTRY.filter(x => x.group === g.id)) {
+        const list = [...(kit.SPECIMENS.SPECIMENS[e.name] ?? []), ...(kit.GUIDE.OPEN[e.name] ?? [])]
+        specimenCount += list.length
+        const html = list.map((s, k) => specimen(s, `${e.name} #${k + 1}`)).join('')
+        const note = noteFor(e.name)
+        // A markdown-ish link in a note: [text](#anchor).
+        parts.push(demote(componentEntry(e, html, { note }).replace(/\[([^\]]+)\]\((#[\w-]+)\)/g, '<a href="$2">$1</a>')))
+      }
+    }
+    return
+  }
+  parts.push(chapterHead(n, c, c.lede))
+  if (c.id === 'glance') {
+    const P = kit.GUIDE.PICTURES
+    parts.push(`<h3 id="glance-text">Text, largest to smallest</h3>`, picture(P['glance-scale']))
+    parts.push(`<h3 id="glance-subtitle">A page title's subtitle</h3>`, `<p>Decided (the maintainer, 2026-12-12): B. A page's title carries its subtitle in caption ink, as every other heading does; the lead style stays for a paragraph that opens a page or a site section. A is drawn beside it for comparison.</p>`, picture(P['glance-subtitle']))
+    parts.push(`<h3 id="glance-page">A page put together</h3>`, picture(P['glance-page']))
+    parts.push(`<h3 id="glance-components">Every component</h3>`, `<p>One picture of each, by group. A name opens its entry, with its uses, its props and every specimen.</p>`)
+    for (const g of R.KIT_GROUPS) {
+      const cells = R.KIT_REGISTRY.filter(x => x.group === g.id).map(e => {
+        const first = (kit.SPECIMENS.SPECIMENS[e.name] ?? kit.GUIDE.OPEN[e.name] ?? [])[0]
+        if (!first) return ''
+        const markup = specimen({ ...first, title: '' }, `glance ${e.name}`).replace('<p class="gl-spec-title"></p>', '')
+        return `<div class="gl-glance-cell${first.wide || first.stage ? ' gl-wide' : ''}"><p class="gl-glance-name"><a href="#${e.name}">${esc(e.name)}</a></p>${markup}</div>`
+      }).join('')
+      parts.push(`<h4 id="glance-group-${g.id}">${esc(g.title)}</h4>`, `<div class="gl-glance">${cells}</div>`)
+    }
+    return
+  }
+  if (c.id === 'reference') {
+    parts.push(demote(apiIndex(REPO, kit)), demote(extending()))
+    return
+  }
+  for (const id of c.sections) {
+    const block = guideBlocks.get(id)
+    if (!block) throw new Error(`chapter ${c.id} names a section the guideline does not have: ${id}`)
+    guideBlocks.delete(id)
+    // "Patterns across components" is a chapter's worth already: its parts are the chapter's sections.
+    parts.push(id === 'patterns' ? block.replace(/^<h2 id="patterns">[^<]*<\/h2>\n?/, '') : demote(block))
+  }
+})
+if (guideBlocks.size) throw new Error(`sections no chapter names: ${[...guideBlocks.keys()].join(', ')}`)
 const body = parts.join('\n\n')
 
 if (failures.length) {
@@ -134,6 +200,21 @@ const appearanceBoxes = ['light', 'dark'].map(ap =>
 
 const GUIDE_CSS = `
 /* The guideline's own layout. Its rules name gl-* classes only, so none reaches into a specimen. */
+/* THE HEADINGS, one step for each level as the app's (2026-12-12): a chapter (h2) opens with its number in the brand's
+   legible ink, large, with room above it and a sentence under it; a section (h3) is a step smaller and a detail (h4) a step
+   under that - set apart by space, with no line under any of them, as the app's headings since the same day. Only the
+   document's own headings (children of the column), never a heading a kit picture draws. */
+.content > h2.chapter{font-size:30px; line-height:38px; font-weight:700; margin:112px 0 10px; padding:0; border:0; display:flex; align-items:baseline; gap:14px}
+.content > h2.chapter:first-of-type{margin-top:8px}
+.content > h2.chapter .num{font-family:var(--font-readout); font-size:30px; color:rgb(var(--brand-legible)); margin:0}
+.chapter-lede{font-size:17px; line-height:1.6; color:rgb(var(--ink-secondary)); margin:0 0 8px; max-width:62ch}
+.content > h3{font-size:21px; line-height:30px; font-weight:600; margin:72px 0 14px; padding:0; border:0}
+.content > h4, .gl-entry-head{font-size:16px; line-height:24px; font-weight:600; margin:40px 0 10px}
+@media (max-width:960px){
+  .content > h2.chapter,.content > h2.chapter .num{font-size:24px; line-height:32px}
+  .content > h2.chapter{margin-top:72px}
+  .content > h3{font-size:18px; line-height:26px; margin-top:48px}
+}
 /* The column is the theme's - the site's page column, every block its full width (doc-theme.css). */
 .lede-sm{color:rgb(var(--ink-caption)); font-size:14px}
 .gl-entry{margin:0 0 56px}
@@ -143,9 +224,12 @@ const GUIDE_CSS = `
 .gl-useavoid ul{font-size:14px}
 .gl-label{font-size:14px; line-height:20px; font-weight:500; color:rgb(var(--ink-primary)); margin:0 0 4px}
 .gl-related,.gl-note{font-size:13px; color:rgb(var(--ink-caption))}
-.gl-note{border-left:2px solid rgb(var(--brand-accent)); padding-left:10px}
+/* A note is a quiet box, never a colored bar down its left edge (the house rule). */
+.gl-note{background:rgb(var(--ink-primary) / .04); border:1px solid rgb(var(--line)); border-radius:8px; padding:8px 12px}
 .gl-req{color:rgb(var(--danger)); margin-left:2px}
-.gl-props td:nth-child(2) code{white-space:normal; overflow-wrap:anywhere}
+/* A type breaks between its words (break-word, not anywhere, so the column is at least its longest name): it split
+   "SegmentedOption<T>[]" mid-name. */
+.gl-props td:nth-child(2) code{white-space:normal; overflow-wrap:break-word}
 .gl-props td:first-child{white-space:nowrap}
 .gl-specs{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px 28px; margin-top:18px}
 .gl-spec{min-width:0; margin:0 0 22px}
@@ -192,6 +276,21 @@ const GUIDE_CSS = `
   .gl-specs,.gl-two,.gl-useavoid{grid-template-columns:minmax(0,1fr)}
   .gl-spec > .gl-frame{padding:12px}
 }
+/* The section pictures' few marks the kit has no class for (sectionPictures.tsx): the motion demo's dots, crossing in
+   their own duration while the picture is under the pointer; a focus ring and a focused field drawn at rest; and the
+   target round an icon button, 28px under a mouse and 44px on glass. Under .kit so they outrank the kit's own classes. */
+.kit .gl-motion:hover .gl-dot{left:calc(100% - 12px)}
+.kit .gl-focus-ring{outline:2px solid rgb(var(--brand-solid)); outline-offset:2px}
+.kit .gl-focused{border-color:rgb(var(--brand-solid)); box-shadow:var(--focus-shadow)}
+.kit .gl-target::after{content:""; position:absolute; left:50%; top:50%; width:28px; height:28px; transform:translate(-50%,-50%); border:1px dashed rgb(var(--brand-accent)); border-radius:6px; pointer-events:none}
+.kit .gl-target-touch::after{width:44px; height:44px}
+/* At a glance: every component once, in a grid of cells, each its name over its picture. */
+.gl-glance{columns:2 260px; column-gap:22px; margin:8px 0 28px}
+.gl-glance-cell{min-width:0; break-inside:avoid; margin:0 0 20px}
+.gl-glance-cell.gl-wide{column-span:all}
+.gl-glance-cell .gl-spec{margin:0}
+.gl-glance-name{margin:0 0 6px; font-size:13px; line-height:18px; font-weight:600}
+.gl-glance-name a{color:rgb(var(--ink-primary))}
 /* One appearance's tokens on a box, so the three can sit side by side. */
 ${appearanceBoxes}
 /* What the document's theme sets on bare elements goes back to the browser's defaults inside a
@@ -213,9 +312,12 @@ let html = renderDocPage({
   title: 'Proxyma UI design guideline',
   doctype: 'Design - UI guideline',
   description: 'How Proxyma looks, behaves and speaks: principles, appearance, color, type, space, motion, responsive rules, icons, the logo and brand assets, words, copy and accessibility - and every component of the UI kit, drawn live.',
-  lede: `How every Proxyma surface looks and behaves, and every part of the UI kit (<code>libs/ui-kit</code>) drawn live by the kit itself - ${componentCount} components. Switch between Light and Dark beside the logo; everything below follows it.`,
+  lede: `How every Proxyma surface looks, behaves and speaks, and all ${componentCount} parts of the UI kit, drawn live by the kit itself. The switch beside the logo shows it in Light or Dark.`,
   body,
   themeLayer: 'doc',
+  search: true,
+  panelIntro: true,
+  openContents: true,
   extraCss: GUIDE_CSS + '\n' + css,
   extraHead: MOTION_READY,
   footer: `Generated from the UI kit by <code>tools/docs/build-ui-guideline.mjs</code>. ${componentCount} components, ${specimenCount} specimens. Live in the gallery: <code>/__kit</code>.`,

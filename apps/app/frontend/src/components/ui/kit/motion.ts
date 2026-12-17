@@ -9,6 +9,7 @@
  * ===================================================================================== */
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { applyAppearance, type ResolvedAppearance } from './appearance'
 
 /**
@@ -103,6 +104,23 @@ export function applyAppearanceSmoothly(resolved: ResolvedAppearance): void {
   const transition = doc.startViewTransition.call(document, apply)
   // A crossfade a second switch interrupts is SKIPPED, and its promises reject with an AbortError
   // nobody needs to hear about - the page has the newer appearance either way.
+  const quiet = () => undefined
+  transition?.ready?.catch(quiet)
+  transition?.finished?.catch(quiet)
+  transition?.updateCallbackDone?.catch(quiet)
+}
+
+/**
+ * A LAYOUT CHANGE, CROSSFADED (from the review of a third-party kit, 2026-12-05): a panel opening, full screen, a view
+ * switched - `update` makes the change, and where the browser has View Transitions and motion is allowed the page eases
+ * from the old layout to the new one instead of jumping. `update` runs synchronously (flushSync) so the browser captures
+ * the new layout. Elsewhere, and under reduced motion, it just runs.
+ */
+export function smoothly(update: () => void): void {
+  const doc = document as unknown as ViewTransitionDocument
+  if (!motionAllowed() || typeof doc.startViewTransition !== 'function') { update(); return }
+  const transition = doc.startViewTransition.call(document, () => flushSync(update))
+  // An interrupted crossfade rejects with an AbortError nobody needs to hear about.
   const quiet = () => undefined
   transition?.ready?.catch(quiet)
   transition?.finished?.catch(quiet)

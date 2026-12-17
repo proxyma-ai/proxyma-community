@@ -58,7 +58,7 @@ function PageFallback({ reloading }: { reloading: boolean }) {
         ? <Caption className="animate-fade-in">{t('A new version is available. Reloading...')}</Caption>
         : (
           <ErrorState title={t('Something went wrong on this page.')} action={<ReloadButton />}>
-            {t('Reloading usually fixes it.')}
+            {t('Reloading the page usually fixes the problem.')}
           </ErrorState>
         )}
     </Page>

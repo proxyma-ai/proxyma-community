@@ -222,7 +222,7 @@ class LinearConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Linear is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Linear is limiting how often Proxyma can ask; the next sync will try again.");
         }
 
         // Only the body says so: still a rate limit, not "refused the request".
@@ -231,7 +231,7 @@ class LinearConnectorTest {
         try (ConnectorSession s = session(Map.of())) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Linear is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Linear is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 
@@ -247,15 +247,14 @@ class LinearConnectorTest {
         api.reset();
         api.on("POST", GRAPHQL).status(400).json("{'errors':[{'message':'Authentication required','extensions':{'code':'AUTHENTICATION_ERROR'}}]}");
         try (ConnectorSession s = session(Map.of())) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Linear did not accept the key. Replace it in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Linear did not accept the key; replace the key in Settings > Connections.");
         }
         api.reset();
         api.on("POST", GRAPHQL).status(401).json("{'errors':[{'message':'Authentication required'}]}");
         try (ConnectorSession s = session(Map.of())) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Linear refused the connection's credential. "
-                    + "Replace it, or sign in again, in Settings > Connections.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Linear refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
         }
     }
 
@@ -271,7 +270,7 @@ class LinearConnectorTest {
         api.reset();
         api.on("POST", GRAPHQL).json("{'data':{'teams':{'nodes':[{'key':'ENG','name':'Engineering'}],'pageInfo':{'hasNextPage':false}}}}");
         try (ConnectorSession s = session(Map.of("teams", "ENG, DES"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Linear has no team DES, or the connection cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Linear has no team DES, or the connection cannot see that team.");
         }
     }
 

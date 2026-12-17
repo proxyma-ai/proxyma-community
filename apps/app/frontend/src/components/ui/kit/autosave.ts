@@ -1,3 +1,13 @@
+/* =====================================================================================
+ * GENERATED FILE - DO NOT EDIT.
+ * 
+ * Source: libs/ui-kit/react/autosave.ts
+ * Regenerate: node libs/ui-kit/sync.mjs   (from the repository root)
+ * 
+ * Edits made here are silently reverted by the next sync. Change the source instead;
+ * a change that only one surface wants does not belong in the shared kit at all.
+ * ===================================================================================== */
+
 /**
  * AN EXISTING ITEM SAVED FIELD BY FIELD (the maintainer, 2026-11-02: in an add/edit dialog "an existing
  * item is edited in place, field by field, each saving on blur; adding a new item keeps the form").
@@ -85,7 +95,7 @@ export function createSaveQueue<T extends object>(
  */
 export const SAVED_SHOWN_MS = 2500
 
-export interface SaveStatus {
+export interface SaveState {
   /** Changes sent and not yet answered. */
   inFlight: number
   /** When the last change was confirmed (ms); null when nothing was, or a refusal came after. */
@@ -94,20 +104,20 @@ export interface SaveStatus {
 
 export type SaveWord = 'saving' | 'saved' | null
 
-export const SAVE_IDLE: SaveStatus = { inFlight: 0, savedAt: null }
+export const SAVE_IDLE: SaveState = { inFlight: 0, savedAt: null }
 
 /** A change sent. */
-export function saveStarted(s: SaveStatus): SaveStatus {
+export function saveStarted(s: SaveState): SaveState {
   return { inFlight: s.inFlight + 1, savedAt: s.savedAt }
 }
 
 /** A change answered - confirmed (`ok`) or refused - at `now`. */
-export function saveSettled(s: SaveStatus, ok: boolean, now: number): SaveStatus {
+export function saveSettled(s: SaveState, ok: boolean, now: number): SaveState {
   return { inFlight: Math.max(0, s.inFlight - 1), savedAt: ok ? now : null }
 }
 
 /** The word to show at `now`. */
-export function saveWord(s: SaveStatus, now: number): SaveWord {
+export function saveWord(s: SaveState, now: number): SaveWord {
   if (s.inFlight > 0) return 'saving'
   return s.savedAt !== null && now - s.savedAt < SAVED_SHOWN_MS ? 'saved' : null
 }

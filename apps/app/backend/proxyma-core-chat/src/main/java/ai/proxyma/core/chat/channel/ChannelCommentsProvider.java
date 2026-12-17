@@ -30,12 +30,20 @@ public interface ChannelCommentsProvider {
     Pass sync(String ownerUserId, UUID connectionId, Cursor cursor, Collection<String> recheck);
 
     /**
+     * A {@link #batch} that reads only the NEWEST comments, and the newest uploads sooner than a pass otherwise would
+     * (2026-12-16, the maintainer: "when I'm actively working on the add-on, the assistant must work with 100% effort"):
+     * what a channel reads every minute while its owner is on its pages.
+     */
+    int NEWEST = -2;
+
+    /**
      * A BATCH (2026-11-13, the maintainer's flow: comments are fetched "batch by batch", "latest comments must always be
      * fetched first", and "comments that already fetched should not be re-fetched"): like {@link #sync}, but reading new
      * comments only until about {@code want} that the caller does not hold yet ({@code held}, by comment id) are found -
      * the newest first, then on into the older ones where the last batch stopped. A listing page read only in part is
      * not stepped past, so the next batch starts there and passes over what it took. {@code want} 0 reads no new
-     * comment: only where {@code recheck} stands. A provider that cannot count answers as {@link #sync}.
+     * comment: only where {@code recheck} stands; {@link #NEWEST}, the newest comments alone, every one the newest pages
+     * hold, with no step into the older ones. A provider that cannot count answers as {@link #sync}.
      */
     default Pass batch(String ownerUserId, UUID connectionId, Cursor cursor, Collection<String> recheck, int want,
                        java.util.function.Predicate<String> held) {

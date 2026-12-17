@@ -36,7 +36,7 @@ export function PermissionModePicker({ compact = false }: { compact?: boolean })
   const hints: Record<PermissionMode, string> = {
     ASK: t('Asks before every change'),
     AUTO: t('Makes changes without asking'),
-    READ_ONLY: t('Reads only, never changes anything'),
+    READ_ONLY: t('Never makes changes'),
   }
 
   const Icon = ICONS[mode]

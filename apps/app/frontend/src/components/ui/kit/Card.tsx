@@ -11,6 +11,7 @@
 import type { ReactNode } from 'react'
 import { cn } from './cn'
 import { TEXT } from './typeScale'
+import { TitleTip, TitleTipText } from './Text'
 
 type CardVariant = 'subtle' | 'outline' | 'solid'
 
@@ -41,7 +42,21 @@ type CardVariant = 'subtle' | 'outline' | 'solid'
  */
 export type CardState = 'proposed' | 'agent' | 'confirmed'
 
-export function cardClass({ variant = 'subtle', tone = 'default', highlighted, interactive, padding = 'md', state, className }: {
+/*
+ * NO BOXES (the maintainer, 2026-12-09: "Avoid to use cards/boxes. Infact, review all and every pages, and avoid using
+ * boxes, cards."): a card no longer draws a box. `subtle` and `outline` are a group with no border, fill, shadow or padding
+ * of its own - grouped by its heading and the space around it, its content on the page's text edge. What keeps a box is
+ * what the box SAYS: a record's state (`proposed` dashed, `agent` dashed brand, `confirmed` success - not yet confirmed is
+ * the meaning), and `solid`, a sheet over a picture or a canvas, which needs a surface to be read on. `highlighted` is a
+ * neutral fill, as every chosen thing is.
+ *
+ * AN ITEM OF A COLLECTION IS A CARD (the maintainer, 2026-12-09, of Karaoke video's brands, flattened by the line above:
+ * "this kind of things should be cards. Check and fix every pages."): an `interactive` card - a channel, a song, a
+ * project, a brand in a grid, each a thing that opens - keeps its sheet, its edge and its padding. What lost its box is
+ * a card that only GROUPS content: a section, a panel, a list.
+ */
+
+export function cardClass({ variant = 'subtle', tone = 'default', highlighted, interactive, item, padding = 'md', state, className }: {
   variant?: CardVariant
   tone?: 'default' | 'danger'
   highlighted?: boolean
@@ -53,24 +68,33 @@ export function cardClass({ variant = 'subtle', tone = 'default', highlighted, i
    */
   state?: CardState
   interactive?: boolean
+  /** An item of a collection that does not open anything itself (a plan, a link tile): boxed, as `interactive` is. */
+  item?: boolean
   padding?: 'none' | 'sm' | 'md' | 'lg'
   className?: string
 } = {}): string {
+  const boxed = variant === 'solid' || !!state || !!interactive || !!item || tone === 'danger'
   return cn(
-    'kit-card rounded-lg border min-w-0',
-    // GLASS in an app shell (`surface-card`, since 2026-10-29): a translucent fill, a light edge and
-    // the card shadow's top highlight; the card plane and its line elsewhere. The class decides the
-    // edge's color, so the default tone names none.
-    (variant === 'subtle' || variant === 'solid') && 'surface-card shadow-card',
-    variant === 'outline' && 'bg-transparent border-line',
-    tone === 'danger' ? 'border-danger/30 bg-danger/5' : highlighted && 'border-brand-solid/60',
+    'kit-card min-w-0',
+    // A sheet over a picture or a canvas, or a record whose state its outline says: a box, padded. Anything else: no box.
+    boxed && 'rounded-lg border',
+    (variant === 'solid' || ((interactive || item) && variant !== 'outline')) && 'surface-card shadow-card',
+    variant === 'outline' && boxed && 'bg-transparent border-line',
     state === 'proposed' && 'border-dashed border-line',
     state === 'agent' && 'border-dashed border-brand-solid/50',
     state === 'confirmed' && 'border-success/40',
+    !boxed && 'kit-card-flat',
+    highlighted && 'rounded-lg bg-ink-caption/10',
     interactive && 'focus-border cursor-pointer transition-colors',
-    padding === 'sm' && 'px-3 py-3',
-    padding === 'md' && 'px-4 sm:px-6 py-4',
-    padding === 'lg' && 'p-6 sm:p-8',
+    // A DANGER ZONE IS A BOX (the maintainer, 2026-12-09, after the boxes went: "Danger zones should still using card/box"):
+    // its edge in the danger ink and NO red in its fill (the maintainer, 2026-12-16: "don't use red color for the danger zone
+    // background, just use red border") - what is inside cannot be undone. Its buttons are the danger fill, DANGER_ZONE_ACTION.
+    tone === 'danger' && 'border-danger',
+    boxed && padding === 'sm' && 'px-3 py-3',
+    boxed && padding === 'md' && 'px-4 sm:px-6 py-4',
+    boxed && padding === 'lg' && 'p-6 sm:p-8',
+    // A chosen group with no box still needs a little room inside its fill.
+    !boxed && highlighted && padding !== 'none' && 'p-3',
     className,
   )
 }
@@ -95,7 +119,7 @@ export function Card({ children, className, variant, tone, highlighted, interact
 }
 
 /**
- * The line at the top of a card: what it shows (an eyebrow, sentence case), a readout at the right
+ * The line at the top of a card: what it shows (its title, the label's 13/500, sentence case), a readout at the right
  * of it (a total, a period), and actions. `divided` draws a rule under it and pads it like a
  * dialog header - for a card whose body is a table.
  *
@@ -103,18 +127,26 @@ export function Card({ children, className, variant, tone, highlighted, interact
  * the content - never a line after the content (the maintainer's review, 2026-10-29: "Description
  * should be placed below the section title"; the telemetry console's cards closed on theirs).
  */
-export function CardHeader({ title, readout, actions, caption, divided, className }: {
+export function CardHeader({ title, readout, actions, caption, tooltip, divided, className }: {
   title: ReactNode
   readout?: ReactNode
   actions?: ReactNode
-  /** The card's description, under the title. */
-  caption?: ReactNode
+  /** The card's description, under the title. REQUIRED (the maintainer, 2026-12-06: "Every section title ... must have a short, concise subtitle" - required, as the glass kit's Section is). */
+  caption: ReactNode
+  /** The detail the one-line caption leaves out, on hovering the title (TitleTip, 2026-12-13). */
+  tooltip?: ReactNode
   divided?: boolean
   className?: string
 }) {
   const row = (
-    <div className={cn('flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1 min-h-5', !caption && (divided ? 'px-4 sm:px-6 py-3 border-b border-line/40' : 'mb-3'), !caption && className)}>
-      <p className={cn(divided ? TEXT.label : TEXT.eyebrow, 'min-w-0 sm:truncate')}>{title}</p>
+    // The row is only as tall as a readout or an action asks (`min-h-5`); with neither it is the title's own line, so the
+    // caption stands 4px under it.
+    // THE READOUT WRAPS UNDER THE TITLE where the two do not fit one line (the UI review, 2026-12-06: "Health by dimen..."
+    // beside "0-100, confirmed ratings only" in a half-row card) - the title is never cut by its own readout.
+    <div className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-1', (readout || actions) && 'min-h-5', !caption && (divided ? 'px-4 sm:px-6 py-3 border-b border-line/40' : 'mb-3'), !caption && className)}>
+      {/* A TITLE OVER ITS CAPTION (the UI review, 2026-12-06): the label's 13px in the primary ink - an eyebrow's 12px
+          caption ink over a 12px caption read as one size and nearly one weight, no hierarchy between them. */}
+      <p className={cn(TEXT.title, 'min-w-0')}><TitleTip tip={tooltip}>{title}</TitleTip></p>
       {(readout || actions) && (
         <div className="shrink-0 flex items-center gap-3">
           {readout && <span className="text-xs text-ink-caption data-readout">{readout}</span>}
@@ -128,6 +160,7 @@ export function CardHeader({ title, readout, actions, caption, divided, classNam
     <div className={cn(divided ? 'px-4 sm:px-6 py-3 border-b border-line/40' : 'mb-3', className)}>
       {row}
       <p className={cn(TEXT.caption, 'mt-1 max-w-[60ch]')}>{caption}</p>
+      <TitleTipText tip={tooltip} />
     </div>
   )
 }
@@ -151,8 +184,10 @@ export function CardBody({ children, className }: { children: React.ReactNode; c
  * its minimum either way, so a loading skeleton (`absolute inset-0`) or an empty sentence holds
  * the same height as the chart it stands in for.
  */
-export function ChartCard({ title, readout, actions, children, flow = false, className }: {
+export function ChartCard({ title, caption, readout, actions, children, flow = false, className }: {
   title: ReactNode
+  /** What the chart shows, in a short sentence, under its title. REQUIRED, as CardHeader's. */
+  caption: ReactNode
   readout?: ReactNode
   actions?: ReactNode
   children: ReactNode
@@ -162,7 +197,7 @@ export function ChartCard({ title, readout, actions, children, flow = false, cla
 }) {
   return (
     <div className={cardClass({ className: cn('flex flex-col', className) })}>
-      <CardHeader title={title} readout={readout} actions={actions} />
+      <CardHeader title={title} caption={caption} readout={readout} actions={actions} />
       {flow ? (
         <div className="relative flex-1 min-h-44 min-w-0">{children}</div>
       ) : (

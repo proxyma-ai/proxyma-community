@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Paperclip } from 'lucide-react'
 import {
   Button, Caption, Checkbox, Chip, DialogBody, DialogFooter, DialogHeader, ExternalLink, Field, FieldNote, FilePickerButton, FormColumns,
-  FormStack, Input, Presence, Readout, Textarea, cn, useFileDrop, useShake,
+  FormStack, Input, Presence, Readout, Textarea, cn, useFileDrop, useShake, OptionalLabel,
 } from '@/components/ui/kit'
 import { useToastStore } from '@/store/toastStore'
 import { formatFileSize } from '@/utils/formatters'
@@ -69,9 +69,9 @@ export function FeedbackModal({ onClose, chatContext, initialMood }: Props) {
       }
     }
     if (incoming.length > room) {
-      setAttachError(t('Only {max} files can be attached at a time - some were skipped.', { max: MAX_ATTACHMENTS }))
+      setAttachError(t('Up to {max} files can be attached. Some files were skipped.', { max: MAX_ATTACHMENTS }))
     } else if (oversized.length > 0) {
-      setAttachError(t('Over the {limit} limit for all files together: {files}', { limit: formatFileSize(MAX_TOTAL_ATTACHMENT_BYTES), files: oversized.map(f => f.name).join(', ') }))
+      setAttachError(t('Files exceed the {limit} total limit: {files}', { limit: formatFileSize(MAX_TOTAL_ATTACHMENT_BYTES), files: oversized.map(f => f.name).join(', ') }))
     } else {
       setAttachError('')
     }
@@ -108,7 +108,7 @@ export function FeedbackModal({ onClose, chatContext, initialMood }: Props) {
 
   const handleSend = () => {
     if (!mood) {
-      setMoodError(t('Select how you feel first'))
+      setMoodError(t('Select a rating first'))
       moodShake.trigger()
       return
     }
@@ -135,13 +135,13 @@ export function FeedbackModal({ onClose, chatContext, initialMood }: Props) {
           // Stored is not sent: a report the telemetry service refused or could not be reached
           // for keeps the dialog open, with what the person wrote, so they can send it again.
           if (submittedOutcome(response.delivery) === 'notSent') {
-            addToast(t('Your feedback could not be sent to Proxyma. Please try again later.'), 'warning')
+            addToast(t('Could not send your feedback to Proxyma. Try again later.'), 'warning')
             return
           }
-          addToast(t('Thanks for your feedback!'), 'success')
+          addToast(t('Thanks for your feedback.'), 'success')
           onClose()
         },
-        onError: () => addToast(t('Failed to send feedback. Please try again.'), 'danger'),
+        onError: () => addToast(t('Could not send feedback. Try again.'), 'danger'),
       },
     )
   }
@@ -156,11 +156,11 @@ export function FeedbackModal({ onClose, chatContext, initialMood }: Props) {
       // keeping - it was only the 56px dashed rectangle advertising it that had to go. The panel's
       // border takes the drop target's green while a file is over it.
       panelProps={{ ...drop.handlers, onPaste }}
-      size="xl"
+      size="lg"
       panelClassName={cn('transition-colors', drop.active && 'border-success')}
     >
       {requestClose => (<>
-        <DialogHeader title={t('Send feedback')} />
+        <DialogHeader title={t('Send feedback')} subtitle={t('Tell us what worked and what did not.')} />
         {/* Two columns from `md` - what you say on the left, what goes with it on the right - so
             the form fits a normal window with no scrollbar of its own. Nothing here scrolls: on a
             genuinely short screen the dialog's overlay does, which never squeezes a child (a flex
@@ -171,13 +171,13 @@ export function FeedbackModal({ onClose, chatContext, initialMood }: Props) {
               {/* The mood comes FIRST, above the box. It is the one required answer on this form,
                   and asking for it after the free text meant the only mandatory field was the one
                   below everything - which is what the "pick a mood" error existed to recover from. */}
-              <Field label={t('How was it?')} error={moodError}>
+              <Field label={t('How was your experience?')} error={moodError}>
                 {id => (
                   <div id={id} className={cn(moodShake.shaking && 'animate-shake')}>
                     <MoodPicker
                       value={mood}
                       onChange={value => { setMood(value); setMoodError('') }}
-                      ariaLabel={t('How was it?')}
+                      ariaLabel={t('How was your experience?')}
                     />
                   </div>
                 )}
@@ -192,7 +192,9 @@ export function FeedbackModal({ onClose, chatContext, initialMood }: Props) {
               <Textarea
                 value={comment}
                 onChange={e => setComment(e.target.value)}
-                placeholder={t("Tell us what's on your mind (optional)")}
+                // Optional the kit's way - a dimmed word after the name, never "(optional)" in the placeholder.
+                label={<OptionalLabel word={t('optional')}>{t('Comment')}</OptionalLabel>}
+                placeholder={t("Tell us what's on your mind")}
                 rows={5}
                 name="feedback-comment"
                 autoComplete="off"
@@ -246,7 +248,7 @@ export function FeedbackModal({ onClose, chatContext, initialMood }: Props) {
                     <Paperclip size={14} aria-hidden="true" />
                     {t('Attach files')}
                   </FilePickerButton>
-                  <Caption as="span">{t('or drop or paste them here')}</Caption>
+                  <Caption as="span">{t('or drop or paste files here')}</Caption>
                 </div>
                 <FieldNote error={attachError} />
 
@@ -268,7 +270,7 @@ export function FeedbackModal({ onClose, chatContext, initialMood }: Props) {
               </div>
 
               <Input
-                label={t('Email (optional)')}
+                label={<OptionalLabel word={t('optional')}>{t('Email')}</OptionalLabel>}
                 id="feedback-email"
                 type="email"
                 value={contactEmail}

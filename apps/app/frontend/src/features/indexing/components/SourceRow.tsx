@@ -1,10 +1,11 @@
 import { memo } from 'react'
-import { ExternalLink, MetaList, SourceRow as KitSourceRow, StatusMark, Tooltip, httpUrl, useFileDrop } from '@/components/ui/kit'
+import { ExternalLink, MetaList, SourceRow as KitSourceRow, StatusMark, Tooltip, httpUrl, useContextMenu, useFileDrop } from '@/components/ui/kit'
 import { useConnectorOperationStore, PHASE_LABELS, type ConnectorOperation } from '@/store/connectorOperationStore'
 import { walkDataTransferItems, type DroppedFile } from '../utils/dirEntryWalk'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import type { ConnectorConfig } from '../types/indexing.types'
 import { Rocket } from 'lucide-react'
+import { useSourceMenu, type SourceOpening } from './sourceMenu'
 import { SourceTypeMark } from '../utils/sourceMarks'
 import { catalogTypeCategory } from '../utils/catalogRegistry'
 import { formatRelativeTime } from '@/utils/formatRelativeTime'
@@ -13,7 +14,8 @@ import { serverText } from '@/i18n/serverText'
 
 interface Props {
   connector: ConnectorConfig
-  onOpenDetail?: (id: string) => void
+  /** Opens the source dialog - at one of its own dialogs when an action in the row's menu was chosen. */
+  onOpenDetail?: (id: string, opening?: SourceOpening) => void
   onDropFiles?: (folderName: string, files: DroppedFile[]) => void
 }
 
@@ -190,7 +192,7 @@ function statusParts(connector: ConnectorConfig, activeOperation: ConnectorOpera
   } else if (s.syncFailed) {
     parts.push({ tone: 'danger', text: t('Sync failed'), detail: serverText(connector.lastSyncError) ?? undefined })
   } else if (s.note && parts.length === 0) {
-    parts.push({ tone: 'warning', text: t('Not everything was indexed'), detail: serverText(connector.lastSyncError) ?? undefined })
+    parts.push({ tone: 'warning', text: t('Some items failed to index'), detail: serverText(connector.lastSyncError) ?? undefined })
   }
   return parts
 }
@@ -224,7 +226,9 @@ function statusTooltip(parts: StatusPart[]): string {
  *
  * <p>Everything the card did, the row does: a click (or Enter) opens the source dialog, the name
  * links out to the source where it has an address, and an uploaded folder takes dropped files.
- * The card had no menu of its own - every action lives in the dialog one click away.
+ * Since 2026-12-04 the right button opens the dialog's own menu on the row (the maintainer: "We should try to use it as
+ * much as possible to simplify the UI") - the same actions (`useSourceMenu`), an action that needs a dialog opening the
+ * source dialog at it. Opening the source is the row's click, not an entry.
  */
 export const SourceRow = memo(function SourceRow({ connector, onOpenDetail, onDropFiles }: Props) {
   const { t } = useTranslation()
@@ -273,57 +277,68 @@ export const SourceRow = memo(function SourceRow({ connector, onOpenDetail, onDr
   const status = statusParts(connector, activeOperation, t)
   const tag = readOnly ? t('shared with you') : connector.shared ? t('shared') : null
 
+  const actions = useSourceMenu(connector, dialog => onOpenDetail?.(connector.id, dialog))
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: displayName }),
+    disabled: isDeleting,
+    groups: actions.groups(true),
+  })
+
   // The row itself - its columns, its phone line, its focus ring, hover, drop highlight and the
   // dimming while it is torn down - is the kit's SourceRow; this works out what it says.
+  // A div round the kit's row holds the menu's ref.
   return (
-    <KitSourceRow
-      ariaLabel={displayName}
-      onOpen={() => onOpenDetail?.(connector.id)}
-      // Nothing on a source being torn down is actionable any more - the backend has already
-      // committed to the delete and every sync/drain path has stopped cooperating with it.
-      busy={isDeleting}
-      drop={isDropTarget ? drop : undefined}
-      dropLabel={t('Drop here')}
-      mark={getTypeIcon(connector.type, 16)}
-      name={displayName}
-      nameLink={destUrl ? cls => (
-        <Tooltip label={connector.name} className="flex min-w-0">
-          <ExternalLink
-            href={destUrl}
-            stopPropagation
-            className={cls}
-            labelClassName="truncate"
-            iconSize={12}
-          >
-            {displayName}
-          </ExternalLink>
-        </Tooltip>
-      ) : undefined}
-      badges={connector.priority && (
-        <Tooltip label={t('Processed first')}>
-          <Rocket size={14} className="shrink-0 text-brand-legible" aria-label={t('prioritized')} />
-        </Tooltip>
-      )}
-      tag={tag}
-      items={items}
-      synced={synced ?? t('Not synced yet')}
-      // The column truncates, so the whole of it - each phrase with its detail - is the tooltip.
-      // A HEALTHY SOURCE SAYS SO, in words and the caption's ink (the UI review, 2026-10-28: the
-      // column was empty for every healthy row) - never the green check on every row it once was.
-      status={!state.healthy && status.length > 0 ? (
-        <Tooltip label={statusTooltip(status)} fullWidth>
-          <MetaList items={statusSpans(status)} className="truncate" />
-        </Tooltip>
-      ) : state.healthy ? t('Up to date') : undefined}
-      healthMark={state.healthy ? undefined : <SourceHealthMark connector={connector} busy={state.processing} graphReading={state.graphReading} size={14} />}
-      healthyMark={state.healthy ? <HealthyMark connector={connector} size={14} /> : undefined}
-      // Phone: items, last sync and status on ONE line, truncated rather than wrapped.
-      phoneMeta={[
-        t('{shown} item|{shown} items', { count: connector.itemCount, shown: items }),
-        synced,
-        ...statusSpans(status),
-      ]}
-    />
+    <div ref={menu.ref}>
+      <KitSourceRow
+        ariaLabel={displayName}
+        onOpen={() => onOpenDetail?.(connector.id)}
+        // Nothing on a source being torn down is actionable any more - the backend has already
+        // committed to the delete and every sync/drain path has stopped cooperating with it.
+        busy={isDeleting}
+        drop={isDropTarget ? drop : undefined}
+        dropLabel={t('Drop here')}
+        mark={getTypeIcon(connector.type, 16)}
+        name={displayName}
+        nameLink={destUrl ? cls => (
+          <Tooltip label={connector.name} className="flex min-w-0">
+            <ExternalLink
+              href={destUrl}
+              stopPropagation
+              className={cls}
+              labelClassName="truncate"
+              iconSize={12}
+            >
+              {displayName}
+            </ExternalLink>
+          </Tooltip>
+        ) : undefined}
+        badges={connector.priority && (
+          <Tooltip label={t('Prioritized')}>
+            <Rocket size={14} className="shrink-0 text-brand-legible" aria-label={t('prioritized')} />
+          </Tooltip>
+        )}
+        tag={tag}
+        items={items}
+        synced={synced ?? t('Not synced yet')}
+        // The column truncates, so the whole of it - each phrase with its detail - is the tooltip.
+        // A HEALTHY SOURCE SAYS SO, in words and the caption's ink (the UI review, 2026-10-28: the
+        // column was empty for every healthy row) - never the green check on every row it once was.
+        status={!state.healthy && status.length > 0 ? (
+          <Tooltip label={statusTooltip(status)} fullWidth>
+            <MetaList items={statusSpans(status)} className="truncate" />
+          </Tooltip>
+        ) : state.healthy ? t('Up to date') : undefined}
+        healthMark={state.healthy ? undefined : <SourceHealthMark connector={connector} busy={state.processing} graphReading={state.graphReading} size={14} />}
+        healthyMark={state.healthy ? <HealthyMark connector={connector} size={14} /> : undefined}
+        // Phone: items, last sync and status on ONE line, truncated rather than wrapped.
+        phoneMeta={[
+          t('{shown} item|{shown} items', { count: connector.itemCount, shown: items }),
+          synced,
+          ...statusSpans(status),
+        ]}
+      />
+      {menu.menu}
+    </div>
   )
 })
 

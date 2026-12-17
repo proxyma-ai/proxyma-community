@@ -42,7 +42,7 @@
 
 /* Moved into the kit (proxyma-primitives.css) in the 2026-10 rebuild, because the components that use
    them are the kit's now: the drop zone, the indeterminate bar, the right slide-in, the section
-   rules, the pinned question's fade, the composer's light, the dialog minimum and the stacked
+   rules, the pinned question's fade, the composer's edge, the dialog minimum and the stacked
    table. */
 
 /* THE CANVAS'S HAND IN LIGHT (Constellations' CrewCanvas, `.canvas-grab` / `.canvas-grabbing`; the

@@ -105,8 +105,8 @@ final class DropboxApi {
             // cures it: the app has to be given the permission first.
             String scope = missingScope(response);
             if (scope != null) {
-                throw new ConnectorHttpException("The Dropbox app does not have the " + scope + " permission. Turn it on "
-                        + "on the app's Permissions tab in the Dropbox App Console, then sign in again.", 403,
+                throw new ConnectorHttpException("The Dropbox app does not have the " + scope + " permission; turn on the permission on the Dropbox app's Permissions tab in the Dropbox App "
+                        + "Console, then sign in again.", 403,
                         response.uri() == null ? null : response.uri().getRawPath());
             }
         }

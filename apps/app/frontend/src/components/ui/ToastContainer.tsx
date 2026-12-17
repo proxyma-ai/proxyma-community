@@ -13,7 +13,7 @@ import { useTranslation } from '@/i18n'
 // raises toasts.
 
 // Whether a dropdown menu is open anywhere on the page: a trigger announcing an expanded popup.
-// Every menu in the app says so - the kit's UserMenu, IconMenu and MobileMenu, AppMenu and the
+// Every menu in the app says so - the kit's UserMenu, IconMenu and MobileMenu and the
 // preference submenus all pair `aria-haspopup` with `aria-expanded` - so this needs no registry
 // for a menu to join. Watched only while a toast is up.
 const OPEN_MENU = '[aria-haspopup][aria-expanded="true"]'

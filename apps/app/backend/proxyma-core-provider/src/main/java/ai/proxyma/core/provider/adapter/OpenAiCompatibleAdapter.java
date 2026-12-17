@@ -87,7 +87,7 @@ public class OpenAiCompatibleAdapter extends OpenAiShapedAdapter {
                                  String model) {
         if (!provider.hasBaseUrl()) {
             throw new IllegalStateException(
-                    "Provider '" + provider.name() + "' has no base URL, so it cannot be reranked against");
+                    "Cannot rerank with provider '" + provider.name() + "': the provider has no base URL");
         }
         Map<String, Object> requestBody = Map.of(
                 "model", model,

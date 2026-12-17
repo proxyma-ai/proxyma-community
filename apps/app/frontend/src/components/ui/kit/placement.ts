@@ -61,7 +61,8 @@ export function place(anchor: DOMRect, panel: { width: number; height: number },
   // What the side it opened on can hold: a fixed cap measured against the whole window ran a panel
   // under a low anchor - the Connect menu below a trial banner - off the bottom of the screen.
   out['--float-room'] = `${Math.max(0, (up ? above : below) - 4)}px`
-  if (end) out.right = Math.max(EDGE, vw - anchor.right)
+  // Held inside the window on the side it grows to, either way: a panel ending at a button near the window's left ran off it (2026-12-14).
+  if (end) out.right = Math.min(Math.max(EDGE, vw - anchor.right), Math.max(EDGE, vw - panel.width - EDGE))
   else out.left = Math.min(Math.max(EDGE, anchor.left), Math.max(EDGE, vw - panel.width - EDGE))
   return out
 }

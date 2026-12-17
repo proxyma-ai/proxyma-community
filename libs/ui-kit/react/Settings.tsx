@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentType, ReactNode } from 'react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { Button } from './Button'
 import { cn } from './cn'
@@ -9,11 +9,13 @@ import { DialogShell, useDialogPage, type DiscardLabels } from './Dialog'
 import { BACK_BUTTON, BACK_ICON_SIZE } from './iconButton'
 import { usePhone } from './usePhone'
 import { Presence } from './Presence'
-import { PageTitle, SectionHeading } from './Text'
-import { RowAlignProvider, useRowAlign } from './List'
+import { PageTitle, SectionHeading, TitleTip } from './Text'
+import { RowAlignProvider } from './List'
 import { TEXT } from './typeScale'
 import { ToggleSwitch } from './ToggleSwitch'
-import { useWheelScrollX } from './useWheelScrollX'
+import { TrackCopy, TrackMore, useTrackFit } from './TrackMore'
+
+import { cardClass } from './Card'
 
 /**
  * THE SETTINGS WINDOW, for the app and both consoles. The three drew the same window three times -
@@ -26,17 +28,57 @@ import { useWheelScrollX } from './useWheelScrollX'
  */
 
 /**
- * The panel: nearly full-screen on a phone, nearly full-height on a short screen, and from xl as wide
- * as the window allows - 90% of it, up to 100rem (2026-11-11, the maintainer: the width should follow
- * the app's, for a better look on a wide window; it was 64rem, 72rem from 2xl) - always with backdrop
- * round it, since no dialog has a close X.
+ * THE SETTINGS WINDOWS ARE STEPS OF THE DIALOG LADDER (dialogLadder.ts; the maintainer, 2026-12-13: "make different
+ * normalized modal size, and 'snap' modals to the nearest normalized size"): the app's and the consoles' window is `form`
+ * (64rem, at least 43rem tall - two to three - at most 56rem), an add-on's too, and a window holding an editor `full` (96rem by 64rem).
+ * dialogLadder.test.ts holds the three to their steps.
+ *
+ * The panel: the whole screen on a phone (a page, `phonePage`) and on a short screen; from `md`, where the rail is a column,
+ * AS TALL AS THE RAIL (the maintainer, 2026-12-09: "Make the settings modal's height just enough to display all items on
+ * the left pannel without scrolling, and reduce the width of the modal") between the step's floor and ceiling - the
+ * content column scrolls inside that height (SettingsLayout takes it out of the panel's flow), and a window too short for
+ * the rail scrolls the rail. The settings column fills the panel less one gutter on each side. Always with backdrop round
+ * it, since no dialog has a close X.
  */
 export const SETTINGS_PANEL =
-  'relative surface-float border rounded-lg shadow-float w-full sm:max-w-5xl xl:max-w-[min(90vw,100rem)] ' +
-  'h-[calc(100dvh-1.5rem)] sm:h-[min(760px,calc(100dvh-3rem))] 2xl:h-[min(880px,88dvh)] short:h-[calc(100dvh-1rem)] ' +
+  'relative surface-float float-dialog border rounded-lg shadow-float w-full sm:max-w-5xl ' +
+  'h-[calc(100dvh-1.5rem)] sm:h-[min(calc(100dvh-3rem),56rem)] ' +
+  'md:h-auto md:!min-h-[min(43rem,66.67vw,calc(100dvh-3rem))] md:max-h-[min(calc(100dvh-3rem),56rem)] ' +
+  'short:h-[calc(100dvh-1rem)] short:min-h-0 short:max-h-none ' +
   // CLIPPED to its corners (not hidden: a hidden box is a scroll container a focused field can
   // move), so the rail's well and the save bar keep the panel's radius. Its lists are portalled.
-  'sm:tall:h-[min(1000px,85dvh)] animate-slide-up flex flex-col overflow-clip'
+  'animate-slide-up flex flex-col overflow-clip'
+
+/** A window that changes between the compact and the roomy size eases its width and height; still for reduced motion. */
+const SETTINGS_RESIZE = 'transition-[max-width,height] duration-base ease-out motion-reduce:transition-none '
+
+/**
+ * A SETTINGS WINDOW THAT HOLDS AN EDITOR, the ladder's `full` step (the maintainer, 2026-12-10, of Karaoke video's brand
+ * editor in a window as tall as a rail of three entries: a strip 250px high): a brand is edited on its picture, which wants
+ * the room a viewer has - 96rem by 64rem, or the window less a margin. Its content takes the whole width, as every tab's
+ * does. The window GROWS into it from the compact one and back (SETTINGS_RESIZE), as every change of the page is eased.
+ */
+export const SETTINGS_PANEL_ROOMY =
+  'relative surface-float float-dialog border rounded-lg shadow-float w-full sm:max-w-5xl xl:max-w-[96rem] ' +
+  'h-[calc(100dvh-1.5rem)] sm:h-[min(calc(100dvh-3rem),64rem)] short:h-[calc(100dvh-1rem)] ' +
+  SETTINGS_RESIZE + 'animate-slide-up flex flex-col overflow-clip'
+
+/**
+ * AN ADD-ON'S SETTINGS, the ladder's `form` step as the app's own window (the maintainer, 2026-12-14, of Karaoke video's at
+ * `lg`: "This is too small and unbalanced. Make it wider"), but as tall as the tab it shows.
+ */
+export const SETTINGS_PANEL_COMPACT =
+  'relative surface-float float-dialog border rounded-lg shadow-float w-full sm:max-w-5xl ' +
+  // AS TALL AS WHAT IT SHOWS (the maintainer, 2026-12-11: "not quite good design, especially ... empty spaces"): from `sm`
+  // the window takes its tab's height - never shorter than its rail or its step's floor, never past its step's ceiling or
+  // the screen. The height eases between tabs where the browser can size to content (interpolate-size; WebView2 and Chrome
+  // can).
+  // ITS TOP NEVER MOVES (2026-12-11: the window "must never jump"): not centered, which moved both edges at every tab, but
+  // from where a window as tall as the floor centers, growing and shrinking downward only, as far as the screen's bottom margin.
+  'h-[calc(100dvh-1.5rem)] sm:h-auto sm:min-h-[min(43rem,66.67vw,calc(100dvh_-_3rem_-_max(0px,calc((100dvh_-_3rem_-_43rem)_/_2))))] ' +
+  'sm:mt-[max(0px,calc((100dvh_-_3rem_-_43rem)_/_2))] sm:max-h-[min(56rem,calc(100dvh_-_3rem_-_max(0px,calc((100dvh_-_3rem_-_43rem)_/_2))))] ' +
+  'short:h-[calc(100dvh-1rem)] short:max-h-none short:mt-0 ' +
+  '[interpolate-size:allow-keywords] ' + SETTINGS_RESIZE + 'animate-slide-up flex flex-col overflow-clip'
 
 /**
  * The overlay does NOT scroll (maintainer, 2026-10-03: the wheel over the rail moved the whole
@@ -50,13 +92,20 @@ export interface RailItem<K extends string> {
   label: string
   icon?: ComponentType<{ size?: number | string; className?: string }>
 }
+/** A rail's group: its rows, under a heading or none. No caption under the heading (the maintainer, 2026-12-06: "No
+ *  subtitle for these" - a rail heading names a group of tabs, each of which opens on its own title and caption). */
 export interface RailGroup<K extends string> {
   label?: string
   items: RailItem<K>[]
 }
 
+/** A tab of the rail's row, the chosen one and the others - SubNavTabs' (one idea, one look). */
+const ROW_TAB = 'relative shrink-0 flex items-center gap-1.5 h-6 touch:h-10 px-3 rounded-sm whitespace-nowrap text-xs font-medium'
+const ROW_ON = 'bg-brand-solid text-brand-on-solid'
+const ROW_OFF = 'text-ink-secondary mouse:hover:text-ink-primary'
+
 /**
- * THE RAIL: a grouped column from `md`, a flat row scrolling sideways below `md` and on a short
+ * THE RAIL: a grouped column from `md`, one row of tabs with a More for those that do not fit below `md` and on a short
  * screen (one line costs ~44px; the column on a phone ate a quarter of the screen for four entries
  * of nineteen). Two renders of one list, because the column is grouped and the row is not - they
  * differ in structure, not appearance. Only one is laid out, so only one is in the accessibility
@@ -71,7 +120,8 @@ export function SettingsRail<K extends string>({ groups, active, onChange, ariaL
   ariaLabel?: string
 }) {
   const navRef = useRef<HTMLElement>(null)
-  useWheelScrollX(navRef)
+  const all = groups.flatMap(g => g.items)
+  const { fit, room, copy } = useTrackFit(all.length, all.findIndex(i => i.key === active))
   // The rail's OWN box scrolls to the entry, never the page: `scrollIntoView` scrolls every
   // ancestor, so a rail drawn down a page (the landing site's settings scene, whose tabs change on
   // a timer) dragged the reader back up to it.
@@ -105,15 +155,11 @@ export function SettingsRail<K extends string>({ groups, active, onChange, ariaL
         // pixels to spare on desktop, frontend.md), and a 14/20 row is 72px taller over eighteen.
         // The current tab is LIFTED out of the rail's well (since 2026-10-29, the depth review): the
         // floating plane with `shadow-card`, its glyph in the brand's ink - never a teal fill.
-        // THE ROW (a phone, a short window) IS SubNavTabs' underlined words since 2026-10-28 (the UI
-        // review: filled pills there, underlined tabs everywhere else - one idea, two components):
-        // the words, the current one in primary ink over a brand rule, which eases with them.
+        // THE ROW (a phone, a short window) IS SubNavTabs' since 2026-10-28 (the UI review: one idea, one
+        // component): its track, the current entry in the brand's fill (since 2026-12-06 - it was a brand
+        // rule under the words, a colored strip on one edge of the item, which the house rules forbid).
         className={layout === 'row'
-          ? cn(
-            'relative shrink-0 flex items-center gap-2 h-9 touch:h-11 whitespace-nowrap text-sm font-medium transition-colors focus-ring',
-            'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors after:duration-base',
-            on ? 'text-ink-primary after:bg-brand-solid' : 'text-ink-caption after:bg-transparent mouse:hover:text-ink-primary',
-          )
+          ? cn(ROW_TAB, 'transition-colors focus-ring', on ? ROW_ON : ROW_OFF)
           : cn(
             // ROOMIER WHERE THERE IS HEIGHT (the maintainer, 2026-10-30: "too tight?"): from a 900px
             // tall window, 14px rows on 6px - the 720px fit is kept below that.
@@ -138,13 +184,20 @@ export function SettingsRail<K extends string>({ groups, active, onChange, ariaL
         // THE COLUMN IS A WELL from `md` (since 2026-10-29): the sunken plane, the current entry lifted
         // out of it. The row (a phone, a short window) is underlined words on the window's own plane.
         'md:bg-surface-alt md:shadow-well short:bg-transparent short:shadow-none',
-        'overflow-x-auto md:overflow-x-visible md:overflow-y-auto short:overflow-x-auto short:overflow-y-visible scrollbar-hide',
-        // The row's underline sits on the nav's own hairline, so no padding under it.
-        'mx-4 md:mx-0 md:px-4 short:mx-4 short:px-0 pt-1 md:py-4 short:pt-0 short:pb-0',
+        'md:overflow-y-auto short:overflow-y-visible scrollbar-hide',
+        // The row's track sits 8px inside the nav's own hairline.
+        'mx-4 md:mx-0 md:px-4 short:mx-4 short:px-0 py-2 md:py-4 short:py-2',
       )}
     >
-      <div className="flex md:hidden short:flex items-center gap-6 w-max">
-        {groups.flatMap(g => g.items).map(i => entry(i, 'row'))}
+      <div ref={room} className="block md:hidden short:block min-w-0">
+        <TrackCopy copyRef={copy} itemClass={ROW_TAB} items={all.map(i => <>{i.icon && <i.icon size={14} className="shrink-0" />}{i.label}</>)} />
+        <div className="flex items-center gap-0.5 w-max max-w-full rounded-md border border-edge bg-surface-alt p-0.5">
+          {all.slice(0, fit).map(i => entry(i, 'row'))}
+          {fit < all.length && (
+            <TrackMore choices={all.slice(fit).map(i => ({ key: i.key, label: i.label, icon: i.icon && <i.icon size={14} /> }))} chosen={active} onChoose={key => onChange(key as K)}
+              itemClass={cn(ROW_TAB, 'transition-colors focus-ring')} onClass={ROW_ON} offClass={ROW_OFF} />
+          )}
+        </div>
       </div>
       <div className="hidden md:block short:hidden space-y-4 [@media(min-height:900px)]:space-y-6">
         {groups.map((g, gi) => (
@@ -167,7 +220,7 @@ export function SettingsRail<K extends string>({ groups, active, onChange, ariaL
  * THE COLUMN IS THE PAGE (since 2026-10-29, the depth review): the canvas plane, so each section
  * of a tab (`SettingsSections`) stands on it as a card, as the app's own pages do.
  */
-export function SettingsLayout({ rail, title, titleActions, titleActionsRef, notice, banner, footer, contentKey, children, hideRail }: {
+export function SettingsLayout({ rail, title, titleActions, titleActionsRef, notice, banner, footer, contentKey, children, hideRail, fixed = false }: {
   rail?: ReactNode
   title: ReactNode
   titleActions?: ReactNode
@@ -180,9 +233,12 @@ export function SettingsLayout({ rail, title, titleActions, titleActionsRef, not
   contentKey?: string
   children: ReactNode
   hideRail?: boolean
+  /** The panel has a height of its own (compact, roomy): the content is in its flow, not laid over a rail-high panel. */
+  fixed?: boolean
 }) {
+  const [described, setDescribed] = useState<TabDescription | null>(null)
   return (
-    <>
+    <TitleDescription.Provider value={setDescribed}>
       {/* Eased in and out (Presence), so the window's content moves rather than jumps. */}
       <Presence show={!!banner} className="shrink-0"><div className="px-4 sm:px-6 pt-4">{banner}</div></Presence>
       {/* The body, by name: the save bar under it is a Presence now, which the dialog's min-size
@@ -191,14 +247,29 @@ export function SettingsLayout({ rail, title, titleActions, titleActionsRef, not
         {!hideRail && rail}
         {/* The window's PAGE: a shade of the canvas over the window's glass, so its cards stand on
             something (since 2026-10-29) - the canvas itself until then. */}
-        <div key={contentKey} className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-canvas/60 px-4 sm:px-6 pt-6 sm:pt-8 pb-8 short:pt-3 short:pb-4 animate-fade-in">
-          <PageTitle as="h2" level="tab" actions={titleActions} actionsRef={titleActionsRef} className="mb-2 sm:mb-6 short:mb-3">{title}</PageTitle>
-          <Presence show={!!notice}><div className="mb-6">{notice}</div></Presence>
-          {children}
+        {/* OUT OF THE PANEL'S FLOW beside a rail, from `md`: the panel is as tall as the rail (SETTINGS_PANEL), and the
+            content scrolls within that height rather than stretching the window to the longest tab. */}
+        <div className="relative flex-1 min-w-0 min-h-0 flex flex-col bg-canvas/60">
+          <div key={contentKey} className={cn('flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-6 pt-6 sm:pt-8 pb-8 short:pt-3 short:pb-4 animate-fade-in',
+            !hideRail && !fixed && 'md:absolute md:inset-0 short:static')}>
+            {/* ONE COLUMN, THE PANEL'S WIDTH LESS THE SAME GUTTER ON BOTH SIDES (the maintainer, 2026-12-13, of a 42rem column
+                that left a wider margin on the right than on the left: "Should be the same padding as left padding"). The
+                panel itself is bounded (SETTINGS_PANEL, the ladder's `form` step), so the column stays within reach of its words. */}
+            <div>
+              {/* THE TAB'S SUBTITLE UNDER ITS TITLE (2026-12-12: every heading "always has a subtitle"): what the tab is for,
+                  handed up by its SettingsIntro. */}
+              <PageTitle as="h2" level="tab" meta={described?.intro ?? undefined} tooltip={described?.tooltip} actions={titleActions} actionsRef={titleActionsRef} className="mb-2 sm:mb-6 short:mb-3">
+                {title}
+              </PageTitle>
+              {/* A notice that draws nothing - an element whose own condition is off - leaves no space under the title. */}
+              <Presence show={!!notice}><div className="mb-6 empty:hidden">{notice}</div></Presence>
+              {children}
+            </div>
+          </div>
         </div>
       </div>
       {footer}
-    </>
+    </TitleDescription.Provider>
   )
 }
 
@@ -241,25 +312,69 @@ export function SaveBar({ dirty, saving, status, progressText, onCancel, onSave,
  * line and `shadow-card`, 1.5rem apart; a hairline between them until then. The `.settings-sections`
  * rule, in the kit's CSS so the consoles have it. An `intro` paragraph opens the page, on the page.
  */
-export function SettingsSections({ intro, children, className }: { intro?: ReactNode; children: ReactNode; className?: string }) {
+export function SettingsSections({ intro, introTooltip, children, className }: {
+  intro?: ReactNode
+  /** The detail the one-line intro leaves out, on hovering the tab's title (SettingsIntro's `tooltip`). */
+  introTooltip?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
   return (
     <div className={cn('settings-sections', className)}>
-      {/* About 70 characters a line at most (the UI review measured 114-120 at `max-w-3xl`). A
-          `ch` is a zero's width, wider than the average letter, so 60 of them hold about 70. */}
-      {intro && <p className={cn(TEXT.caption, 'max-w-[60ch]')}>{intro}</p>}
+      {intro && <SettingsIntro tooltip={introTooltip}>{intro}</SettingsIntro>}
       {children}
     </div>
   )
 }
 
 /**
+ * A page's caption, at the top of a page whose sections are not `SettingsSections` - a grid of cards, say. About 70
+ * characters a line at most (the UI review measured 114-120 at `max-w-3xl`): a `ch` is a zero's width, wider than the
+ * average letter, so 60 of them hold about 70. THE TAB'S CAPTION IS ITS TITLE'S: pulled up to 4px under the window's
+ * title, whose margin (SettingsLayout: mb-2 sm:mb-6 short:mb-3) is there for the cards (the maintainer, 2026-12-06:
+ * "Incorrect spacing?", and 2026-12-07 of Karaoke video's settings: "Check the spacing with the title").
+ */
+export function SettingsIntro({ children, tooltip, className }: {
+  children: ReactNode
+  /** The detail the one-line intro leaves out: the tab title's tooltip in a Settings window (2026-12-13), else the intro's. */
+  tooltip?: ReactNode
+  className?: string
+}) {
+  // THE TAB'S SUBTITLE INSIDE A SETTINGS WINDOW: handed to the window's title (SettingsLayout), which draws it under itself
+  // (2026-12-12) - a tooltip on the title from 2026-12-11.
+  const describe = useContext(TitleDescription)
+  useLayoutEffect(() => {
+    if (!describe) return
+    describe({ intro: children, tooltip })
+    return () => describe(null)
+  }, [describe, children, tooltip])
+  // Nothing where it stood: the title says it (a hidden line here was still a child the page's spacing counted).
+  if (describe) return null
+  return (
+    <p className={cn(TEXT.caption, 'max-w-[60ch] -mt-1 sm:-mt-5 short:-mt-2', className)}>
+      <TitleTip tip={tooltip}>{children}</TitleTip>
+      {tooltip && <span className="sr-only"> {tooltip}</span>}
+    </p>
+  )
+}
+
+/** A tab's subtitle and the detail it leaves out, as SettingsIntro hands them to the window's title. */
+type TabDescription = { intro: ReactNode; tooltip?: ReactNode }
+
+/** Where a tab's SettingsIntro hands its words to the window's title, drawn under it. */
+const TitleDescription = createContext<((d: TabDescription | null) => void) | null>(null)
+
+/**
  * One section: its heading (15/600) with a caption, and an action at the right - or a `toggle`
  * that turns the whole section on, or a `locked` notice in its place. `gap` is the inner rhythm:
  * `fields` (`space-y-6`) for a stack of fields, `list` for a list that spaces itself.
  */
-export function SettingsSection({ title, caption, action, toggle, locked, children, gap = 'fields', tone, className }: {
+export function SettingsSection({ title, caption, tooltip, action, toggle, locked, children, gap = 'fields', tone, className }: {
   title: ReactNode
-  caption?: ReactNode
+  /** What the section holds, in a short sentence. REQUIRED (the maintainer, 2026-12-06: "Every section title ... must have a short, concise subtitle" - required, as the glass kit's Section is). */
+  caption: ReactNode
+  /** The detail the one-line caption leaves out, on hovering the title (SectionHeading's `tooltip`). */
+  tooltip?: ReactNode
   action?: ReactNode
   toggle?: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; ariaLabel?: string }
   locked?: ReactNode
@@ -268,18 +383,20 @@ export function SettingsSection({ title, caption, action, toggle, locked, childr
   tone?: 'default' | 'danger'
   className?: string
 }) {
-  // Centered on the heading and its caption where the window says its rows stand so (RowAlignProvider).
-  const words = useRowAlign() === 'words'
   const right = toggle
     ? <ToggleSwitch checked={toggle.checked} onChange={toggle.onChange} disabled={toggle.disabled} ariaLabel={toggle.ariaLabel ?? (typeof title === 'string' ? title : undefined)} />
     : action
   return (
-    <section className={className}>
+    // Marked for the page's spacing: a section with nothing in its body stands closer to its neighbours (proxyma-primitives.css).
+    <section data-settings-section="" className={className}>
       {/* The heading's 16px is the body's own top margin, and a body with nothing in it is not drawn: a section whose
           fields wait behind its switch (a Presence, empty while off) stood 16px taller below than above (2026-11-18). */}
-      <SectionHeading caption={caption} action={right} tone={tone} flush className={words ? 'items-center' : undefined}>{title}</SectionHeading>
+      <SectionHeading caption={caption} tooltip={tooltip} action={right} tone={tone} flush>{title}</SectionHeading>
       {locked}
-      {children && <div className={cn('mt-4 empty:hidden', gap === 'fields' ? 'space-y-6' : '')}>{children}</div>}
+      {/* A DANGER ZONE'S ROWS ARE IN A BOX (the maintainer, 2026-12-09: "Danger zones should still using card/box"), under its
+          heading, as every danger zone draws it; every other section is its heading and its content on the page. */}
+      {children && <div data-section-body="" className={cn('mt-4 empty:hidden', gap === 'fields' ? 'space-y-6' : '',
+        tone === 'danger' && cardClass({ tone: 'danger', padding: 'none', className: 'px-4 sm:px-6 py-1' }))}>{children}</div>}
     </section>
   )
 }
@@ -318,12 +435,12 @@ function SettingsPhoneBar({ name, onBack, backLabel }: { name: string; onBack: (
           <button type="button" onClick={onBack} aria-label={backLabel} className={BACK_BUTTON}>
             <ArrowLeft size={BACK_ICON_SIZE} aria-hidden="true" />
           </button>
-          <span className={cn(TEXT.title, 'truncate')}>{name}</span>
+          <span className={cn(TEXT.heading, 'truncate')}>{name}</span>
         </>
       ) : (
         <>
           {page?.back}
-          <span className={cn(TEXT.title, 'truncate')}>{name}</span>
+          <span className={cn(TEXT.heading, 'truncate')}>{name}</span>
         </>
       )}
     </div>
@@ -333,7 +450,7 @@ function SettingsPhoneBar({ name, onBack, backLabel }: { name: string; onBack: (
 /** The window's sections as a phone's grouped list: a row each - its glyph, its name and a chevron - that opens it. */
 function SettingsPhoneList<K extends string>({ groups, onChoose }: { groups: RailGroup<K>[]; onChoose: (key: K) => void }) {
   return (
-    <div data-dialog-body="" className="flex-1 min-h-0 overflow-y-auto bg-canvas/60 px-4 pb-8 animate-fade-in">
+    <div data-dialog-body="" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-canvas/60 px-4 pb-8 animate-fade-in">
       {groups.map((g, gi) => (
         <div key={g.label ?? gi} className="pt-6">
           {g.label && <p className="mb-1 text-xs font-semibold text-ink-caption">{g.label}</p>}
@@ -360,7 +477,7 @@ function SettingsPhoneList<K extends string>({ groups, onChoose }: { groups: Rai
 
 export function SettingsWindow<K extends string>({
   onClose, dirty, discardLabels, ariaLabel, groups, active, onChange, title, footer, children,
-  rail, banner, notice, titleActions, titleActionsRef, closable, startOnPage = false,
+  rail, banner, notice, titleActions, titleActionsRef, closable, startOnPage = false, compact = false, roomy = false,
 }: {
   onClose: () => void
   dirty?: boolean
@@ -388,6 +505,10 @@ export function SettingsWindow<K extends string>({
    * tab ("Open Logs").
    */
   startOnPage?: boolean
+  /** An add-on's few sections: the window as tall as the tab it shows (SETTINGS_PANEL_COMPACT). */
+  compact?: boolean
+  /** The open section is an editor (a Karaoke brand on its picture): the big window (SETTINGS_PANEL_ROOMY), its content the panel's width, as every tab's is. */
+  roomy?: boolean
 }) {
   const single = groups.reduce((n, g) => n + g.items.length, 0) <= 1
   // ON A PHONE SETTINGS IS A LIST THAT OPENS PAGES (the mobile audit, 2026-11-16: a back bar, an 18-tab strip cut at the
@@ -405,7 +526,7 @@ export function SettingsWindow<K extends string>({
       dirty={dirty}
       discardLabels={discardLabels}
       overlayClassName={SETTINGS_OVERLAY}
-      panelClassName={SETTINGS_PANEL}
+      panelClassName={roomy ? SETTINGS_PANEL_ROOMY : compact ? SETTINGS_PANEL_COMPACT : SETTINGS_PANEL}
       phonePage
       ariaLabel={ariaLabel}
     >
@@ -423,6 +544,7 @@ export function SettingsWindow<K extends string>({
         banner={banner}
         contentKey={active}
         footer={footer}
+        fixed={roomy || compact}
       >
         {/* EVERY ROW'S CONTROL CENTERED ON ITS WORDS (2026-12-02, the maintainer): a switch, a button, a link or a row's
             icons stand in the middle of the name and the lines under it - in every Settings window, the app's and both

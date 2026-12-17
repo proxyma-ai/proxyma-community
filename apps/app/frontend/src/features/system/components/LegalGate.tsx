@@ -47,7 +47,7 @@ export function LegalGate({ status }: { status: LegalStatus }) {
     // The version the page was shown, never a fresh read: the server refuses any other.
     mutationFn: () => systemApi.acceptLegal(status.version),
     onSuccess: next => { qc.setQueryData(LEGAL_STATUS_KEY, next) },
-    onError: err => setError(apiErrorText(err) ?? t('Could not record your acceptance. Please try again.')),
+    onError: err => setError(apiErrorText(err) ?? t('Could not record your acceptance. Try again.')),
   })
 
   const busy = accept.isPending || quitting
@@ -56,15 +56,15 @@ export function LegalGate({ status }: { status: LegalStatus }) {
   const title = changed ? t('Our terms have changed') : t('Before you start')
 
   return (
-    <ModalShell closeOnBackdrop={false} role="alertdialog" ariaLabel={title} size="lg">
+    <ModalShell closeOnBackdrop={false} role="alertdialog" ariaLabel={title} size="md">
       <DialogBody centered>
         <FileText size={32} className="mb-4 text-brand-legible" aria-hidden="true" />
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription className="mt-2 self-stretch text-justify">
-          {t('For each task, Proxyma may send the AI services you connect what that task needs: your question, excerpts found in your sources, and the full text of a document or comment when the task reads or indexes it. It goes through their APIs, or to your AI assistant app over MCP.')}
+          {t("For each task, Proxyma may send the AI services you connect what that task needs: your question, excerpts found in your sources, and the full text of a document or comment the task reads or indexes. Data goes through each service's API, or to your AI assistant app over MCP.")}
         </DialogDescription>
         <DialogDescription className="mt-2 self-stretch text-justify">
-          {t("Whether a service keeps that data or uses it to train its models is set in your account with it and is outside Proxyma's control. Check it there.")}
+          {t("Whether a service keeps that data or trains AI models on the data is set in your account at that service, outside Proxyma's control; check the setting in that account.")}
         </DialogDescription>
 
         <div className="mt-4 self-stretch text-left">

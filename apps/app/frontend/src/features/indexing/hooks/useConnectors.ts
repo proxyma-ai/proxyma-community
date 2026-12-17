@@ -55,12 +55,12 @@ export function useSyncNow() {
     // looked like nothing had happened.
     onSuccess: async (data) => {
       await invalidateConnectorLists(qc)
-      if (!data.started) addToast(t('A sync is already running for this source'), 'info')
+      if (!data.started) addToast(t('This source is already syncing'), 'info')
     },
     onError: (err) => {
       // The server's sentence when it gave one - never a machine code or axios's own English.
       const reason = apiErrorText(err)
-      addToast(reason ? t('Failed to start sync: {reason}', { reason }) : t('Failed to start sync'), 'danger')
+      addToast(reason ? t('Could not start sync: {reason}', { reason }) : t('Could not start sync'), 'danger')
     },
   })
 }
@@ -77,7 +77,7 @@ export function useSetShared() {
       invalidateConnectorLists(qc)
       addToast(shared ? t('This source is now shared with others') : t('This source is no longer shared'), 'success')
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to change sharing'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not change sharing'), e), 'danger'),
   })
 }
 
@@ -91,9 +91,9 @@ export function useSetPriority() {
     mutationFn: ({ id, priority }: { id: string; priority: boolean }) => indexingApi.setPriority(id, priority),
     onSuccess: (_data, { priority }) => {
       invalidateConnectorLists(qc)
-      addToast(priority ? t('This source will be processed first') : t('Priority removed'), 'success')
+      addToast(priority ? t('This source is now prioritized') : t('Priority removed'), 'success')
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to update priority'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not update priority'), e), 'danger'),
   })
 }
 
@@ -105,7 +105,7 @@ export function useRemoveConnector() {
     mutationFn: indexingApi.removeConnector,
     onSuccess: () => invalidateConnectorLists(qc),
     onError: (e: unknown) => {
-      addToast(withReason(t('Failed to delete the source'), e), 'danger')
+      addToast(withReason(t('Could not delete the source'), e), 'danger')
     },
   })
 }
@@ -123,7 +123,7 @@ export function useReindex() {
       addToast(t('Re-indexing started'), 'success')
     },
     onError: (e: unknown) => {
-      addToast(withReason(t('Failed to start re-indexing'), e), 'danger')
+      addToast(withReason(t('Could not start re-indexing'), e), 'danger')
     },
   })
 }
@@ -141,7 +141,7 @@ export function useRetryFailed() {
       addToast(t('Retrying failed items'), 'success')
     },
     onError: (e: unknown) => {
-      addToast(withReason(t('Failed to retry items'), e), 'danger')
+      addToast(withReason(t('Could not retry items'), e), 'danger')
     },
   })
 }

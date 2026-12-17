@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import {
-  Button, Caption, DialogBody, DialogFooter, DialogHeader, DialogNotice, Divider, FieldSkeleton, FormStack, InlineNotice,
+  Button, DialogBody, DialogFooter, DialogHeader, DialogNotice, Divider, FieldSkeleton, FormStack, InlineNotice,
   Presence,
 } from '@/components/ui/kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -125,7 +125,7 @@ export function SourceDialog({ type, onClose }: { type: string; onClose: () => v
       // The caller already has this source (ConnectorService.asNewSource) - said in the reader's
       // language from the name the server returns, never as its English sentence.
       if (ax.response?.status === 409 && ax.response.data?.error === 'already_registered') {
-        setError(t('"{name}" is already one of your sources. Open it on the Sources page to sync it or change its settings.', { name: ax.response.data.name ?? '' }))
+        setError(t('"{name}" is already one of your sources. Sync or configure the source on the Sources page.', { name: ax.response.data.name ?? '' }))
         return
       }
       if (ax.response?.status === 409 && ax.response.data?.error === 'duplicate') {
@@ -140,7 +140,7 @@ export function SourceDialog({ type, onClose }: { type: string; onClose: () => v
       }
       // Every other refusal is a sentence written to be read - a field the server's own check
       // refused, a project the connection cannot see - and never axios's own English.
-      setError(apiErrorText(e) ?? t('Failed to register'))
+      setError(apiErrorText(e) ?? t('Could not add source'))
     } finally {
       setSaving(false)
     }
@@ -150,23 +150,29 @@ export function SourceDialog({ type, onClose }: { type: string; onClose: () => v
   const title = duplicateMatch ? t('Already added by someone else') : descriptor ? t(descriptor.addTitle) : t('Add a source')
 
   return (
-    <ModalShell onClose={onClose} closable={!saving} dirty={dirty} initialFocus="first-field" size="lg" ariaLabel={title}>
+    <ModalShell onClose={onClose} closable={!saving} dirty={dirty} initialFocus="first-field" size="md" ariaLabel={title}>
       {requestClose => (<>
         <DialogHeader
           icon={<SourceTypeMark type={type} size={20} className="text-brand-legible" />}
           title={title}
+          // What this type reads, in the catalog's words (it was a caption over the form, under a subtitle
+          // every service shared).
+          subtitle={duplicateMatch
+            ? t('You can use the shared copy instead of adding your own.')
+            : descriptor?.description ? t(descriptor.description) : t('Choose what the assistant reads from this service.')}
         />
 
         <DialogBody className="flex-1 flex flex-col justify-center">
           {!descriptor ? (
-            // The catalog is still on its way - it is asked for as the app starts, so this is brief.
-            <FieldSkeleton />
+            // The catalog is still on its way - it is asked for as the app starts, so this is brief. Shaped like the form that
+            // is coming - the connection, then the type's fields - so the dialog does not grow when it arrives.
+            <FormStack><FieldSkeleton /><FieldSkeleton /><FieldSkeleton /></FormStack>
           ) : duplicateMatch ? (
             <DialogNotice>
               {/* One sentence with the name in its slot, so a language can put the name where it goes. */}
               <p>
                 <Rich
-                  text={t('Another user already shares {name}. Skip to use their copy for free.')}
+                  text={t('Another user already shares {name}. Skip to use the shared copy at no extra cost.')}
                   parts={{ name: <span className="text-ink-primary">{duplicateMatch.matchedConnectorName}</span> }}
                 />
               </p>
@@ -178,7 +184,6 @@ export function SourceDialog({ type, onClose }: { type: string; onClose: () => v
             <ConnectionPicker choice={connection} addInFooter />
           ) : (
             <FormStack className="animate-fade-in">
-              {descriptor.description && <Caption>{t(descriptor.description)}</Caption>}
               {/* Where the source lives first, then what it is there. */}
               <ConnectionPicker choice={connection} disabled={saving} />
               <div className={fieldsShake.shaking ? 'animate-shake' : undefined}>

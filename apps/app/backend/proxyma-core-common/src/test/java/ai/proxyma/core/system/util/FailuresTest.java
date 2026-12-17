@@ -293,6 +293,12 @@ class FailuresTest {
             assertEquals(Failures.NO_CREDIT, Failures.describe(new RuntimeException(
                     "429 - {\"error\":{\"code\":\"insufficient_quota\"}}")));
             assertTrue(!Failures.describe(new RuntimeException("400 - bad request")).equals(Failures.NO_CREDIT));
+            // OpenRouter's, once its credit ceiling has found the balance covers too few tokens to retry with.
+            assertEquals(Failures.NO_CREDIT, Failures.describe(new StreamedHttpError(
+                    "402 Payment Required from POST https://openrouter.ai/api/v1/chat/completions",
+                    "{\"error\":{\"message\":\"This request requires more credits, or fewer max_tokens. You requested up to "
+                            + "128000 tokens, but can only afford 1016. To increase, visit https://openrouter.ai/settings/credits "
+                            + "and add more credits\",\"code\":402}}")));
         }
 
         @Test
@@ -300,6 +306,32 @@ class FailuresTest {
         void notTwice() {
             String body = "{\"error\":\"bad thing\"}";
             assertEquals("400 - " + body, Failures.describe(new StreamedHttpError("400 - " + body, body)));
+        }
+    }
+
+    @Nested
+    @DisplayName("a failure stored before its sentence existed")
+    class Reworded {
+
+        @Test
+        @DisplayName("is said as it would be now: a spent credit, and the search index's older messages")
+        void olderShapes() {
+            assertEquals(Failures.NO_CREDIT, Failures.reword("402 Payment Required from POST "
+                    + "https://openrouter.ai/api/v1/chat/completions: This request requires more credits, or fewer max_tokens."));
+            assertEquals(Failures.INDEX_NOT_RUNNING, Failures.reword(
+                    "ChromaDB upsert failed for collection 357cbd81b0ce4be3930286f0a4b6e4a9: ChromaApi must not be null"));
+            assertEquals(Failures.indexWriteFailed("401 Unauthorized from POST https://api.openai.com/v1/embeddings"),
+                    Failures.reword("ChromaDB upsert failed for collection 357cbd81-b0ce-4be3: "
+                            + "401 Unauthorized from POST https://api.openai.com/v1/embeddings"));
+        }
+
+        @Test
+        @DisplayName("anything else, and nothing, is left as it was")
+        void restUnchanged() {
+            assertEquals("The file is password-protected.", Failures.reword("The file is password-protected."));
+            assertEquals("ChromaDB upsert failed for collection c1", Failures.reword("ChromaDB upsert failed for collection c1"));
+            assertEquals(null, Failures.reword(null));
+            assertEquals("", Failures.reword(""));
         }
     }
 }

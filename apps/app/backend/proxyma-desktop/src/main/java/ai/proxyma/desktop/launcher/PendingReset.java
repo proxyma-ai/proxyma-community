@@ -35,7 +35,9 @@ import java.util.List;
  * a reset and would be silently expensive or unrecoverable to lose: license.dat (the user is still
  * a customer), the credential encryption key (deleting it does not remove stored credentials, it
  * makes them permanently undecryptable), the access code, and parts/ + runtime/ - the downloaded
- * release and the Python built from it, several hundred megabytes that hold no user data. Listing
+ * release and the Python built from it, several hundred megabytes that hold no user data - and
+ * karaoke/ and studio/, the songs, templates and recordings of Karaoke video and Flute studio, which
+ * are the person's own work and nothing can fetch again (the maintainer, 2026-12-14). Listing
  * what goes means a directory added later survives by default, which is the safe direction to fail.
  *
  * <p>WHAT LIVES OUTSIDE THE DATA DIRECTORY is listed in the marker by the app, which is the only

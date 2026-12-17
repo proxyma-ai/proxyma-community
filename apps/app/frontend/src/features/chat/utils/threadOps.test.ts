@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appendSettled, applyStepLimit, applyText, claimToolCalls, idlessTail, placeInjected, settledLength, withServerIds } from './threadOps.ts'
+import { appendSettled, applyStepLimit, applyText, claimToolCalls, idlessTail, placeInjected, markStopped, settledLength, withServerIds } from './threadOps.ts'
 import type { ChatMessage, ToolCallInfo } from '../types/chat.types'
 
 const user = (content: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({ role: 'user', content, ...extra })
@@ -114,4 +114,20 @@ test('ids from the end of a tail: earlier messages keep theirs, queued ones are 
 test('ids from a whole transcript shorter than the thread: what it does not have loses a stale id', () => {
   const thread = [user('hidden', { id: 9 }), user('q', { id: 1 }), agent('a')]
   assert.deepEqual(withServerIds(thread, [{ id: 1 }, { id: 2 }]).map(m => m.id), [undefined, 1, 2])
+})
+
+test('an answer cut short by Stop is marked; nothing else is', () => {
+  const cut = markStopped([{ role: 'user', content: 'q' }, { role: 'assistant', content: 'half an ans' }])
+  assert.equal(cut[1].stopped, true)
+  // Stop before a word was written: nothing to mark, nothing added.
+  const none = [{ role: 'user' as const, content: 'q' }]
+  assert.equal(markStopped(none), none)
+  // An error row, a row of tool calls alone, and a message queued after the answer are left alone.
+  const failed = [{ role: 'user' as const, content: 'q' }, { role: 'assistant' as const, content: 'boom', error: true }]
+  assert.equal(markStopped(failed), failed)
+  const steps = [{ role: 'user' as const, content: 'q' }, { role: 'assistant' as const, content: '' }]
+  assert.equal(markStopped(steps), steps)
+  const queued = markStopped([{ role: 'user', content: 'q' }, { role: 'assistant', content: 'half' }, { role: 'user', content: 'next', queued: true }])
+  assert.equal(queued[1].stopped, true)
+  assert.equal(queued[2].stopped, undefined)
 })

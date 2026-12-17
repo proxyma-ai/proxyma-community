@@ -1,7 +1,7 @@
 import {
   Checkbox, Disclosure, Field, FormStack, Input, ListEditor, SecretInput, Select, SwitchRow, Textarea,
 } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { EditableRows, SecretAutosave } from '@/components/ui/AutosaveFields'
 import { useTranslation } from '@/i18n'
 import type { FieldSpec } from '../services/catalogApi'
@@ -19,12 +19,12 @@ export function fieldProblemText(problem: FieldProblem | undefined, t: Translate
         ? t('Must be a whole number between {min} and {max}', { min: problem.min, max: problem.max })
         : t('Must be a whole number')
     case 'url': return t('Must start with http:// or https://')
-    case 'option': return t('Choose one of the options')
+    case 'option': return t('Choose an option')
     case 'pattern':
       return problem.example
-        ? t('Not in the form expected, for example {example}', { example: problem.example })
-        : t('Not in the form expected')
-    case 'oneLine': return t('Must be on one line')
+        ? t('Invalid format. Example: {example}', { example: problem.example })
+        : t('Invalid format')
+    case 'oneLine': return t('Must be a single line')
   }
 }
 

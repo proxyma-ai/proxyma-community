@@ -68,47 +68,47 @@ export function AssistantsTab({ onOpenTab, trackChange, pending }: { onOpenTab: 
 
   return (
     // Opens like every other tab with an introduction - SettingsSections' intro, at the caption
-    // size; it was a 14px paragraph here alone. Then two sections: where the assistants connect,
-    // and how each one is set up.
-    <SettingsSections intro={<>
-      {t('Let Claude, ChatGPT and Gemini search your sources.')}{' '}
-      {t('What they read from your sources goes to their provider.')}
-    </>}>
-      <div className="space-y-4">
-      {/* A value to copy, shown as a field - the kit's CopyField. */}
-      <CopyField
-        label={t('Proxyma address for assistants')}
-        value={url}
-        copyLabel={t('Copy')}
-        copiedLabel={t('Copied')}
-      />
+    // size; it was a 14px paragraph here alone. Then two groups: where the assistants connect and
+    // what they may do, and how each one is set up.
+    <SettingsSections intro={t("Assistants search your sources; the assistant's AI provider sees what the assistant reads.")}
+      introTooltip={t('Works with assistants such as Claude, ChatGPT and Gemini.')}>
+      {/* ONE GROUP (the add-ons' grammar, 2026-12-12): where an assistant connects and whether it may change things. The
+          switch was a section of its own, its heading the only thing in it; the address stood above with no heading. */}
+      <SettingsSection title={t('Access')} caption={t('The address assistants connect to, and what assistants may do.')}>
+        {/* A value to copy, shown as a field - the kit's CopyField. */}
+        <CopyField
+          label={t('Proxyma address for assistants')}
+          hint={t('The address an assistant connects to.')}
+          value={url}
+          copyLabel={t('Copy')}
+          copiedLabel={t('Copied')}
+        />
 
-      <Presence show={FEATURES.auth}>
-        <Callout
-          tone="neutral"
-          actions={(
-            <Button variant="secondary" onClick={() => onOpenTab('API Tokens')}>
-              <KeyRound size={14} aria-hidden="true" />
-              {t('Open API Tokens')}
-            </Button>
-          )}
-        >
-          {t('Each assistant needs an access token from API Tokens. Put it where you see {token}.', { token: TOKEN })}
-        </Callout>
-      </Presence>
+        <Presence show={FEATURES.auth}>
+          <Callout
+            tone="neutral"
+            actions={(
+              <Button variant="secondary" onClick={() => onOpenTab('API Tokens')}>
+                <KeyRound size={14} aria-hidden="true" />
+                {t('Open API Tokens')}
+              </Button>
+            )}
+          >
+            {t('Each assistant needs an access token from API Tokens. Replace {token} with the token.', { token: TOKEN })}
+          </Callout>
+        </Presence>
 
-      <Presence show={!!remoteWithoutAuth}>
-        <Callout tone="warning">
-          {t('From another computer, assistants work only if the server sets PROXYMA_EXPOSE_MCP=true. Anyone with this token can then use its tools.')}
-        </Callout>
-      </Presence>
-      </div>
+        <Presence show={!!remoteWithoutAuth}>
+          <Callout tone="warning">
+            {t("From another computer, assistants work only if the server sets PROXYMA_EXPOSE_MCP=true. Anyone with this token can then use Proxyma's tools.")}
+          </Callout>
+        </Presence>
 
-      <SettingsSection title={t('Changes')} gap="list">
+        {/* A setting of the group, its switch at the row's far right - no row padding in a stack of fields. */}
         <SwitchRow
           className="py-0"
           title={t('Let assistants make changes')}
-          caption={t('Off, assistants change nothing in your connected systems. On, they can also post replies, create issues and change sources; most assistant apps ask you before each one.')}
+          caption={t('When off, assistants can only read. When on, assistants can also make changes; most assistant apps ask for confirmation first.')}
           checked={writes}
           onChange={v => trackChange('connector-tools', 'assistant-writes', v ? 'true' : 'false')}
         />
@@ -116,7 +116,7 @@ export function AssistantsTab({ onOpenTab, trackChange, pending }: { onOpenTab: 
 
       {/* A section with its name, as every other picker in Settings has (on a phone the tabs are one Select, and with no
           heading it read as part of "Changes", 2026-11-18). */}
-      <SettingsSection title={t('Connect an assistant')}>
+      <SettingsSection title={t('Connect an assistant')} caption={t('Set up an AI app to use your sources and tools.')}>
         <SubNavTabs tabs={tabs} active={client} onChange={setClient} />
         <FadeSwap swapKey={client}>
           {client === 'claude-code' && <ClaudeCode url={url} needsToken={needsToken} token={token} />}
@@ -142,8 +142,8 @@ function ClaudeCode({ url, needsToken, token }: ClientProps) {
     + (needsToken ? ` --header "Authorization: Bearer ${token}"` : '')
   return (
     <StepList intro={t("Anthropic's coding assistant for the terminal and VS Code.")}>
-      <StepItem text={t('Run this in a terminal:')}><CodeBlock text={command} /></StepItem>
-      <StepItem text={t('Start Claude Code and ask it about your documents.')} />
+      <StepItem text={t('Run this in a terminal:')}><CodeBlock text={command} secret={token} /></StepItem>
+      <StepItem text={t('Start Claude Code and ask Claude about your documents.')} />
     </StepList>
   )
 }
@@ -169,16 +169,16 @@ function ClaudeDesktop({ url, needsToken, token }: ClientProps) {
             {t('Download for Claude')}
           </ButtonLink>
         </StepItem>
-        <StepItem text={t('Claude opens it: choose Install. From a browser, open the downloaded file first.')} />
-        <StepItem text={t('Ask Claude about your documents, or to work on your YouTube comments.')} />
+        <StepItem text={t('Claude opens the file: choose Install. From a browser, open the downloaded file first.')} />
+        <StepItem text={t('Ask Claude about your documents, or ask Claude to handle your YouTube comments.')} />
       </StepList>
     )
   }
   return (
     <StepList intro={t('The Claude desktop app. Needs Node.js 18 or later.')}>
-      <StepItem text={t('Install Node.js from nodejs.org if you do not have it.')} />
-      <StepItem text={t('In Claude, open Settings > Developer > Edit Config, and add this to the file:')}><CodeBlock text={config} /></StepItem>
-      <StepItem text={t('Quit Claude completely and open it again.')} />
+      <StepItem text={t('Install Node.js from nodejs.org if Node.js is not installed.')} />
+      <StepItem text={t('In Claude, open Settings > Developer > Edit Config, and add this to the file:')}><CodeBlock text={config} secret={token} /></StepItem>
+      <StepItem text={t('Quit Claude completely and open Claude again.')} />
     </StepList>
   )
 }
@@ -205,8 +205,8 @@ function Gemini({ url, needsToken, token }: ClientProps) {
     + ` proxyma ${url}`
   return (
     <StepList intro={t("Google's assistant for the terminal.")}>
-      <StepItem text={t('Install Gemini CLI, then run this in a terminal:')}><CodeBlock text={command} /></StepItem>
-      <StepItem text={t('Start Gemini CLI and ask it about your documents.')} />
+      <StepItem text={t('Install Gemini CLI, then run this in a terminal:')}><CodeBlock text={command} secret={token} /></StepItem>
+      <StepItem text={t('Start Gemini CLI and ask Gemini about your documents.')} />
     </StepList>
   )
 }
@@ -218,7 +218,7 @@ function Copilot({ url, needsToken, token }: ClientProps) {
   const config = JSON.stringify({ servers: { proxyma: server } }, null, 2)
   return (
     <StepList intro={t('Copilot Chat in VS Code, in agent mode.')}>
-      <StepItem text={t('Add this to .vscode/mcp.json:')}><CodeBlock text={config} /></StepItem>
+      <StepItem text={t('Add this to .vscode/mcp.json:')}><CodeBlock text={config} secret={token} /></StepItem>
     </StepList>
   )
 }
@@ -226,7 +226,11 @@ function Copilot({ url, needsToken, token }: ClientProps) {
 // The kit's code block with its copy button - one line scrolls sideways (a command is copied and
 // pasted whole, so it must not wrap), a block of JSON keeps its indentation. The copy falls back to
 // a hidden textarea where the clipboard API is refused, as on a Home Server read over plain http.
-function CodeBlock({ text }: { text: string }) {
+//
+// THE ACCESS TOKEN IS SHOWN BY ITS ENDS AND COPIED WHOLE (the review of 2026-12-07: the command carried this install's
+// token in full, so anyone looking at the screen, or any screenshot of it, carried it too).
+function CodeBlock({ text, secret }: { text: string; secret?: string }) {
   const { t } = useTranslation()
-  return <KitCodeBlock text={text} copyLabel={t('Copy')} copiedLabel={t('Copied')} />
+  const hidden = secret && secret !== TOKEN && secret.length > 12 ? `${secret.slice(0, 8)}...${secret.slice(-4)}` : null
+  return <KitCodeBlock text={text} copyLabel={t('Copy')} copiedLabel={t('Copied')}>{hidden && secret ? text.split(secret).join(hidden) : undefined}</KitCodeBlock>
 }

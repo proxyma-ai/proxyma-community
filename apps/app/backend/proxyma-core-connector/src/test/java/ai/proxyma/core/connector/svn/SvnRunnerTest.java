@@ -116,10 +116,10 @@ class SvnRunnerTest {
 
         Iterator<ItemMetadata> listing = session.list(ListRequest.full());
         assertThat(listing.hasNext()).isFalse();
-        assertThat(((SyncErrorAware) listing).getErrorMessage()).contains("not on the server of its SVN connection");
+        assertThat(((SyncErrorAware) listing).getErrorMessage()).contains("not on the server of the source's SVN connection");
 
         AccessCheck probe = session.verifyAccess();
-        assertThat(probe.detail()).contains("not on the server of its SVN connection");
+        assertThat(probe.detail()).contains("not on the server of the source's SVN connection");
 
         // The same check for a fetch the drain makes, by the item's id under the stored URL.
         ItemMetadata item = new ItemMetadata();

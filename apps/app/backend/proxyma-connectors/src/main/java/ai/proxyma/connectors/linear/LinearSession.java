@@ -110,12 +110,12 @@ final class LinearSession implements ConnectorSession {
             List<String> missing = teams.stream().filter(k -> !visible.contains(k)).toList();
             if (!missing.isEmpty()) {
                 return AccessCheck.failed("Linear has no team " + String.join(", ", missing)
-                        + ", or the connection cannot see it.");
+                        + ", or the connection cannot see that team.");
             }
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("Linear did not accept the key. Replace it in Settings > Connections.");
+                return AccessCheck.failed("Linear did not accept the key; replace the key in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {

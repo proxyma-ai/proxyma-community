@@ -300,7 +300,7 @@ class HubSpotConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("HubSpot is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("HubSpot is limiting how often Proxyma can ask; the next sync will try again.");
         }
         // Not sat out: the day's allowance comes back at midnight, so the next sync asks again.
         assertThat(api.requests(COMPANIES)).hasSize(1);
@@ -323,10 +323,9 @@ class HubSpotConnectorTest {
         try (ConnectorSession s = session(Map.of("objects", "companies"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("HubSpot refused the connection's credential. "
-                    + "Replace it, or sign in again, in Settings > Connections.");
+            assertThat(listing.getErrorMessage()).isEqualTo("HubSpot refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
             assertThat(s.verifyAccess().detail())
-                    .isEqualTo("HubSpot did not accept the token. Replace it in Settings > Connections.");
+                    .isEqualTo("HubSpot did not accept the token; replace the token in Settings > Connections.");
         }
         api.reset();
         api.on("GET", "/account-info/" + V + "/details").json("{'portalId':4455}");
@@ -334,7 +333,7 @@ class HubSpotConnectorTest {
         api.on("GET", "/crm/objects/" + V + "/tickets").status(403).json("{'status':'error','category':'MISSING_SCOPES'}");
         try (ConnectorSession s = session(Map.of("objects", "companies,tickets"))) {
             assertThat(s.verifyAccess().detail())
-                    .isEqualTo("HubSpot will not let this connection read tickets. Give its key the read scope for tickets.");
+                    .isEqualTo("HubSpot will not let this connection read tickets; give the connection's key the read scope for tickets.");
         }
         try (ConnectorSession s = session(Map.of("objects", "companies"))) {
             assertThat(s.verifyAccess()).isEqualTo(AccessCheck.verified());

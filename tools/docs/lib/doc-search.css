@@ -1,0 +1,59 @@
+/* Proxyma documentation - the search box and its results (doc-search.js), for a document built with
+   `search`. The box is the kit's SearchInput: a field's fill and edge, 8px, 32px tall, the glass at
+   the left, its placeholder in italic caption ink; the "/" that focuses it is a Kbd at its right.
+   Hidden until the script has run - a box that searches nothing is worse than none. */
+.doc-search{display:none; position:relative; align-items:center; margin:12px 4px 0}
+html[data-search-ready] .doc-search{display:flex}
+.doc-search input{
+  flex:1 1 auto; min-width:0; height:32px; padding:0 30px 0 32px; font:inherit; font-size:13px; line-height:18px;
+  color:rgb(var(--ink-primary)); background:rgb(var(--field)); border:1px solid rgb(var(--edge)); border-radius:8px; outline:none;
+  transition:border-color var(--motion-fast) var(--ease-in-out), box-shadow var(--motion-fast) var(--ease-in-out);
+}
+.doc-search input::placeholder{color:rgb(var(--ink-caption)); font-style:italic}
+.doc-search input:hover{border-color:rgb(var(--ink-caption) / .6)}
+.doc-search input:focus{border-color:rgb(var(--brand-solid)); box-shadow:var(--focus-shadow)}
+.doc-search input::-webkit-search-cancel-button{-webkit-appearance:none}
+.doc-search-icon{position:absolute; left:10px; top:50%; width:14px; height:14px; margin-top:-7px; color:rgb(var(--ink-caption)); pointer-events:none}
+.doc-search-icon svg{display:block; width:14px; height:14px}
+.doc-search-key{
+  position:absolute; right:8px; top:50%; transform:translateY(-50%); pointer-events:none;
+  font-family:var(--font-mono); font-size:11px; line-height:16px; min-width:18px; text-align:center; padding:0 4px;
+  color:rgb(var(--ink-caption)); border:1px solid rgb(var(--line)); border-radius:4px; background:rgb(var(--surface));
+  transition:opacity var(--motion-fast) var(--ease-in-out);
+}
+.doc-search input:focus ~ .doc-search-key, .doc-search input:not(:placeholder-shown) ~ .doc-search-key{opacity:0}
+
+/* The results: a list as the contents is, each a title, where it is, and the words around the match. */
+.doc-results{padding:4px 0 24px}
+.doc-results[hidden]{display:none}
+.doc-results-count,.doc-results-none{margin:4px 10px 8px; font-size:12px; line-height:16px; color:rgb(var(--ink-caption))}
+.doc-results-none{font-size:13px; line-height:18px}
+.doc-results ol{list-style:none; margin:0; padding:0}
+.doc-results li{margin:0}
+.toc .doc-results a{display:flex; flex-direction:column; gap:2px; padding:8px 10px; border-radius:8px; color:rgb(var(--ink-secondary))}
+.toc .doc-results a:hover{background:rgb(var(--surface) / .5)}
+.toc .doc-result.is-active a{background:rgb(var(--surface))}
+.doc-result-title{font-size:14px; line-height:20px; font-weight:500; color:rgb(var(--ink-primary))}
+.doc-result-path{font-size:12px; line-height:16px; color:rgb(var(--ink-caption))}
+.doc-result-text{font-size:12px; line-height:17px; color:rgb(var(--ink-secondary)); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden}
+.doc-results mark{background:rgb(var(--brand-pale)); color:rgb(var(--brand-legible)); border-radius:3px; padding:0 1px}
+.sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
+
+/* THE MANUAL'S CONTENTS (`openContents`, the UI guideline since 2026-12-12 - the maintainer: "Remake it similar to the
+   user manual"): the document's title and what it is for at the top of the panel; each chapter a row of its own in
+   primary ink with a hairline running to its caret; its sections under it, a step smaller in caption ink, on a line down
+   their left, the one being read in the brand's legible ink. */
+.toc-intro{padding:8px 10px 20px}
+.toc-intro[hidden]{display:none}
+.toc-title{margin:0 0 8px; font-size:22px; line-height:28px; font-weight:600; color:rgb(var(--ink-primary))}
+.toc-lede{margin:0; font-size:13px; line-height:20px; color:rgb(var(--ink-secondary))}
+.toc-chapters nav > ol > li{margin-bottom:10px}
+.toc-chapters nav > ol > li > .toc-row{gap:8px}
+.toc-chapters nav > ol > li > .toc-row > a{flex:0 1 auto; font-size:14px; line-height:20px; font-weight:500; color:rgb(var(--ink-primary)); padding:5px 0 5px 10px; background:none}
+.toc-chapters nav > ol > li > .toc-row::after{content:""; order:1; flex:1 1 auto; height:1px; background:rgb(var(--line) / .6)}
+.toc-chapters nav > ol > li > .toc-row > .toc-caret{order:2}
+.toc-chapters nav > ol > li > .toc-row > a:hover{background:none; color:rgb(var(--brand-legible))}
+.toc-chapters nav > ol > li > .toc-row > a.active{background:none; color:rgb(var(--brand-legible))}
+.toc-chapters nav ol ol{margin:2px 0 4px 10px; padding-left:8px; border-left:1px solid rgb(var(--line) / .6)}
+.toc-chapters nav ol ol a{font-size:13px; line-height:18px; padding:5px 10px; border-radius:6px}
+.toc-chapters nav ol ol a.active{background:none; color:rgb(var(--brand-legible)); font-weight:500}

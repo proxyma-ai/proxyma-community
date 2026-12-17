@@ -144,7 +144,7 @@ public class IngestService {
     public Saved upsertFile(RegisteredConnector source, IngestDraft draft, SpooledFile file) {
         String externalId = draft.checkedExternalId();
         String fileName = file.fileName() == null ? "" : IngestDraft.oneLine(lastSegment(file.fileName()));
-        if (fileName.isEmpty()) throw new IngestRefusedException("The file has no name. Send it with its file name.");
+        if (fileName.isEmpty()) throw new IngestRefusedException("Cannot upload a file with no name; send the file with a file name.");
         if (file.size() <= 0) throw new IngestRefusedException("The file is empty.");
         if (file.size() > MAX_FILE_BYTES) {
             throw new IngestRefusedException.TooLarge("The file is larger than " + (MAX_FILE_BYTES / (1024 * 1024)) + " MB.");

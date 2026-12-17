@@ -14,10 +14,7 @@ import { useTranslation, useI18n, LOCALES, LOCALE_NAMES } from '@/i18n'
 import { useThemeStore } from '@/store/themeStore'
 
 /**
- * Appearance and language, as MENU ROWS - shared by every menu that carries them: MobileMenu below
- * `lg`, and AppMenu (desktop) and UserMenu (server) above it. Written once in MobileMenu until
- * 2026-09-14, when the maintainer moved both off the header bar into the account menu at every
- * width, and three copies of the same two groups would have been three places to disagree.
+ * Appearance and language, as MENU ROWS, for the app menu (AppMenuRows: the phone's More and the sidebar's foot).
  *
  * Both are the same shape since 0.13.0 - one row showing the current value, opening a submenu of
  * every choice. The ROWS ARE THE KIT'S since the 2026-10 rebuild (`AppearanceMenuRow`,
@@ -95,7 +92,7 @@ export function AccentMenuRow({ className }: { className?: string }) {
     teal: t('Teal'), blue: t('Blue'), violet: t('Violet'), green: t('Green'), amber: t('Amber'), rose: t('Rose'),
   }
   const swatch = (a: AccentPreference) => (
-    <span aria-hidden="true" className="h-[15px] w-[15px] shrink-0 rounded-[4px]" style={{ backgroundColor: ACCENT_SWATCH[a] }} />
+    <span aria-hidden="true" className="size-4 shrink-0 rounded-sm" style={{ backgroundColor: ACCENT_SWATCH[a] }} />
   )
   return (
     <SubmenuRow<AccentPreference>

@@ -9,6 +9,32 @@
  * ===================================================================================== */
 
 import type { Config } from 'tailwindcss'
+import plugin from 'tailwindcss/plugin'
+
+/**
+ * THE CONTAINER LADDER (from the review of a third-party kit, 2026-12-05): the widths a part of a page is laid out by when
+ * its own box, not the window, decides - a dock, a side panel or the Settings window shrinks the content, so `md:` answers
+ * the wrong question there. Each is a variant on an element inside an `@container` (Tailwind's `container-type`):
+ * `cq-md:` from 40rem, `cq-below-md:` under it, `cq-xs-md:` from 30rem up to 40rem. The names are the widths the pages
+ * wrote by hand before, so moving one to its name changes nothing. The SAME numbers are layoutRules.ts' CONTAINERS -
+ * layoutRules.test.ts fails while the two differ.
+ */
+export const CONTAINER_LADDER = {
+  '2xs': 18, xs: 30, sm: 36, md: 40, lg: 44, xl: 48, '2xl': 52, '3xl': 56, '4xl': 60, '5xl': 72,
+} as const
+
+const containerVariants = plugin(({ addVariant }) => {
+  const steps = Object.entries(CONTAINER_LADDER)
+  for (const [name, rem] of steps) {
+    addVariant(`cq-${name}`, `@container (min-width: ${rem}rem)`)
+    addVariant(`cq-below-${name}`, `@container (max-width: ${rem - 0.01}rem)`)
+  }
+  for (const [a, from] of steps) {
+    for (const [b, to] of steps) {
+      if (to > from) addVariant(`cq-${a}-${b}`, `@container (min-width: ${from}rem) and (max-width: ${to - 0.01}rem)`)
+    }
+  }
+})
 
 /**
  * PROXYMA TAILWIND PRESET - the type scale, radius scale, elevation scale and colour
@@ -72,7 +98,7 @@ export default {
      *              desktop window dragged short. Collapse vertical padding, never both bars.
      *   tall       enough height to spend on breathing room.
      *   touch      the pointer is a finger: 44px targets, no hover-only affordance.
-     *   mouse      a fine pointer: hover is available and 36px targets are fine.
+     *   mouse      a fine pointer: hover is available and 28px targets are fine.
      *   stylus     fine pointer, no hover - an iPad with a pencil. Sizes like touch, hovers like
      *              nothing. Rare, and cheap to be right about.
      *
@@ -110,15 +136,18 @@ export default {
       stylus: { raw: '(pointer: fine) and (hover: none)' },
     },
     /**
-     * RADIUS BY ROLE (since 2026-10-28; 8/12/6 since 2026-10-29, the depth review - it was 6/10/4).
-     * Set on `theme`, not `extend`, so Tailwind's own steps are gone and a stray `rounded-xl` or
-     * `rounded-3xl` compiles to nothing rather than to a sixth radius:
+     * RADIUS BY ROLE (since 2026-10-28; 8/10/6 since 2026-12-06, the glass kit's - 8/12/6 from
+     * 2026-10-29, 6/10/4 before). Set on `theme`, not `extend`, so Tailwind's own steps are gone and
+     * a stray step compiles to nothing rather than to a radius of its own:
      *
      *   rounded-sm    6px  a SMALL box - a badge, a chip (since 2026-11-08: the button's corner in
-     *                      proportion, never a pill), a kbd
-     *   rounded       8px  \ every CONTROL - buttons, fields, menu rows
+     *                      proportion, never a pill), a kbd, a chosen option inside a track
+     *   rounded       8px  \ every CONTROL - buttons, fields, menu rows, a segmented track
      *   rounded-md    8px  /
-     *   rounded-lg   12px  every SURFACE - panels, dialogs, popovers, menus, cards, the composer
+     *   rounded-lg   10px  every SURFACE - panels, dialogs, popovers, menus, cards
+     *   rounded-xl   16px  \ larger frames that name them - the composer; see below
+     *   rounded-2xl  20px   |
+     *   rounded-3xl  24px  /
      *   rounded-full       a genuine circle or pill - avatars, status dots, switches
      */
     borderRadius: {
@@ -126,7 +155,8 @@ export default {
       sm: '6px',
       DEFAULT: '8px',
       md: '8px',
-      lg: '12px',
+      // 10px since 2026-12-06: the glass kit's card and panel corner (it was 12px).
+      lg: '10px',
       // xl and up were lost when this scale replaced Tailwind's on 2026-10-29, and every `rounded-xl`
       // and `rounded-2xl` in four apps silently drew square (the maintainer's review the same day).
       xl: '16px',
@@ -160,10 +190,11 @@ export default {
        *
        * `tap` is 44px: the smallest target a finger hits reliably, and what Apple's HIG has
        * asked for since 2010. WCAG 2.2 SC 2.5.8 sets a floor of 24px, which is a floor and not a
-       * design - the kit's icon buttons are 36px, which passes it on a mouse and is uncomfortable
-       * on glass. Pair them: `w-9 h-9 touch:w-11 touch:h-11`.
+       * design - the kit's controls are 28px under a mouse (the glass kit's, since 2026-12-06),
+       * which passes it and is uncomfortable on glass. Pair them: `h-7 touch:h-tap`.
        *
-       * `tap-sm` is the 36px the kit already uses, named so a component can say which it means.
+       * `tap-sm` is 36px, a touch target for what sits inside a track or a row (a segmented
+       * option, a small button), named so a component can say which it means.
        */
       minWidth: { tap: '44px', 'tap-sm': '36px' },
 
@@ -255,8 +286,17 @@ export default {
         // TWO ROLES WITH SIZES OF THEIR OWN (2026-11-16, the mobile audit: four roles within 3px on a phone): a page's
         // title and a section's heading. The desktop sizes of xl and sm; on glass a large title and a heading a step
         // over the text (proxyma-tokens.css), so a phone's screen has three levels that read apart.
-        page:    ['var(--text-page, 16px)', { lineHeight: 'var(--leading-page, 22px)' }],
-        section: ['var(--text-section, 13px)', { lineHeight: 'var(--leading-section, 18px)' }],
+        // THE HEADINGS, A STEP EACH (the maintainer, 2026-12-12: "The headings must be reworked ... redesign the style for each
+        // heading level"): a page's title 22, a dialog's or a settings tab's 18, a section's or a group's 16 - and a group in
+        // a group, a card's, a panel's or a bar's 14 (lg) - over the 13 of a field's label. Each reads apart from the next,
+        // on glass too (proxyma-tokens.css), where they had collapsed into 14/14/13 and a section outgrew its dialog.
+        page:    ['var(--text-page, 22px)', { lineHeight: 'var(--leading-page, 28px)' }],
+        heading: ['var(--text-heading, 18px)', { lineHeight: 'var(--leading-heading, 24px)' }],
+        section: ['var(--text-section, 16px)', { lineHeight: 'var(--leading-section, 22px)' }],
+        // The product's name beside its mark in an app's header: one size in every app (it was text-[20px] in three).
+        wordmark: ['20px', { lineHeight: '28px' }],
+        // A transport's clock - where the playhead is, read at a glance (the Flute studio's mockup, 2026-12-06).
+        clock: ['20px', { lineHeight: '28px' }],
         '3xl':  ['30px', { lineHeight: '38px', letterSpacing: '-0.02em' }],
         '4xl':  ['36px', { lineHeight: '44px', letterSpacing: '-0.02em' }],
         '5xl':  ['48px', { lineHeight: '56px', letterSpacing: '-0.02em' }],
@@ -279,6 +319,9 @@ export default {
         // and solid on the landing site with one class.
         field:           'rgb(var(--field) / calc(var(--field-alpha, 1) * <alpha-value>))',
         line:            'rgb(var(--line) / <alpha-value>)',
+        // A CONTROL'S EDGE (the glass kit's, 2026-12-06): an outlined button, a field, a segmented track.
+        edge:            'rgb(var(--edge) / <alpha-value>)',
+        'surface-hover': 'rgb(var(--surface-hover) / <alpha-value>)',
         ink: {
           primary:   'rgb(var(--ink-primary) / <alpha-value>)',
           secondary: 'rgb(var(--ink-secondary) / <alpha-value>)',
@@ -315,6 +358,8 @@ export default {
         danger:  { DEFAULT: 'rgb(var(--danger) / <alpha-value>)',  solid: 'rgb(var(--danger-solid) / <alpha-value>)' },
         warning: { DEFAULT: 'rgb(var(--warning) / <alpha-value>)', solid: 'rgb(var(--warning-solid) / <alpha-value>)' },
         'on-status': 'rgb(var(--on-status) / <alpha-value>)',
+        // A recorder's record dot and arm button: pure red.
+        record: 'rgb(var(--record) / <alpha-value>)',
         // A switch's knob.
         thumb: 'rgb(var(--thumb) / <alpha-value>)',
 
@@ -395,5 +440,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [containerVariants],
 } satisfies Config

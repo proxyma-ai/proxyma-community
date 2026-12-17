@@ -49,10 +49,10 @@ export function useRelinkFolder(connector: ConnectorConfig) {
       await indexingApi.updateConfig(connector.id, { path })
       qc.invalidateQueries({ queryKey: keys.connectorSummary() })
       qc.invalidateQueries({ queryKey: keys.connectorsByType() })
-      addToast(t('Folder relinked - re-indexing it from its new location'), 'success')
+      addToast(t('Folder relinked - re-indexing from the new location'), 'success')
     } catch (e: unknown) {
       // The server's sentence (a folder that is not there, one another source reads) - else ours.
-      setError(apiErrorText(e) ?? t('Failed to relink the folder'))
+      setError(apiErrorText(e) ?? t('Could not relink the folder'))
     } finally {
       setBusy(false)
     }

@@ -27,11 +27,14 @@ import type { AskUserQuestion, PendingQuestion } from '../types/chat.types'
  *
  * Implements [PROXYMA-AD 053].
  */
-export function QuestionPrompt({ pending, conversationId, from }: {
+export function QuestionPrompt({ pending, conversationId, from, onSend }: {
   pending: PendingQuestion
   conversationId: string
   // Who asks, when it is not the agent itself - the card's eyebrow.
   from?: ReactNode
+  // Where the answers go when no turn waits on them - questions a lead asked from a conversation the person is not in
+  // (toldQuestions.ts), answered as the person's next message. No Skip: nothing waits to be told it was skipped.
+  onSend?: (answers: (string | string[] | null)[]) => Promise<void> | void
 }) {
   const { t } = useTranslation()
   const markSent = useChatStore(s => s.markQuestionSent)
@@ -64,6 +67,10 @@ export function QuestionPrompt({ pending, conversationId, from }: {
     if (sending || pending.sent) return
     setSending(true)
     try {
+      if (onSend) {
+        await onSend(answers)
+        return
+      }
       const sent = skipped ? [] : pending.questions.map((q, i) => ({ question: q.question, answer: answers[i] ?? '' }))
       await chatApi.answerQuestion(conversationId, pending.callId, sent, skipped)
       markSent(pending.callId)
@@ -93,7 +100,7 @@ export function QuestionPrompt({ pending, conversationId, from }: {
   const current = pending.questions[active] ?? first
   const actions = !done && (
     <>
-      <Button variant="secondary" size="sm" onClick={() => send(true)}>{t('Skip')}</Button>
+      {!onSend && <Button variant="secondary" size="sm" onClick={() => send(true)}>{t('Skip')}</Button>}
       {ready || !tabbed
         ? <Button variant="primary" size="sm" onClick={() => send(false)} disabled={!ready}>{t('Send answer')}</Button>
         : <Button variant="primary" size="sm" onClick={() => next !== null && setActive(next)} disabled={next === null}>{t('Next')}</Button>}
@@ -110,7 +117,7 @@ export function QuestionPrompt({ pending, conversationId, from }: {
         busy={done}
         eyebrow={(from || first?.header) && <MetaList items={[from, first?.header]} />}
         title={first?.question ?? ''}
-        caption={first?.multiSelect ? t('Pick any that apply.') : undefined}
+        caption={first?.multiSelect ? t('Select all that apply.') : undefined}
         status={status}
         actions={actions}
       >
@@ -147,7 +154,7 @@ export function QuestionPrompt({ pending, conversationId, from }: {
           <PromptSection
             key={active}
             title={current.question}
-            caption={current.multiSelect ? t('Pick any that apply.') : undefined}
+            caption={current.multiSelect ? t('Select all that apply.') : undefined}
           >
             {choices(active)}
           </PromptSection>
@@ -196,6 +203,8 @@ function Choices({ q, picked, other, disabled, onToggle, onOther }: {
           disabled={disabled}
           onChange={e => onOther(e.target.value)}
           placeholder={t('Other - type your own answer')}
+          // Named for a screen reader: a placeholder is gone once a letter is typed.
+          aria-label={t('Your answer')}
           // No border or ring of its own: the kit ChoiceRow's border takes the brand while the field
           // has focus (CHAT-13 - keyboard focus stays visible), and a ring here overlapped that border.
           className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm text-ink-primary placeholder:text-ink-disabled py-1"

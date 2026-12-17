@@ -266,6 +266,33 @@ public interface ChatModule {
     }
 
     /**
+     * WHETHER A MESSAGE HERE TAKES ONLY WHAT THE CONVERSATION'S AGENT IS GIVEN - the assistant of a YouTube channel,
+     * which is a product of its own inside the app (the maintainer, 2026-12-14: "don't show and don't allow to use
+     * anything not related to this add-on e.g. skills, sources, connectors"). True: of the skills a message picked
+     * only the agent's own tool sets are loaded - a person's own skill and an MCP server among the dropped - no source,
+     * project or workflow it names is used, and a file only where {@link #takesFiles} says so or the agent is given a
+     * tool that reads one, whatever the request says (ChatService.picksFor). The page offers
+     * none of them; this is what holds for a request that did not come from it. Nor is such a skill listed to the
+     * agent, or read when it asks for one by name. And its file tools - read, grep and convertDocument - reach no
+     * folder but this conversation's own, where elsewhere they reach every conversation of the person's.
+     */
+    default boolean ownToolSetsOnly(String conversationId) {
+        return false;
+    }
+
+    /**
+     * WHETHER THE PERSON MAY ATTACH A FILE TO A MESSAGE HERE, in a conversation kept to its agent's own tool sets
+     * ({@link #ownToolSetsOnly}) where none of those reads one (the maintainer, 2026-12-14, of a YouTube channel's
+     * chat). True only for the person's own conversation - never for one the engine runs, nor one an agent deployed.
+     * Such a conversation, once something is attached to it, is offered the one tool that reads it, convertDocument,
+     * over its own folder alone (ChatService.withAttachmentReader); with nothing attached its tools are as they were.
+     * A module that throws says no.
+     */
+    default boolean takesFiles(String conversationId, String userId) {
+        return false;
+    }
+
+    /**
      * How long a call of one of this module's tools may run before the chat gives it up, in seconds -
      * for a tool that WAITS for another agent's answer, which the chat's own minute would cut short. 0
      * leaves it to the chat. Cheap, never throws.

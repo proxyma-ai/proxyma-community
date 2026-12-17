@@ -4,14 +4,14 @@ import { Trash2, Plus, Pencil, PlugZap } from 'lucide-react'
 import {
   BrandMark, Button, Callout, Caption, Checkbox, RuleChecklist, Combobox, DialogBody, DialogFooter,
   DialogHeader, Disclosure, EmptyState, Field, FormColumns, FormStack, InlineNotice, Input, List, ListRow,
-  MetaList, Presence, Readout, RowActions, SecretInput, Select, SettingsSections, FadeSwap, ActionMenu, usePhone,
+  MetaList, OptionalLabel, Presence, Readout, RowActions, SecretInput, Select, SettingsSections, FadeSwap, useContextMenu, usePhone,
   IconButton, StaticValue, Tooltip,
 } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { SecretAutosave, quietly } from '@/components/ui/AutosaveFields'
 import { useAutosave } from '@/components/ui/useAutosave'
-import { SaveStatus } from '@/components/ui/SaveStatus'
-import { decimalProblem, wholeNumberProblem } from '@/components/ui/autosave'
+import { SaveStatus } from '@/components/ui/kit'
+import { decimalProblem, wholeNumberProblem } from '@/components/ui/kit'
 import { providerMarkId } from '@/features/indexing/utils/sourceMarks'
 import { costPricingApi, type ModelPricing } from '../services/costPricingApi'
 import { EMPTY_RATE_FORM, hasLongTier, rateFormOf, ratePayload, type RateForm } from '../utils/callCost'
@@ -123,7 +123,10 @@ function ProviderAddModal({ onClose }: { onClose: () => void }) {
       closable={!save.isPending}
       dirty={dirty}
       initialFocus="first-field"
-      size="form"
+      // One column, a form's width: what the protocol can do besides is at most a field or two, shown
+      // under the rest only where it applies - two columns left half the dialog blank for OpenAI,
+      // Anthropic and Gemini (the UI review, 2026-12-06). Edit keeps two: it has the rates.
+      size="md"
       // Capped to the window (the kit's `cap`), with the BODY as its one scrolling region: the
       // headers are a list of no fixed length, and a provider with many scrolls the form rather than
       // growing the dialog past the screen.
@@ -131,84 +134,83 @@ function ProviderAddModal({ onClose }: { onClose: () => void }) {
       ariaLabel={t('Add provider')}
     >
       {requestClose => (<>
-        <DialogHeader title={t('Add provider')} />
+        <DialogHeader title={t('Add provider')} subtitle={t('Connect an AI service, and choose what the service is used for.')} />
         <DialogBody scroll>
-          {/* Two columns from `lg`: the provider and how to reach it on the left - its address, its
-              key and the headers sent with every request (moved here from the right in the 0.28.0
-              feedback) - and what it can do on the right. */}
-          <FormColumns from="lg" density="columns" className="items-start">
-            <FormStack className="min-w-0">
-              <Field
-                label={t('Start from')}
-                hint={t('Fills in the protocol and address.')}
-              >
+          {/* The provider and how to reach it - its address, its key and the headers sent with every
+              request - then what it can do, where the protocol says it can. */}
+          <FormStack className="min-w-0">
+            <Field
+              label={t('Start from')}
+              hint={t('Fills in the protocol and address.')}
+            >
+              {id => (
+                <Select
+                  id={id}
+                  value=""
+                  onChange={v => {
+                    const preset = PROVIDER_PRESETS.find(p => p.label === v)
+                    if (!preset) return
+                    setName(preset.label)
+                    setProtocol(preset.protocol)
+                    setBaseUrl(preset.baseUrl)
+                  }}
+                  options={[{ value: '', label: t('Blank') },
+                    ...PROVIDER_PRESETS.map(p => ({ value: p.label, label: p.label }))]}
+                />
+              )}
+            </Field>
+
+            <FormColumns>
+              <Field label={t('Name')} hint={t('How this provider is named in Proxyma.')}>
+                {id => <Input id={id} value={name} onChange={e => setName(e.target.value)} placeholder={t('OpenRouter')} />}
+              </Field>
+              <Field label={t('Protocol')} hint={t('The API the service speaks.')}>
                 {id => (
                   <Select
                     id={id}
-                    value=""
-                    onChange={v => {
-                      const preset = PROVIDER_PRESETS.find(p => p.label === v)
-                      if (!preset) return
-                      setName(preset.label)
-                      setProtocol(preset.protocol)
-                      setBaseUrl(preset.baseUrl)
-                    }}
-                    options={[{ value: '', label: t('Blank') },
-                      ...PROVIDER_PRESETS.map(p => ({ value: p.label, label: p.label }))]}
+                    value={protocol}
+                    onChange={setProtocol}
+                    options={protocols.map(p => ({ value: p.value, label: p.label }))}
                   />
                 )}
               </Field>
+            </FormColumns>
 
-              <FormColumns>
-                <Field label={t('Name')}>
-                  {id => <Input id={id} value={name} onChange={e => setName(e.target.value)} placeholder={t('OpenRouter')} />}
-                </Field>
-                <Field label={t('Protocol')}>
-                  {id => (
-                    <Select
-                      id={id}
-                      value={protocol}
-                      onChange={setProtocol}
-                      options={protocols.map(p => ({ value: p.value, label: p.label }))}
-                    />
-                  )}
-                </Field>
-              </FormColumns>
+            {/* Optional exactly where the placeholder says to leave it blank: Azure and LiteLLM have no default. */}
+            <Field label={protocol === 'AZURE_OPENAI' || protocol === 'LITELLM'
+              ? t('Base URL')
+              : <OptionalLabel word={t('optional')}>{t('Base URL')}</OptionalLabel>}
+              hint={t("The service's address.")}>
+              {id => (
+                <Input
+                  id={id}
+                  value={baseUrl}
+                  onChange={e => setBaseUrl(e.target.value)}
+                  placeholder={baseUrlPlaceholder(protocol, t)}
+                />
+              )}
+            </Field>
 
-              <Field label={t('Base URL')}>
-                {id => (
-                  <Input
-                    id={id}
-                    value={baseUrl}
-                    onChange={e => setBaseUrl(e.target.value)}
-                    placeholder={baseUrlPlaceholder(protocol, t)}
-                  />
-                )}
-              </Field>
+            {/* THE ONE STORED-SECRET CONTROL (the kit SecretInput) - the same box an existing
+                provider shows its stored key masked in. */}
+            <Field label={t('API key')} hint={t('The API key from the service.')}>
+              {id => (
+                <SecretInput id={id} value={apiKey} onChange={setApiKey} placeholder="sk-..." labels={secretLabels} />
+              )}
+            </Field>
 
-              {/* THE ONE STORED-SECRET CONTROL (the kit SecretInput) - the same box an existing
-                  provider shows its stored key masked in. */}
-              <Field label={t('API key')}>
-                {id => (
-                  <SecretInput id={id} value={apiKey} onChange={setApiKey} placeholder="sk-..." labels={secretLabels} />
-                )}
-              </Field>
+            <ProviderHeadersField rows={headerRows} onChange={setHeaderRows} />
 
-              <ProviderHeadersField rows={headerRows} onChange={setHeaderRows} />
-            </FormStack>
-
-            <FormStack className="min-w-0">
-              <ProviderCapabilities
-                protocolInfo={protocolInfo}
-                nativeRerank={nativeRerank}
-                onNativeRerank={setNativeRerank}
-                gatewayApi={gatewayApi}
-                onGatewayApi={setGatewayApi}
-                blockingCalls={blockingCalls}
-                onBlockingCalls={setBlockingCalls}
-              />
-            </FormStack>
-          </FormColumns>
+            <ProviderCapabilities
+              protocolInfo={protocolInfo}
+              nativeRerank={nativeRerank}
+              onNativeRerank={setNativeRerank}
+              gatewayApi={gatewayApi}
+              onGatewayApi={setGatewayApi}
+              blockingCalls={blockingCalls}
+              onBlockingCalls={setBlockingCalls}
+            />
+          </FormStack>
         </DialogBody>
         <DialogFooter start={error && <InlineNotice tone="danger">{error}</InlineNotice>}>
           <Button variant="secondary" onClick={requestClose}>{t('Cancel')}</Button>
@@ -381,12 +383,12 @@ function ProviderEditModal({ instance, onClose }: { instance: ProviderInstance; 
       cap
       ariaLabel={t('Edit provider')}
     >
-      <DialogHeader title={t('Edit provider')} actions={<SaveStatus word={status} />} />
+      <DialogHeader title={t('Edit provider')} subtitle={t('Connect an AI service, and choose what the service is used for.')} actions={<SaveStatus word={status} />} />
       <DialogBody scroll>
         <FormColumns from="lg" density="columns" className="items-start">
           <FormStack className="min-w-0">
             <FormColumns>
-              <Field label={t('Name')}>
+              <Field label={t('Name')} hint={t('How this provider is named in Proxyma.')}>
                 <EditableText
                   value={form.name}
                   label={t('Name')}
@@ -394,7 +396,7 @@ function ProviderEditModal({ instance, onClose }: { instance: ProviderInstance; 
                   onCommit={name => save({ name })}
                 />
               </Field>
-              <Field label={t('Protocol')}>
+              <Field label={t('Protocol')} hint={t('The API the service speaks.')}>
                 {id => (
                   <Select
                     id={id}
@@ -406,7 +408,7 @@ function ProviderEditModal({ instance, onClose }: { instance: ProviderInstance; 
               </Field>
             </FormColumns>
 
-            <Field label={t('Base URL')}>
+            <Field label={t('Base URL')} hint={t("The service's address.")}>
               <EditableText
                 value={form.baseUrl}
                 label={t('Base URL')}
@@ -417,7 +419,7 @@ function ProviderEditModal({ instance, onClose }: { instance: ProviderInstance; 
 
             {/* The stored key masked, never shown as text; one typed over it is saved when the box is
                 left, and a blank box sends nothing. */}
-            <Field label={t('API key')}>
+            <Field label={t('API key')} hint={t('The API key from the service.')}>
               {id => (
                 <SecretAutosave
                   id={id}
@@ -483,13 +485,26 @@ function ProviderInstanceRow({ instance, onEdit }: {
     onError: (e: unknown) => addToast(withReason(t('Could not delete this provider'), e), 'danger'),
   })
 
+  // On a phone its "More" button and the same menu held anywhere on the row; wider, the row's icons, and no menu.
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: instance.name }),
+    disabled: !phone,
+    groups: [
+      [
+        { label: test.isPending ? t('Testing...') : t('Test'), icon: <PlugZap size={16} aria-hidden="true" />, onSelect: () => test.mutate(), disabled: test.isPending && t('The previous action is still running.') },
+        { label: t('Edit'), icon: <Pencil size={16} aria-hidden="true" />, onSelect: onEdit },
+      ],
+      [{ label: t('Delete'), icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onSelect: () => setConfirmDelete(true) }],
+    ],
+  })
+
   return (
-    <>
+    <div ref={menu.ref}>
       <ListRow
         // Stacked below lg: the three buttons took the width of a phone, and beside the rail at
         // 768 they left the facts 130px, where the address broke inside its port.
         // On a phone its one "More" button stays beside the name (the mobile audit, 2026-11-16).
-        className={phone ? 'flex-nowrap' : 'flex-col items-stretch lg:flex-row lg:items-center'}
+        className={phone ? 'flex-nowrap' : 'flex-col items-stretch lg:flex-row lg:items-start'}
         leading={<BrandMark id={providerMarkId(instance.protocol)} size={16} className="text-brand-legible" />}
         title={instance.name}
         meta={<Caption as="span">{instance.protocolLabel}</Caption>}
@@ -518,13 +533,7 @@ function ProviderInstanceRow({ instance, onEdit }: {
         </>}
         action={phone ? (
           // On a phone a "More" menu of named rows, as a connection's (the mobile audit, 2026-11-16).
-          <ActionMenu label={t('More')} groups={[
-            [
-              { label: test.isPending ? t('Testing...') : t('Test'), icon: <PlugZap size={16} />, onSelect: () => test.mutate(), disabled: test.isPending },
-              { label: t('Edit'), icon: <Pencil size={16} />, onSelect: onEdit },
-            ],
-            [{ label: t('Delete'), icon: <Trash2 size={16} />, danger: true, onSelect: () => setConfirmDelete(true) }],
-          ]} />
+          menu.more
         ) : (
           // ONE LINE OF ICON BUTTONS, as a connection's (the maintainer, 2026-11-03: "Use icon similar to
           // the connectors"): Test, Edit, then Delete in danger ink, set apart - each named by its tooltip.
@@ -544,14 +553,15 @@ function ProviderInstanceRow({ instance, onEdit }: {
           verb={t('delete')}
           confirmLabel={t('Delete')}
           consequences={[
-            t('Anything using this provider stops working until you choose another.'),
+            t('Anything using this provider stops working until another provider is chosen.'),
             t('No other provider is chosen for you.'),
           ]}
           onConfirm={() => { remove.mutate(); setConfirmDelete(false) }}
           onCancel={() => setConfirmDelete(false)}
         />
       )}
-    </>
+      {menu.menu}
+    </div>
   )
 }
 
@@ -597,11 +607,14 @@ function ProviderNextSteps({ instances, onOpenTab, onOpenRates, pending }: {
   // vanished a moment later would have told the reader something false.
   const show = chatLoaded && embLoaded && !(agentDone && embeddingDone)
 
-  const steps: { key: string; label: string; done: boolean; open: () => void }[] = [
+  type Step = { key: string; label: string; done: boolean; open: () => void; optional?: boolean }
+  // A done step is its words; one still to do, the link that goes to it.
+  const step = (s: Step) => s.done ? s.label : <Button variant="hyperlink" className="text-xs text-left whitespace-normal" onClick={s.open}>{s.label}</Button>
+  const steps: Step[] = [
     { key: 'agent', label: t('Agents: choose the model that answers'), done: agentDone, open: () => onOpenTab('Agents') },
     { key: 'embedding', label: t('Search: choose the embedding model'), done: embeddingDone, open: () => onOpenTab('Search') },
-    { key: 'ocr', label: t('Conversion: choose a vision model for scans (optional)'), done: ocrDone, open: () => onOpenTab('Conversion') },
-    { key: 'rates', label: t('Model pricing: set rates to track cost (optional)'), done: ratesDone, open: () => { if (ratesFor) onOpenRates(ratesFor) } },
+    { key: 'ocr', label: t('Conversion: choose a vision model for scans'), done: ocrDone, open: () => onOpenTab('Conversion'), optional: true },
+    { key: 'rates', label: t('Model pricing: set rates to track cost'), done: ratesDone, open: () => { if (ratesFor) onOpenRates(ratesFor) }, optional: true },
   ]
 
   return (
@@ -614,9 +627,9 @@ function ProviderNextSteps({ instances, onOpenTab, onOpenRates, pending }: {
             items={steps.map(s => ({
               key: s.key,
               pass: s.done,
-              label: s.done
-                ? s.label
-                : <Button variant="hyperlink" className="text-xs text-left whitespace-normal" onClick={s.open}>{s.label}</Button>,
+              label: s.optional
+                ? <OptionalLabel word={t('optional')}>{step(s)}</OptionalLabel>
+                : step(s),
             }))}
           />
         </Callout>
@@ -711,7 +724,7 @@ function ProviderPricingSection({ instance }: { instance: ProviderInstance }) {
       queryClient.invalidateQueries({ queryKey: keys.modelPricing() })
       addToast(t('Pricing deleted'), 'success')
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to delete pricing'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not delete pricing'), e), 'danger'),
   })
 
   const addButton = (
@@ -726,7 +739,7 @@ function ProviderPricingSection({ instance }: { instance: ProviderInstance }) {
     // rows mean before they are read.
     <Field
       label={t('Model pricing')}
-      description={t('Price per million tokens, for costs and quotas. A model with no rate uses its list price or $0.')}
+      description={t('Price per million tokens, for costs and quotas. A model with no rate uses the list price or $0.')}
     >
       {isLoading ? (
         <ListSkeleton count={2} />
@@ -770,7 +783,7 @@ function ProviderPricingSection({ instance }: { instance: ProviderInstance }) {
           verb={t('delete')}
           confirmLabel={t('Delete')}
           pendingLabel={t('Deleting...')}
-          consequences={[t('This model will use its list price or $0.')]}
+          consequences={[t('This model will use the list price or $0.')]}
           pending={remove.isPending}
           onConfirm={() => remove.mutate(deleteTarget.id)}
           onCancel={() => setDeleteTarget(null)}
@@ -1042,10 +1055,10 @@ function ProviderHeaderModal({ initial, taken, onSave, onClose }: {
       ariaLabel={initial ? t('Edit header') : t('Add header')}
     >
       {requestClose => (<>
-        <DialogHeader title={initial ? t('Edit header') : t('Add header')} />
+        <DialogHeader title={initial ? t('Edit header') : t('Add header')} subtitle={t('Sent with every request to this provider.')} />
         <DialogBody>
           <FormStack>
-            <Field label={t('Name')}>
+            <Field label={t('Name')} hint={t('The header name the service expects.')}>
               {id => (
                 <Input
                   id={id}
@@ -1056,7 +1069,7 @@ function ProviderHeaderModal({ initial, taken, onSave, onClose }: {
                 />
               )}
             </Field>
-            <Field label={t('Value')}>
+            <Field label={t('Value')} hint={t('The value sent in the header.')}>
               {id => (
                 <Input
                   id={id}
@@ -1114,17 +1127,19 @@ function RateBoxes({ box, schedule, longOpen, onLongOpen }: {
     </FormColumns>
 
     <Disclosure summary={t('Long context pricing')} open={longOpen} onToggle={onLongOpen}>
-      {/* The tier's description opens it, before its boxes - it was the grid's last cell. */}
-      <Caption className="pt-3 max-w-[60ch]">
-        {t('Above this prompt size, these rates apply to the whole call.')}
-      </Caption>
-      <FormColumns cols={3} className="pt-3">
-        {box(t('Threshold (prompt tokens)'), 'threshold', '200000')}
-        {box(t('Input $/1M tokens'), 'longInput', t('Standard rate'))}
-        {box(t('Output $/1M tokens'), 'longOutput', t('Standard rate'))}
-        {box(t('Cache read $/1M tokens'), 'longCacheRead', t('Standard rate'))}
-        {box(t('Cache write, 5 min $/1M tokens'), 'longCacheWrite', t('Standard rate'))}
-      </FormColumns>
+      {/* The tier's description opens it, before its boxes; the form's rhythm (space-y-4) between them. */}
+      <div className="space-y-4 pt-2">
+        <Caption className="max-w-[60ch]">
+          {t('Above this prompt size, these rates apply to the whole call.')}
+        </Caption>
+        <FormColumns cols={3}>
+          {box(t('Threshold (prompt tokens)'), 'threshold', '200000')}
+          {box(t('Input $/1M tokens'), 'longInput', t('Standard rate'))}
+          {box(t('Output $/1M tokens'), 'longOutput', t('Standard rate'))}
+          {box(t('Cache read $/1M tokens'), 'longCacheRead', t('Standard rate'))}
+          {box(t('Cache write, 5 min $/1M tokens'), 'longCacheWrite', t('Standard rate'))}
+        </FormColumns>
+      </div>
     </Disclosure>
   </>)
 }
@@ -1206,7 +1221,7 @@ function RateAddModal({ instance, onClose }: { instance: ProviderInstance; onClo
       addToast(t('Pricing added'), 'success')
       onClose()
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to add pricing'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not add pricing'), e), 'danger'),
   })
 
   const canSave = model.trim().length > 0
@@ -1240,7 +1255,7 @@ function RateAddModal({ instance, onClose }: { instance: ProviderInstance; onClo
         <DialogHeader title={t('Add model rate')} subtitle={instance.name} />
         <DialogBody>
           <FormStack>
-            <Field label={t('Model')}>
+            <Field label={t('Model')} hint={t('The model these rates are for.')}>
               {id => (
                 <Combobox
                   id={id}
@@ -1266,14 +1281,14 @@ function RateAddModal({ instance, onClose }: { instance: ProviderInstance; onClo
                   })}
                 </Caption>
               </Presence>
-              <Caption>{t('A cost the provider reports is used instead.')}</Caption>
+              <Caption>{t('A cost reported by the provider takes precedence.')}</Caption>
             </div>
             <RateBoxes
               box={box}
               longOpen={longOpen}
               onLongOpen={setLongOpen}
               schedule={(
-                <Field label={t('Time-of-day pricing')}>
+                <Field label={t('Time-of-day pricing')} hint={t('For a provider that charges less at some hours.')}>
                   {id => (
                     <Select<RateForm['schedule']>
                       id={id}
@@ -1317,7 +1332,7 @@ function RateEditModal({ instance, rate, onClose }: { instance: ProviderInstance
       queryClient.invalidateQueries({ queryKey: keys.modelPricing() })
       return rateFormOf(saved)
     },
-    { failure: t('Failed to update pricing') },
+    { failure: t('Could not update pricing') },
   )
 
   const priceText = t('Must be a number of 0 or more')
@@ -1348,16 +1363,16 @@ function RateEditModal({ instance, rate, onClose }: { instance: ProviderInstance
       <DialogHeader title={t('Edit rate')} subtitle={instance.name} actions={<SaveStatus word={status} />} />
       <DialogBody>
         <FormStack>
-          <Field label={t('Model')}>
+          <Field label={t('Model')} hint={t('The model these rates are for.')}>
             <StaticValue className="break-all">{rate.model}</StaticValue>
           </Field>
-          <Caption>{t('A cost the provider reports is used instead.')}</Caption>
+          <Caption>{t('A cost reported by the provider takes precedence.')}</Caption>
           <RateBoxes
             box={box}
             longOpen={longOpen}
             onLongOpen={setLongOpen}
             schedule={(
-              <Field label={t('Time-of-day pricing')}>
+              <Field label={t('Time-of-day pricing')} hint={t('For a provider that charges less at some hours.')}>
                 {id => (
                   <Select<RateForm['schedule']>
                     id={id}

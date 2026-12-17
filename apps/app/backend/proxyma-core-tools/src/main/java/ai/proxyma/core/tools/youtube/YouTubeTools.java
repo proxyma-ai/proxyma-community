@@ -362,8 +362,8 @@ public class YouTubeTools {
             String reply = text == null ? "" : text.strip();
             if (reply.isEmpty()) return failure("A reply needs text.");
             if (reply.length() > MAX_REPLY_CHARS) {
-                return failure("YouTube takes at most " + MAX_REPLY_CHARS + " characters in a reply; this one has "
-                        + reply.length() + ". Shorten it.");
+                return failure("YouTube takes at most " + MAX_REPLY_CHARS + " characters in a reply, and the reply has "
+                        + reply.length() + "; shorten the reply.");
             }
             mcpGuard.checkYouTubeWrite(SearchContext.getUserId());
             ResolvedCredentials credentials = credentials(Access.WRITE);
@@ -1373,8 +1373,7 @@ public class YouTubeTools {
     // What the model is told when YouTube refuses a reply - by the reason YouTube gives.
     private static RuntimeException replyRefused(ApiClient api, ApiResponse answer) {
         if (YouTubeCalls.reasons(answer).contains(YouTubeCalls.SHARED_QUOTA)) {
-            return new YouTubeRefusalException(YouTubeCalls.SHARED_QUOTA_SPENT + " Nothing was posted; try again after "
-                    + "midnight Pacific time, when it resets.");
+            return new YouTubeRefusalException(YouTubeCalls.SHARED_QUOTA_SPENT + " Nothing was posted; try again after midnight Pacific time, when the daily quota resets.");
         }
         String reason = reason(answer);
         String sentence = switch (reason) {

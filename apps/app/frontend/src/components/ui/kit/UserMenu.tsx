@@ -64,6 +64,11 @@ export interface UserMenuProps {
   caption?: ReactNode
   /** The circle's letters in the sidebar row - or a glyph, for a visitor with no name. */
   initials?: ReactNode
+  /**
+   * In the circle's place in the sidebar row: a picture of its own (Desktop's row, which is no account but the app
+   * itself - its mark). 32px, as the circle is.
+   */
+  picture?: ReactNode
   /** The sidebar folded to its icons: the circle alone. */
   folded?: boolean
 }
@@ -75,7 +80,7 @@ export function initialsOf(name: string): string {
 }
 
 export function UserMenu({
-  label, name, withMenuIcon, children, className, panelClassName, variant = 'bar', caption, initials, folded,
+  label, name, withMenuIcon, children, className, panelClassName, variant = 'bar', caption, initials, picture, folded,
 }: UserMenuProps) {
   if (variant === 'sidebar') {
     return (
@@ -94,10 +99,14 @@ export function UserMenu({
             className={cn('w-full flex items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors focus-ring',
               'mouse:hover:bg-surface/70', open && 'bg-surface/70', folded && 'justify-center')}
           >
-            <span aria-hidden="true"
-              className="shrink-0 w-8 h-8 rounded-full grid place-items-center bg-brand-solid text-brand-on-solid text-xs font-semibold">
-              {initials}
-            </span>
+            {picture ? (
+              <span aria-hidden="true" className="shrink-0 w-8 h-8 grid place-items-center">{picture}</span>
+            ) : (
+              <span aria-hidden="true"
+                className="shrink-0 w-8 h-8 rounded-full grid place-items-center bg-brand-solid text-brand-on-solid text-xs font-semibold">
+                {initials}
+              </span>
+            )}
             {!folded && (
               <>
                 <span className="min-w-0 flex-1">

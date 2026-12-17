@@ -1,15 +1,15 @@
-import { Pencil, Shapes, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { BookOpen, Pencil, Shapes, Trash2, UserRound } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
-  ActionMenu, applyClick, Badge, BulkActionBar, Button, ChoiceFilter, ConfirmDialog, DialogBody, DialogHeader, EmptyState, FadeSwap, Field, FilterBar, FilterRow, FormStack, headerState, IconButton, List, ListRow, toggleAllOnPage, Presence, RadioGroup, Readout, RowActions, SearchInput, SelectableListHeader, SelectBox, SettingsSections, usePagedList, usePhone,
+  applyClick, Badge, BulkActionBar, Button, ChoiceFilter, ConfirmDialog, DialogBody, DialogHeader, EmptyState, FadeSwap, Field, FilterBar, FilterRow, FormStack, headerState, IconButton, List, ListRow, toggleAllOnPage, Presence, RadioGroup, Readout, RowActions, SearchInput, SelectableListHeader, SelectBox, SettingsSections, useContextMenu, usePagedList, usePhone,
 } from '@/components/ui/kit'
 import { ListPager } from '@/components/ui/ListPager'
 import { ModalShell } from '@/components/ui/ModalShell'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { quietly } from '@/components/ui/AutosaveFields'
 import { useAutosave } from '@/components/ui/useAutosave'
-import { SaveStatus } from '@/components/ui/SaveStatus'
+import { SaveStatus } from '@/components/ui/kit'
 import { ListSkeleton } from '../pages/shared'
 import { memoryApi, type MemoryCategory, type MemoryEntry } from '../services/memoryApi'
 import { useToastStore } from '@/store/toastStore'
@@ -84,7 +84,7 @@ export function MemoryTab() {
       refresh()
       addToast(t('{count} memory entries deleted', { count }), 'success')
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to delete memory entries'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not delete memory entries'), e), 'danger'),
   })
 
   const recategorize = useMutation({
@@ -94,7 +94,7 @@ export function MemoryTab() {
       setChecked(new Set())
       refresh()
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to move memory entries'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not move memory entries'), e), 'danger'),
   })
 
   const busy = remove.isPending || recategorize.isPending
@@ -109,13 +109,13 @@ export function MemoryTab() {
   return (
     // The introduction is SettingsSections' intro, as on every tab that opens with one, and it is
     // there while the list loads under it.
-    <SettingsSections intro={t('What the agent saved. Fix or delete anything out of date.')}>
+    <SettingsSections intro={t('What the agent remembers. Edit or delete outdated entries.')}>
       <FadeSwap swapKey={isLoading ? 'loading' : entries.length > 0}>
       {isLoading ? (
         <ListSkeleton count={5} />
       ) : entries.length === 0 ? (
-        <EmptyState>
-          {t('Nothing saved yet.')}
+        <EmptyState title={t('Nothing saved yet.')}>
+          {t('Ask the agent to remember something; memories appear here.')}
         </EmptyState>
       ) : (
         <div className="space-y-4">
@@ -188,46 +188,45 @@ export function MemoryTab() {
               </SelectableListHeader>
               <List>
                 {pageItems.map(entry => (
-                  <ListRow
-                    key={entry.id}
-                    selected={checked.has(entry.id)}
-                    leading={(
-                      <SelectBox
-                        checked={checked.has(entry.id)}
-                        label={t('Select this entry')}
-                        onToggle={(on, shift) => clickRow(entry.id, on, shift)}
+                  <EntryMenu key={entry.id} entry={entry} phone={phone} busy={busy} onEdit={() => setEditing(entry)} onDelete={() => setDeleting([entry.id])}
+                    onMove={category => recategorize.mutate({ ids: [entry.id], category })}>
+                    {more => (
+                      <ListRow
+                        selected={checked.has(entry.id)}
+                        leading={(
+                          <SelectBox
+                            checked={checked.has(entry.id)}
+                            label={t('Select this entry')}
+                            onToggle={(on, shift) => clickRow(entry.id, on, shift)}
+                          />
+                        )}
+                        // The entry is what the agent remembers, in its own words - read at the option
+                        // weight, up to four lines.
+                        title={<span className="block font-normal whitespace-pre-wrap break-words line-clamp-4">{entry.text}</span>}
+                        // ON A PHONE ONE "MORE" BESIDE THE ENTRY (the mobile audit's rule for a row's several icon actions):
+                        // the two icons wrapped onto a line of their own under the date, and every entry was three lines.
+                        action={phone ? more : undefined}
+                        // The actions end the metadata line, in the row's bottom right corner (0.27.0
+                        // feedback) - so the entry's text has the full width above them.
+                        caption={(
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                            {entry.category && <Badge variant="outline" size="sm" label={categoryLabel(entry.category)} />}
+                            {entry.savedAt && <Readout>{dates.dateTime(entry.savedAt)}</Readout>}
+                            {!phone && <RowActions
+                              className="ml-auto"
+                              destructive={(
+                                <IconButton icon={Trash2} tone="danger" label={t('Delete')} disabled={busy}
+                                  onClick={() => setDeleting([entry.id])} />
+                              )}
+                            >
+                              {/* Row actions are icons in every Settings list (2026-11-10). */}
+                              <IconButton icon={Pencil} label={t('Edit')} disabled={busy} onClick={() => setEditing(entry)} />
+                            </RowActions>}
+                          </div>
+                        )}
                       />
                     )}
-                    // The entry is what the agent remembers, in its own words - read at the option
-                    // weight, up to four lines.
-                    title={<span className="block font-normal whitespace-pre-wrap break-words line-clamp-4">{entry.text}</span>}
-                    // ON A PHONE ONE "MORE" BESIDE THE ENTRY (the mobile audit's rule for a row's several icon actions):
-                    // the two icons wrapped onto a line of their own under the date, and every entry was three lines.
-                    action={phone ? (
-                      <ActionMenu label={t('More')} groups={[
-                        [{ label: t('Edit'), icon: <Pencil size={16} />, onSelect: () => setEditing(entry), disabled: busy }],
-                        [{ label: t('Delete'), icon: <Trash2 size={16} />, danger: true, onSelect: () => setDeleting([entry.id]), disabled: busy }],
-                      ]} />
-                    ) : undefined}
-                    // The actions end the metadata line, in the row's bottom right corner (0.27.0
-                    // feedback) - so the entry's text has the full width above them.
-                    caption={(
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                        {entry.category && <Badge variant="outline" size="sm" label={categoryLabel(entry.category)} />}
-                        {entry.savedAt && <Readout>{dates.dateTime(entry.savedAt)}</Readout>}
-                        {!phone && <RowActions
-                          className="ml-auto"
-                          destructive={(
-                            <IconButton icon={Trash2} tone="danger" label={t('Delete')} disabled={busy}
-                              onClick={() => setDeleting([entry.id])} />
-                          )}
-                        >
-                          {/* Row actions are icons in every Settings list (2026-11-10). */}
-                          <IconButton icon={Pencil} label={t('Edit')} disabled={busy} onClick={() => setEditing(entry)} />
-                        </RowActions>}
-                      </div>
-                    )}
-                  />
+                  </EntryMenu>
                 ))}
               </List>
               <ListPager page={page} pages={pages} onPage={setPage} />
@@ -291,16 +290,16 @@ function MemoryEditModal({ entry, onClose, onSaved }: {
     id.current = saved.id
     onSaved()
     return { text: saved.text, category: saved.category ?? next.category }
-  }, { failure: t('Failed to save the memory entry') })
+  }, { failure: t('Could not save the memory entry') })
   const v = value ?? base
 
   return (
-    <ModalShell onClose={onClose} initialFocus="panel" ariaLabel={t('Edit memory entry')} size="lg">
+    <ModalShell onClose={onClose} initialFocus="panel" ariaLabel={t('Edit memory entry')} size="md">
       {() => (<>
-        <DialogHeader title={t('Edit memory entry')} actions={<SaveStatus word={status} />} />
+        <DialogHeader title={t('Edit memory entry')} subtitle={t('A fact the agent remembers across conversations.')} actions={<SaveStatus word={status} />} />
         <DialogBody>
           <FormStack>
-            <Field label={t('What the agent remembers')}>
+            <Field label={t('What the agent remembers')} hint={t('The fact, in a sentence or two.')}>
               <EditableText
                 value={v.text}
                 label={t('What the agent remembers')}
@@ -310,7 +309,7 @@ function MemoryEditModal({ entry, onClose, onSaved }: {
                 onCommit={text => save({ text })}
               />
             </Field>
-            <Field label={t('Category')}>
+            <Field label={t('Category')} hint={t('Whether the memory is about you or about your work.')}>
               <RadioGroup<MemoryCategory>
                 value={v.category}
                 onChange={category => quietly(save({ category }))}
@@ -327,4 +326,32 @@ function MemoryEditModal({ entry, onClose, onSaved }: {
       </>)}
     </ModalShell>
   )
+}
+
+/**
+ * One entry's right-click menu: a move to the other list, which was only a bulk action. Edit and Delete are icons on
+ * the row, so they are in the menu only on a phone, where the row has its "More" in their place.
+ */
+function EntryMenu({ entry, phone, busy, onEdit, onDelete, onMove, children }: {
+  entry: MemoryEntry
+  phone: boolean
+  busy: boolean
+  onEdit: () => void
+  onDelete: () => void
+  onMove: (category: MemoryCategory) => void
+  children: (more: ReactNode) => ReactNode
+}) {
+  const { t } = useTranslation()
+  const menu = useContextMenu({
+    label: t('More'),
+    groups: [
+      [phone && { label: t('Edit'), icon: <Pencil size={16} aria-hidden="true" />, onSelect: onEdit, disabled: busy && t('The previous action is still running.') }],
+      [
+        entry.category !== 'USER' && { label: t('Move to About you'), icon: <UserRound size={16} aria-hidden="true" />, onSelect: () => onMove('USER'), disabled: busy && t('The previous action is still running.') },
+        entry.category !== 'KNOWLEDGE' && { label: t('Move to Knowledge'), icon: <BookOpen size={16} aria-hidden="true" />, onSelect: () => onMove('KNOWLEDGE'), disabled: busy && t('The previous action is still running.') },
+      ],
+      [phone && { label: t('Delete'), icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onSelect: onDelete, disabled: busy && t('The previous action is still running.') }],
+    ],
+  })
+  return <div ref={menu.ref}>{children(menu.more)}{menu.menu}</div>
 }

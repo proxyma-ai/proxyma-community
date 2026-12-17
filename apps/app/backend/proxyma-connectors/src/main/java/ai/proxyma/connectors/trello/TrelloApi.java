@@ -70,7 +70,7 @@ final class TrelloApi {
         String key = connection.secret(API_KEY);
         String token = connection.secret(TOKEN);
         if (key == null || key.isBlank()) {
-            throw new ConnectorAuthException("This connection has no Trello API key. Add it in Settings > Connections.");
+            throw new ConnectorAuthException("This connection has no Trello API key; add the Trello API key in Settings > Connections.");
         }
         if (token == null || token.isBlank()) {
             throw new ConnectorAuthException("This connection has no token. Add one in Settings > Connections.");

@@ -359,9 +359,9 @@ public class WorkflowService {
         }
         if (kept.size() > MAX_STEPS) {
             throw new InvalidWorkflowException(
-                    "A workflow can have at most " + MAX_STEPS + " steps; this one has " + kept.size()
-                            + ". Every step is another turn carrying all the previous ones, so a longer "
-                            + "one costs more than it looks. Split it into two workflows instead.");
+                    "A workflow can have at most " + MAX_STEPS + " steps, and this workflow has " + kept.size()
+                            + "; each step resends every earlier step, so long workflows cost more than expected - split the "
+                                    + "workflow into two.");
         }
         return List.copyOf(kept);
     }

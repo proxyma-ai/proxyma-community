@@ -77,8 +77,8 @@ public final class PemKeyUtils {
         boolean hasPublic = Files.exists(publicKey);
         if (hasPrivate && hasPublic) return KeyPairState.PRESENT;
         if (hasPublic) {
-            throw new IllegalStateException("The JWT public key " + publicKey + " exists but its private key "
-                    + privateKey + " does not. Provide both files, or remove the public one to have a new pair made.");
+            throw new IllegalStateException("The JWT public key " + publicKey + " exists but the matching private key "
+                    + privateKey + " does not; provide both files, or remove the public key file to generate a new pair.");
         }
         if (hasPrivate) {
             RSAPrivateKey existing;

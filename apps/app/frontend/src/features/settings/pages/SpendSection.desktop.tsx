@@ -1,4 +1,4 @@
-import { SignpostSection } from './shared'
+import { SignpostRow } from './shared'
 import { useTranslation } from '@/i18n'
 import { AuditLogsLink } from './AuditLogsLink.desktop'
 import type { OpenTab } from './types'
@@ -12,7 +12,7 @@ import type { OpenTab } from './types'
 export function SpendSection({ onOpenTab }: { onOpenTab: OpenTab }) {
   const { t } = useTranslation()
   return (
-    <SignpostSection
+    <SignpostRow
       navigates
       title={t('Spending')}
       caption={t('Spending details are in Logs.')}

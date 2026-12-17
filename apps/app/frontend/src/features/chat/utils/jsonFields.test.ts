@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { jsonFields } from './jsonFields.ts'
+import { fieldRows, jsonFields } from './jsonFields.ts'
 
 test('the feedback: a failed result is two readable fields, not a JSON object', () => {
   const fields = jsonFields(JSON.stringify({
@@ -84,4 +84,22 @@ test('very deep structures end in JSON rather than recursing for ever', () => {
   assert.equal(depth, 5)
   assert.equal(node.block, true)
   assert.match(node.value, /"g": 1/)
+})
+
+test('the fields as a flat table: a group a sub-heading over its fields, one level in, a list numbered', () => {
+  const rows = fieldRows(jsonFields(JSON.stringify({
+    query: 'invoice',
+    results: [{ source: 'Handbook', meta: { page: 3 } }, { source: 'Wiki' }],
+  }))!)
+  assert.deepEqual(rows, [
+    { kind: 'value', label: 'Query', value: 'invoice', block: false, depth: 0 },
+    { kind: 'heading', label: 'Results', depth: 0 },
+    { kind: 'heading', label: '1', depth: 1 },
+    { kind: 'value', label: 'Source', value: 'Handbook', block: false, depth: 2 },
+    { kind: 'heading', label: 'Meta', depth: 2 },
+    { kind: 'value', label: 'Page', value: '3', block: false, depth: 3 },
+    { kind: 'heading', label: '2', depth: 1 },
+    { kind: 'value', label: 'Source', value: 'Wiki', block: false, depth: 2 },
+  ])
+  assert.deepEqual(fieldRows([]), [])
 })

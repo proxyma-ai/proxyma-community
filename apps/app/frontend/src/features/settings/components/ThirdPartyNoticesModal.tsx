@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CodeBlock, DialogBody, DialogDescription, DialogHeader, FadeSwap, InlineNotice, Presence, Skeleton } from '@/components/ui/kit'
+import { cn, CodeBlock, DialogBody, DialogDescription, DialogHeader, FadeSwap, InlineNotice, Presence, Skeleton } from '@/components/ui/kit'
 import { ModalShell } from '@/components/ui/ModalShell'
 import { useTranslation } from '@/i18n'
 import { noticesApi } from '../services/noticesApi'
@@ -26,16 +26,19 @@ export function ThirdPartyNoticesModal({ onClose }: { onClose: () => void }) {
     retry: false,
   })
 
+  // Full height only for a text to scroll: a build with no notices, or a failed read, says so under the
+  // description in a dialog its own size - it was one line pinned to the foot of an empty, window-tall panel.
+  const text = isLoading || !!data
   return (
-    <ModalShell onClose={onClose} size="xl" fill ariaLabel={t('Open-source licenses')}>
-      <DialogHeader title={t('Open-source licenses')} />
+    <ModalShell onClose={onClose} size="lg" fill={text} ariaLabel={t('Open-source licenses')}>
+      <DialogHeader title={t('Open-source licenses')} subtitle={t('The open-source parts Proxyma is built from.')} />
       <DialogBody className="flex-1 min-h-0 flex flex-col gap-3">
         <DialogDescription>
-          {t('Every third-party part in Proxyma, its license, and how to get GPL and LGPL source.')}
+          {t("Every third-party part in Proxyma, each part's license, and how to get GPL and LGPL source.")}
         </DialogDescription>
         {/* The text fades in over its skeleton as it arrives. */}
-        <FadeSwap swapKey={isLoading ? 'loading' : !!data} className="flex-1 min-h-0 flex flex-col">
-          {isLoading ? <Skeleton className="h-40 w-full" /> : data ? <CodeBlock text={data} wrap font="ui" fill /> : null}
+        <FadeSwap swapKey={isLoading ? 'loading' : !!data} className={cn('flex flex-col', text && 'flex-1 min-h-0')}>
+          {isLoading ? <Skeleton className="flex-1 min-h-40 w-full rounded-md" /> : data ? <CodeBlock text={data} wrap font="ui" fill /> : null}
         </FadeSwap>
         <Presence show={!!isError}>
           <InlineNotice tone="danger" size="md">{t('Could not load the notices. Try again in a moment.')}</InlineNotice>

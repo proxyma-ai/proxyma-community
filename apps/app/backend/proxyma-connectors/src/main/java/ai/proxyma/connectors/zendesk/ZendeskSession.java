@@ -113,7 +113,7 @@ final class ZendeskSession implements ConnectorSession {
                 List<String> available = helpCenterLocales();
                 for (String locale : locales()) {
                     if (!available.contains(locale)) {
-                        return AccessCheck.failed("The Help Center has no articles in " + locale + ". It has "
+                        return AccessCheck.failed("The Help Center has no articles in " + locale + "; the Help Center's languages are "
                                 + String.join(", ", available) + ".");
                     }
                 }
@@ -129,8 +129,8 @@ final class ZendeskSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("Zendesk did not accept the connection's credential. "
-                        + "Replace it in Settings > Connections.");
+                return AccessCheck.failed("Zendesk did not accept the connection's credential; replace the credential in Settings > "
+                        + "Connections.");
             }
             if (e.status() == 403) {
                 return AccessCheck.failed("Zendesk refused the connection's agent. Tickets and the Help Center's "
@@ -315,7 +315,7 @@ final class ZendeskSession implements ConnectorSession {
                 locales = chosenLocales;
             } else {
                 String fallback = api().getJson("help_center/locales").path("default_locale").asText("");
-                if (fallback.isBlank()) throw new ConnectorException("Zendesk did not say which language its Help Center is in.");
+                if (fallback.isBlank()) throw new ConnectorException("Zendesk did not say which language the Zendesk Help Center is in.");
                 locales = List.of(fallback.toLowerCase(Locale.ROOT));
             }
         }

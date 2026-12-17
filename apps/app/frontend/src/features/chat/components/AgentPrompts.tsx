@@ -12,6 +12,7 @@ import { ToolEnablePrompt } from './ToolEnablePrompt'
 import { ToolCallDetailModal } from './ToolCallDetailModal'
 import { toolIcon } from '../utils/toolIcon'
 import { mailLabel } from '../utils/mailLabel'
+import { answerText, askedList, splitTold } from '../utils/toldQuestions'
 import type {
   AgentMailEntry, PendingApproval, PendingEnableRequest, PendingQuestion,
 } from '../types/chat.types'
@@ -107,9 +108,21 @@ function mailIcon(entry: AgentMailEntry) {
 // `withText` draws the words of the items that have them under their line (AgentMailEntry.text) - a
 // teammate's message or reply, what the agent told the person - left-aligned and indented to the
 // line's words, as mail rather than as anybody's bubble: a Constellations agent's own chat, where the
-// team's internal work is the point. What the agent TOLD the person reads as the agent's own words,
-// in the body's ink; the rest is quoted, in the secondary ink.
-export function AgentMailNotice({ entries, withText = false }: { entries: AgentMailEntry[]; withText?: boolean }) {
+// team's internal work is the point. What the agent TOLD the person reads as the agent's own words, in
+// the body's ink and from the same left edge as its answers (the maintainer, 2026-12-13: "The 'Message
+// for you' section is not well aligned as the messages of the main agent") - only its caption line
+// keeps the icon; the rest is quoted, indented to the line's words, in the secondary ink.
+//
+// What the agent told the person may carry QUESTIONS (toldQuestions.ts): drawn as the chat's question card while
+// nobody has answered - `onAnswer` sends the picks as the person's next message - and as a quiet list of what was
+// asked once a message of theirs follows (`answered`).
+export function AgentMailNotice({ entries, withText = false, conversationId, answered = false, onAnswer }: {
+  entries: AgentMailEntry[]
+  withText?: boolean
+  conversationId?: string
+  answered?: boolean
+  onAnswer?: (text: string) => Promise<void> | void
+}) {
   const { t } = useTranslation()
   return (
     <div className="mb-3 space-y-1 animate-fade-in">
@@ -121,13 +134,45 @@ export function AgentMailNotice({ entries, withText = false }: { entries: AgentM
             label={mailLabel(entry, t)}
             maxWidth="max-w-full"
           />
-          {withText && entry.text && (
-            <div className={cn('mt-1 pl-6 min-w-0', entry.kind === 'told' ? 'text-ink-primary' : 'text-ink-secondary')}>
-              <MarkdownRenderer content={entry.text} />
-            </div>
-          )}
+          {withText && entry.text && (entry.kind === 'told'
+            ? <ToldText text={entry.text} index={i} conversationId={conversationId} answered={answered} onAnswer={onAnswer} />
+            : (
+              <div className="mt-1 pl-6 min-w-0 text-ink-secondary">
+                <MarkdownRenderer content={entry.text} />
+              </div>
+            ))}
         </div>
       ))}
+    </div>
+  )
+}
+
+// What the agent told the person: its words, from the left edge of its answers, and the questions it asked with
+// them - a question card while open, the list of what was asked once answered.
+function ToldText({ text, index, conversationId, answered, onAnswer }: {
+  text: string
+  index: number
+  conversationId?: string
+  answered: boolean
+  onAnswer?: (text: string) => Promise<void> | void
+}) {
+  const { words, questions } = splitTold(text)
+  const open = questions.length > 0 && !answered && !!onAnswer && !!conversationId
+  return (
+    <div className="mt-1 min-w-0 text-ink-primary">
+      {words && <MarkdownRenderer content={words} />}
+      {questions.length > 0 && !open && (
+        <div className="text-ink-secondary"><MarkdownRenderer content={askedList(questions)} /></div>
+      )}
+      {open && (
+        <div className={cn(words && 'mt-3')}>
+          <QuestionPrompt
+            pending={{ callId: `told:${index}`, questions }}
+            conversationId={conversationId ?? ''}
+            onSend={answers => onAnswer?.(answerText(questions, answers))}
+          />
+        </div>
+      )}
     </div>
   )
 }

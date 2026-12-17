@@ -83,8 +83,8 @@ final class ZendeskApi {
             String email = connection.username();
             String token = connection.secret(TOKEN) != null ? connection.secret(TOKEN) : connection.soleSecret();
             if (email == null || email.isBlank() || token == null || token.isBlank()) {
-                throw new ConnectorAuthException("This connection has no agent email address or API token. "
-                        + "Add them in Settings > Connections.");
+                throw new ConnectorAuthException("This connection has no agent email address or API token; add the email address and API token in "
+                        + "Settings > Connections.");
             }
             String pair = email.strip() + "/token:" + token.strip();
             return "Basic " + Base64.getEncoder().encodeToString(pair.getBytes(StandardCharsets.UTF_8));
@@ -99,8 +99,8 @@ final class ZendeskApi {
         if (connection.hasBaseUrl()) return trimAddress(connection.baseUrl());
         String subdomain = subdomain(connection.settings());
         if (subdomain == null) {
-            throw new ConnectorAuthException("This connection has no Zendesk subdomain. Add it in Settings > Connections, "
-                    + "or for your own domain, the Zendesk address under More options.");
+            throw new ConnectorAuthException("This connection has no Zendesk subdomain; add the subdomain in Settings > Connections, or for a "
+                    + "custom domain, the Zendesk address under More options.");
         }
         return "https://" + subdomain + ".zendesk.com";
     }

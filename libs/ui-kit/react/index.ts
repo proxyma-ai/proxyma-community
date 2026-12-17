@@ -15,7 +15,7 @@
 // -- Foundations: type scale, layout, class helpers ---------------------------------------------
 export { cn } from './cn'
 export { TEXT, TEXT_LINK_BASE, textLink, type TextRole, type TextLinkTone } from './typeScale'
-export { PAGE_COLUMN, PAGE_GUTTER, PAGE_INSET_LEFT, PAGE_INSET_RIGHT, PROSE_MEASURE } from './layout'
+export { CONTROL_WIDTH, FIELD_PAIR, PAGE_COLUMN, PAGE_GUTTER, PAGE_INSET_LEFT, PAGE_INSET_RIGHT, PROSE_MEASURE, SETTINGS_COLUMN } from './layout'
 export { pageTitle, TITLE_SEPARATOR } from './pageTitle'
 export { iconButton, ICON_BUTTON_BASE, BACK_BUTTON, BACK_ICON_SIZE, type IconButtonSize, type IconButtonTone } from './iconButton'
 export { TAP_TEXT, TAP_TEXT_FROM_SM } from './tap'
@@ -38,6 +38,7 @@ export {
   MOTION_MS,
   MOTION_READY_ATTR,
   applyAppearanceSmoothly,
+  smoothly,
   exitingProps,
   installMotion,
   motionReady,
@@ -69,7 +70,7 @@ export { appearanceInitScript, THEME_COLOR } from './appearanceScript'
 export { createAppearanceStore, type AppearanceStore } from './appearanceStore'
 
 // -- L1 primitives: text ------------------------------------------------------------------------
-export { Title, PageTitle, PageHero, SectionHeading, FieldLabel, Caption, Eyebrow, InlineCode, Readout, Paragraph } from './Text'
+export { Title, PageTitle, PageHero, SectionHeading, Described, FieldLabel, Caption, Eyebrow, InlineCode, Readout, Paragraph } from './Text'
 export type { CaptionTone, ReadoutTone } from './Text'
 export { MetaList } from './MetaList'
 export { ExternalLink } from './ExternalLink'
@@ -77,7 +78,7 @@ export { safeExternalHref, httpUrl, mailtoHref, safeLocalPath } from './safeUrl'
 
 // -- L1 primitives: controls --------------------------------------------------------------------
 export { Button, ButtonLink, ExternalMark, type ButtonProps, type ButtonLinkProps } from './Button'
-export { buttonClass, type ButtonVariant, type ButtonSize } from './buttonClass'
+export { buttonClass, DANGER_ZONE_ACTION, type ButtonVariant, type ButtonSize } from './buttonClass'
 export { Input, Textarea, FieldHint, FieldNote } from './Input'
 export { PasswordInput, type PasswordInputLabels } from './PasswordInput'
 export { SearchInput } from './SearchInput'
@@ -92,6 +93,8 @@ export { RadioGroup, ChoiceMark, type RadioOption } from './RadioGroup'
 export { SegmentedControl, type SegmentedOption } from './SegmentedControl'
 export { ToggleSwitch } from './ToggleSwitch'
 export { Slider, Divider } from './Slider'
+export { Fader, LevelBar, Knob, LevelMeter, RadialMeter, StageMeter } from './Knob'
+export { faderValue, knobFraction, knobStep, meterFill, meterZones, shiftFill, METER_FLOOR, METER_WARN_DB, METER_DANGER_DB } from './knobMath'
 export { CopyButton, copyText, COPIED_MS } from './CopyButton'
 export { CopyField, OneTimeSecret } from './CopyField'
 export { useShake } from './useShake'
@@ -109,8 +112,11 @@ export { ProgressBar, ProgressRow, Meter, BarList, StackedBar, LegendSwatch, Usa
 export { ColumnChart } from './ColumnChart'
 export { axisTicks, axisGroups, AXIS_STEPS, type AxisLabel, type AxisOptions } from './chartAxis'
 export { pageWindow, LIST_PAGE_SIZE, pageCount, clampPage, pageSlice } from './pageWindow'
+export { joinWords } from './joinWords'
+export { menuGroups } from './menuOrder'
+export { stepRow, rowPlace, type RowStep } from './rowStep'
+export { RowStepper } from './RowStepper'
 export { usePageFor, usePagedList } from './usePaging'
-export { toolFold, type ToolFold } from './toolFold'
 export { workingMotion, WORKING_BLINK, WORKING_WAVE, type WorkingShape } from './working'
 export { Tooltip, PointerTooltip } from './Tooltip'
 export { tooltipPlace, pointerAnchor, controlAnchor, type TipAnchor, type TipPlace } from './tooltipPlace'
@@ -140,13 +146,13 @@ export { RuleChecklist } from './Checklist'
 export { Toast, TOAST_DOCK, TOAST_LAYER, TOAST_STACK, type ToastTone } from './Toast'
 
 // -- L2 composites: forms, lists, tables --------------------------------------------------------
-export { Field, FormColumns, FormStack, StaticValue, type FieldAria } from './FormField'
+export { Field, FormColumns, FormStack, OptionalLabel, StaticValue, type FieldAria } from './FormField'
 export { List, ListRow, SwitchRow, RowActions, HoverActions, InlineConfirm, LinkRow, BulkActionBar, SELECTED_ROW, RowAlignProvider, useRowAlign } from './List'
 export type { RowAlign } from './List'
 export { ChoiceChips, FilterChips, FilterBar, Toolbar, choiceChipClass, type ChoiceChip, type FilterOption } from './FilterBar'
 export { PickBox, SelectableListHeader, ListEditor, StepList, StepItem, StepCard } from './Collections'
 export {
-  TABLE_CLASS, TABLE_BRIEF, TABLE_PAIRS, TABLE_FLUSH, TableCard, TR, TR_INTERACTIVE, THEAD_TR, TD, TD_COMPACT, Th, SortTh, TableSkeletonRows, TableEmptyRow, TableErrorRow, RowOpenButton, TableFooter,
+  TABLE_CLASS, TABLE_BRIEF, TABLE_PAIRS, TABLE_NARROW, TABLE_FLUSH, TableCard, TR, TR_INTERACTIVE, THEAD_TR, TD, TD_COMPACT, Th, SortTh, TableSkeletonRows, TableEmptyRow, TableErrorRow, RowOpenButton, TableFooter,
   IdentityCell, type SortDir, type SortState, type SkeletonColumn,
 } from './DataTable'
 export { useFileDrop, useFilePicker, DropArea, DropOverlay, FilePickerButton, type FileDropHandlers } from './DropArea'
@@ -154,11 +160,13 @@ export { useFileDrop, useFilePicker, DropArea, DropOverlay, FilePickerButton, ty
 // -- L2 composites: overlays, menus -------------------------------------------------------------
 export {
   DialogShell, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter, DialogNotice, ConfirmDialog,
-  dialogPanel, DIALOG_WIDTH, DIALOG_OVERLAY, DIALOG_SHEET_OVERLAY, MODAL_SCRIM, MODAL_SCRIM_DARK,
+  dialogPanel, DIALOG_WIDTH, DIALOG_MIN_HEIGHT, DIALOG_MAX_HEIGHT, DIALOG_FILL_HEIGHT, DIALOG_LADDER, DIALOG_SIZES, DIALOG_OVERLAY, DIALOG_SHEET_OVERLAY, MODAL_SCRIM, MODAL_SCRIM_DARK,
   type DialogShellProps, type DialogSize, type DiscardLabels, type ConfirmDialogProps,
 } from './Dialog'
 export { Modal } from './Modal'
 export { Popover, MenuRow, MenuEmpty, ActionMenu, POPOVER_PANEL, FLOATING_Z, type Placement, type PopoverProps, type ActionMenuItem, type ActionMenuGroups } from './Popover'
+export { useContextMenu, PointerMenu, visibleGroups, type ContextMenuHandle, type MenuAt } from './ContextMenu'
+export { isMenuKey, keyboardPoint } from './contextGesture'
 export { MenuSurface, MenuGroup, MenuIdentity, menuRow, MENU_PANEL } from './menu'
 export type { MenuSurfaceProps, MenuTone } from './menu'
 export { SubmenuRow } from './SubmenuRow'
@@ -171,6 +179,7 @@ export {
   THREAD_COLUMN, ChatMessage, Elapsed, ActivityLine, ActivityFeed, ToolCallRow, ToolCallGroup, SubAgentPanel, PromptCard, PromptSection, ChoiceRow, NoticeCard,
   ComposerShell, ChatStartHero, ChatStartStage, ChatStartLinks, CitationsFold, CitationList, CitationRow, ChatMessageSkeleton,
 } from './Chat'
+export { TOOLS_SHOWN, toolFold, type ToolFold } from './toolFold'
 export { SOURCE_LIST_COLUMNS, SOURCE_LIST_BOX, SourceListHeader, ListGroupHeading, SourceRow, SourceRowSkeleton, ItemRow, ItemRowSkeleton } from './Sources'
 
 // -- L3 patterns: chrome, screens, windows, sections --------------------------------------------
@@ -201,7 +210,7 @@ export { WindowControls } from './WindowControls'
 export { Page, PageHeader, BackLink, AuthLayout, FormAlert, OrDivider, BootScreen, StatusScreen } from './Screens'
 export { SplashScreen } from './SplashScreen'
 export {
-  SettingsLayout, SettingsRail, SettingsSections, SettingsSection, SaveBar, SettingsWindow, SETTINGS_PANEL, SETTINGS_OVERLAY,
+  SettingsLayout, SettingsRail, SettingsSections, SettingsSection, SettingsIntro, SaveBar, SettingsWindow, SETTINGS_PANEL, SETTINGS_OVERLAY,
   type RailGroup, type RailItem,
 } from './Settings'
 export {
@@ -209,3 +218,22 @@ export {
   LinkColumn, FOOTER_LINK, Timeline, DownloadRow, CompareTable,
 } from './Marketing'
 export { FaqItem, SceneFrame, SceneControl, useInViewOnce, useScenePlayer, type SceneState } from './MarketingClient'
+export { EditableText } from './EditableText'
+export { SaveStatus } from './SaveStatus'
+export { KitWordsProvider, useKitWords, ENGLISH_KIT_WORDS, type KitWords } from './kitWords'
+export { caretAt, editorRows, keyAction, settle, settleChecked, type KeyAction, type SettleRules, type Settled, type Checked } from './clickToEdit'
+export {
+  createSaveQueue, SAVED_SHOWN_MS, SAVE_IDLE, saveStarted, saveSettled, saveWord, combinedSaveWord, commaList, sameSet,
+  wholeNumberProblem, decimalProblem, type SaveQueue, type SaveState, type SaveWord, type NumberProblem,
+} from './autosave'
+export { CONTAINERS, firstFit, flowColumns, type ContainerName } from './layoutRules'
+export {
+  EMPTY_VIEW, withFacet, toggleFacet, addFacet, activeCount, sortBy, toggleHidden, togglePinned, canHide, visibleColumns,
+  pinnedCount, pinOffsets, applyView, columnChoices, viewToStore, viewFromStore, readView, writeView, type TableView,
+  type ViewColumn, type ColumnChoice, type Facets,
+} from './tableView'
+export {
+  ColumnMenu, ColumnsMenu, useListTable, useTableColumns, type ColumnMenuLabels, type ColumnFilter, type ColumnSort, type ColumnChoiceOption,
+  type TableColumnDef, type TableColumns, type ListColumn,
+} from './TableViewMenus'
+export { Kbd } from './Kbd'

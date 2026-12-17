@@ -15,7 +15,8 @@ import { usePresence } from './motion'
 import { controlAnchor, pointerAnchor, tooltipPlace, type TipAnchor, type TipPlace } from './tooltipPlace'
 
 interface Props {
-  label: string
+  /** What it says: a word, or a description of a title (Described) - any content, measured as it is drawn. */
+  label: React.ReactNode
   children: React.ReactElement
   /**
    * Where the tooltip goes when it is opened from the KEYBOARD, at the control. Opened by the
@@ -59,7 +60,7 @@ function canHover(): boolean {
  * paints, so it never shows in the wrong place first.
  */
 function TooltipBubble({ label, anchor, prefer, exiting }: {
-  label: string
+  label: React.ReactNode
   anchor: TipAnchor
   prefer: 'top' | 'bottom'
   exiting: boolean
@@ -77,7 +78,7 @@ function TooltipBubble({ label, anchor, prefer, exiting }: {
       ref={ref}
       role="tooltip"
       className={cn(
-        'fixed z-tooltip pointer-events-none px-2 py-1 rounded-md text-xs font-ui surface-float text-ink-secondary border shadow-float max-w-[min(300px,calc(100vw-16px))] whitespace-pre-line',
+        'fixed z-tooltip pointer-events-none px-2 py-1 rounded-sm text-xs font-ui surface-float text-ink-primary border shadow-float max-w-[min(300px,calc(100vw-16px))] whitespace-pre-line',
         exiting ? 'animate-fade-out' : 'animate-tooltip-in',
       )}
       // Its place is measured from the pointer and the viewport, which no class holds. Hidden until

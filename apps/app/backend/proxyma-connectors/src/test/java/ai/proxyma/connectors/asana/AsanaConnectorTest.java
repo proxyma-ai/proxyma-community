@@ -231,23 +231,23 @@ class AsanaConnectorTest {
             assertThat(s.verifyAccess()).isEqualTo(AccessCheck.verified());
         }
         try (ConnectorSession s = session(Map.of("workspace", "Nowhere"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Asana has no workspace Nowhere, or the connection cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Asana has no workspace Nowhere, or the connection cannot see that workspace.");
         }
         try (ConnectorSession s = session(Map.of("workspace", "Acme", "projects", "Launch plan, Roadmap"))) {
             assertThat(s.verifyAccess().detail()).isEqualTo("Asana has no project Roadmap in the workspace Acme, "
-                    + "or it is archived, or the connection cannot see it.");
+                    + "or the project is archived or hidden from the connection.");
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).isEmpty();
             assertThat(listing.hasErrored()).isTrue();
         }
         api.on("GET", "/workspaces/777").status(404).json("{'errors':[{'message':'Not found'}]}");
         try (ConnectorSession s = session(Map.of("workspace", "777"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Asana has no workspace 777, or the connection cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Asana has no workspace 777, or the connection cannot see that workspace.");
         }
         api.reset();
         api.on("GET", "/workspaces").status(401).json("{'errors':[{'message':'Not Authorized'}]}");
         try (ConnectorSession s = session(Map.of("workspace", "Acme"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Asana did not accept the token. Replace it in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Asana did not accept the token; replace the token in Settings > Connections.");
         }
     }
 
@@ -272,7 +272,7 @@ class AsanaConnectorTest {
         try (ConnectorSession s = session(Map.of("workspace", "101", "projects", "201"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Asana is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Asana is limiting how often Proxyma can ask; the next sync will try again.");
         }
         api.reset();
         workspaceAndProjects();
@@ -281,8 +281,7 @@ class AsanaConnectorTest {
         try (ConnectorSession s = session(Map.of("workspace", "101", "projects", "201"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Asana refused the connection's credential. "
-                    + "Replace it, or sign in again, in Settings > Connections.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Asana refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
         }
     }
 

@@ -78,7 +78,7 @@ final class CalendarSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.isNotFound()) {
-                return AccessCheck.failed("Google Calendar has no calendar " + asking + ", or the connection's account cannot see it.");
+                return AccessCheck.failed("Google Calendar has no calendar " + asking + ", or the connection's account cannot see that calendar.");
             }
             return AccessCheck.failed(GoogleApi.refusal(e, "Google Calendar API"));
         } catch (ConnectorAuthException e) {

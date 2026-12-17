@@ -6,8 +6,9 @@ import type { InfiniteData } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 import { keys } from '@/services/queryKeys'
 import { settleUnfinishedToolCalls } from '../utils/settleUnfinishedToolCalls'
-import { appendSettled, applyStepLimit, applyText, claimToolCalls, idlessTail, lastSettled, placeInjected, withServerIds } from '../utils/threadOps'
+import { appendSettled, applyStepLimit, applyText, claimToolCalls, idlessTail, lastSettled, markStopped, placeInjected, withServerIds } from '../utils/threadOps'
 import { parseQuestions, stepLimitOf } from '../utils/askUser'
+import { endedWithoutAnswer } from '../utils/turnFailure'
 import {
   accept, carriedOnReload, ended, follow, keepClose, missed, opened, parseOpen, resumeAfter, resumePoint,
   stop as stopFollowing,
@@ -77,6 +78,9 @@ function extractErrorMessage(e: unknown, t: Translate, locale?: string): string 
         : t('Server returned {status}', { status })
     }
   }
+  // No response at all: Proxyma itself was not reached. axios calls that "Network Error", which is
+  // English the catalog cannot know and says nothing about what to do (the 2026-12-09 UX audit).
+  if (e instanceof AxiosError && !e.response) return t('Could not reach Proxyma; check that Proxyma is running and try again.')
   if (e instanceof Error && e.message) return e.message
   return t('An unexpected error occurred.')
 }
@@ -142,7 +146,7 @@ export function useChat() {
   // The chat this hook drives - the chat page's, or a panel's (ChatInstanceProvider).
   const instance = useChatInstance()
   const {
-    stream: page, textAcc: textAccRef, manualCondense: manualCondenseRef,
+    stream: page, textAcc: textAccRef, manualCondense: manualCondenseRef, ownTurn: ownTurnRef, stopAsked: stopAskedRef,
     newSegmentPending: newSegmentPendingRef, reload: reloadRef, resume: resumeRef, offered: offeredRef,
   } = instance
   const getState = instance.store.getState
@@ -613,10 +617,34 @@ export function useChat() {
         },
         (more: boolean) => {
           if (generation !== page.generation) return
+          const condensed = manualCondenseRef.current
+          const ownTurn = ownTurnRef.current
+          const stopped = stopAskedRef.current
           manualCondenseRef.current = false
+          ownTurnRef.current = false
+          stopAskedRef.current = false
           store.setStreaming(false)
           store.setCondensing(false)
           settleToolActivity()
+          // An answer cut short by the person's Stop says so: it otherwise ended mid-sentence, looking
+          // like an answer the model had finished.
+          if (stopped && !condensed) store.setMessages(prev => markStopped(prev))
+          // A TURN THIS PAGE SENT ENDED WITH NOTHING UNDER THE QUESTION (the 2026-12-09 UX audit): a
+          // provider that answers with an empty reply - a filtered answer, a model that returned no
+          // content - ended the turn in silence, the question standing alone as if never sent. Said
+          // as a failed turn, with its "Try again". Not after Stop, and not for a turn that left a
+          // tool call, a notice or an error row. Appended once the server's ids are on the thread
+          // (below): the row is the page's own, and one more row at the end would shift every id the
+          // tail alignment hands out.
+          const noAnswer = ownTurn && !condensed && endedWithoutAnswer(getState().messages)
+          const sayNoAnswer = () => {
+            if (!noAnswer || generation !== page.generation) return
+            store.setMessages(prev => endedWithoutAnswer(prev) ? appendSettled(prev, {
+              role: 'assistant',
+              content: t('The model sent back an empty answer. Try again, or choose another model.'),
+              error: true,
+            }) : prev)
+          }
           // The turn is over; the agents it deployed may not be (`more`). The stream then stays
           // open for them and for the turn their reports will start.
           if (!more) ended(page, generation)
@@ -666,12 +694,16 @@ export function useChat() {
           if (missing > 0) {
             chatApi.getMessageIds(convId, missing + 1).then(ids => {
               store.setMessages(prev => withServerIds(prev, ids.map(id => ({ id: id ?? undefined })), true))
-            }).catch(() => {})
+            }).catch(() => {}).finally(sayNoAnswer)
+          } else {
+            sayNoAnswer()
           }
           processQueue()
         },
         (err: string, connectionLost = false) => {
           if (generation !== page.generation) return
+          ownTurnRef.current = false
+          stopAskedRef.current = false
           const wasStreaming = getState().streaming
           ended(page, generation)
           store.setStreaming(false)
@@ -698,7 +730,7 @@ export function useChat() {
             // reported as what it is. Not an assistant bubble: there is no reply to have failed,
             // and its Retry would resend the previous message.
             manualCondenseRef.current = false
-            useToastStore.getState().addToast(serverText(err) || t('Failed to condense the conversation.'), 'danger')
+            useToastStore.getState().addToast(serverText(err) || t('Could not condense the conversation'), 'danger')
           } else if (!connectionLost || !textAccRef.current) {
             // The turn FAILED, and the server said why: that goes under whatever the turn had
             // written, as its own row. This branch used to be taken only when nothing had been
@@ -759,7 +791,7 @@ export function useChat() {
               useAuthStore.getState().setUser(null)
               store.setMessages(prev => appendSettled(prev, {
                 role: 'assistant',
-                content: t('Your session has expired. Please sign in again to continue this conversation.'),
+                content: t('Your session has expired. Sign in again to continue this conversation.'),
                 error: true,
               }))
               useToastStore.getState().addToast(t('Your session has expired.'), 'danger', {
@@ -782,6 +814,8 @@ export function useChat() {
   const doSend = useCallback(async (content: string, mentions: string[] | undefined, attachmentFiles: string[] | undefined, attachmentNames: string[] | undefined, appendUserBubble: boolean, skillMentions?: string[]) => {
     // A turn is never a manual condensation, whatever an abandoned one left behind.
     manualCondenseRef.current = false
+    ownTurnRef.current = true
+    stopAskedRef.current = false
     store.setLastSend({ content, mentions, attachmentFiles, attachmentNames, skillMentions })
     if (appendUserBubble) {
       store.setMessages(prev => [...prev, { role: 'user', content, attachmentNames, mentions, skillMentions }])
@@ -927,7 +961,7 @@ export function useChat() {
       useToastStore.getState().addToast(
         status === 409
           ? t("Can't condense while a response is in progress.")
-          : t('Failed to condense the conversation.'),
+          : t('Could not condense the conversation'),
         'danger',
       )
     }
@@ -986,6 +1020,9 @@ export function useChat() {
   // dropping all of the newer turn's subsequent events - including tool-approval-request, which
   // is why a write-tool approval prompt could fail to appear at all with no error shown anywhere.
   const stop = useCallback(() => {
+    // Stopped by the person: a turn that then ends with nothing written is what they asked for.
+    ownTurnRef.current = false
+    stopAskedRef.current = store.streaming
     if (store.conversationId) {
       chatApi.stopChat(store.conversationId).catch(() => {
         useToastStore.getState().addToast(t('Could not reach the server to stop this response.'), 'danger')
@@ -1018,17 +1055,18 @@ export function useChat() {
       // silent hang) even though this client's own `streaming` flag says otherwise (most often
       // because this tab lost track of it, e.g. a refresh mid-turn). Explain it instead of
       // failing with no visible reason.
-      const message = e instanceof AxiosError && e.response?.status === 409
-        ? t("Can't rewind while a response is still in progress. Stop it first, then try again.")
-        : extractErrorMessage(e, t, locale)
-      useToastStore.getState().addToast(message, 'danger')
+      // The reason in one sentence and the action as a text button beside it (WRD-10): Stop response ends the turn this
+      // tab lost track of, after which the rewind can be asked again.
+      const busy = e instanceof AxiosError && e.response?.status === 409
+      const message = busy ? t("Can't rewind while a response is still in progress.") : extractErrorMessage(e, t, locale)
+      useToastStore.getState().addToast(message, 'danger', busy ? { link: { label: t('Stop response'), action: stop } } : undefined)
       return undefined
     }
     store.setMessages(prev => prev.slice(0, idx))
     qc.invalidateQueries({ queryKey: keys.conversation(store.conversationId!) })
     qc.invalidateQueries({ queryKey: keys.conversations() })
     return target.content
-  }, [store, qc, t])
+  }, [store, qc, t, locale, stop])
 
   // Loads a conversation's workflow runs into the store. Deliberately fire-and-forget with a
   // swallowed rejection: a step table that fails to load costs the reader the plan behind an

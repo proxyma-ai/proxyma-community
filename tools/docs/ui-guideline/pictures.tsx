@@ -13,6 +13,7 @@ import {
 import { FACES, FONT_SIZES, RADII, SHADOWS, SPACING, TYPE_ROLES } from '@/dev/kitTokens'
 // The app's own 192px icon, one of the raster forms tools/design/rasterize-logo.py writes.
 import ICON_192 from '../../../apps/app/frontend/public/proxyma-192.png'
+import { SECTION_PICTURES } from './sectionPictures'
 
 /**
  * THE GUIDELINE'S OWN PICTURES - drawn with the kit, rendered to static HTML by
@@ -49,7 +50,7 @@ function PageBehind() {
 }
 
 const SPACE_BAR: Record<string, string> = {
-  '1': 'w-1', '2': 'w-2', '3': 'w-3', '4': 'w-4', '6': 'w-6', '8': 'w-8', '12': 'w-12', '16': 'w-16', 'h-8': 'w-8', 'tap-sm': 'w-tap-sm', tap: 'w-tap',
+  '1': 'w-1', '2': 'w-2', '3': 'w-3', '4': 'w-4', '6': 'w-6', '8': 'w-8', '12': 'w-12', '16': 'w-16', 'h-6': 'w-6', 'h-7': 'w-7', 'tap-sm': 'w-tap-sm', tap: 'w-tap',
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -76,6 +77,8 @@ function Lockup({ appearance }: { appearance: 'light' | 'dark' }) {
 }
 
 export const PICTURES: Record<string, Picture> = {
+  // A picture for every section that was words alone (sectionPictures.tsx, 2026-12-12).
+  ...SECTION_PICTURES,
   // -- color -------------------------------------------------------------------------------------
   'brand-roles': {
     title: 'One brand color, four jobs',

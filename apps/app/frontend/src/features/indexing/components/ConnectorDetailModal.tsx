@@ -3,14 +3,15 @@ import {
   httpUrl,
   Collapse, FadeSwap, IconButton,
   Presence, RefreshIcon, ActionMenu, Button, Callout, CopyButton, DialogHeader, DisclosureChevron, EmptyState, ExternalLink,
-  InlineNotice, ItemRow as KitItemRow, ItemRowSkeleton, MetaList, Spinner, StatusMark, textLink, Tooltip, cn,
+  InlineNotice, ItemRow as KitItemRow, ItemRowSkeleton, LIST_PAGE_SIZE, MetaList, Spinner, StatusMark, textLink, Tooltip, cn, useContextMenu,
 } from '@/components/ui/kit'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useRelinkFolder } from '../hooks/useRelinkFolder'
 import { DeleteConfirmModal } from './DeleteConfirmModal'
 import { KnowledgeGraphModal } from './KnowledgeGraphModal'
 import { SourceChunksModal } from './SourceChunksModal'
-import { useActiveItems, useConnectorItemsPage, useSyncNow, useSetShared, useSetPriority, useRemoveConnector, useRetryFailed, useReindex } from '../hooks/useConnectors'
+import { useActiveItems, useConnectorItemsPage, useRemoveConnector } from '../hooks/useConnectors'
+import { useSourceMenu, type SourceOpening } from './sourceMenu'
 import { SourceHealthMark, formatItemCount, extractDisplayName, getTypeIcon, connectorUrl, graphFinished, sourceState } from './SourceRow'
 import { formatRelativeTime } from '@/utils/formatRelativeTime'
 import { formatFileSize } from '@/utils/formatters'
@@ -22,10 +23,9 @@ import type { ConnectorConfig, TrackedItem } from '../types/indexing.types'
 import type { CatalogType } from '../services/catalogApi'
 import { useCatalogType } from '../hooks/useConnectorCatalog'
 import {
-  Share2, RefreshCw, Trash2, RotateCcw, ListRestart, Rocket, SlidersHorizontal, LayoutList,
-  Waypoints, FolderSearch,
+  Trash2, ListRestart, Rocket, SlidersHorizontal, FolderSearch,
 } from 'lucide-react'
-import { ConnectorSettingsModal, canConfigureConnector } from './ConnectorSettingsModal'
+import { ConnectorSettingsModal } from './ConnectorSettingsModal'
 import { IngestApiPanel } from './IngestApiPanel'
 import { useTranslation, type Translate } from '@/i18n'
 import { useSSE } from '@/hooks/useSSE'
@@ -40,6 +40,8 @@ import { serverText } from '@/i18n/serverText'
 interface Props {
   connector: ConnectorConfig
   onClose: () => void
+  /** One of its own dialogs to open with it - an action chosen in the source row's menu. */
+  opening?: SourceOpening
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -220,7 +222,7 @@ function ItemRowContent({ item, connector, active, graphReading, className }: {
       qc.invalidateQueries({ queryKey: keys.fileQuota() })
       qc.invalidateQueries({ queryKey: keys.connectorSummary() })
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to delete "{title}"', { title: item.title }), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not delete "{title}"', { title: item.title }), e), 'danger'),
   })
 
   const statusLabel = t(STATUS_LABELS[item.status] ?? item.status)
@@ -242,69 +244,71 @@ function ItemRowContent({ item, connector, active, graphReading, className }: {
   // the same on every row whether the item is a file, has failed, or neither. The copy button used
   // to sit at the end of the failure line, lined up with nothing.
   const meta = metaParts(item, t, locale)
+  // Its menu is the right-click one too, with the "..." in its fixed slot; a div round the row holds it.
+  const menu = useContextMenu({
+    label: t('Actions for {title}', { title: item.title }),
+    groups: [
+      [canDelete && !deleteFile.isPending && {
+        label: t('Delete file'),
+        icon: <Trash2 size={16} aria-hidden="true" />,
+        danger: true,
+        onSelect: () => deleteFile.mutate(),
+      }],
+    ],
+  })
   return (
-    <KitItemRow
-      // `py-3` and the dialog's gutter; the meta line ONE LINE, clipped rather than wrapped, because
-      // the virtualized list sizes each row before it is drawn (and on a phone the date used to wrap
-      // under a truncated title).
-      className={cn('px-4 sm:px-6 py-3', className)}
-      metaTruncate
-      statusMark={(
-        <span className={cn('flex items-center', settled && 'opacity-0 mouse:group-hover:opacity-100 transition-opacity')}>
-          <ItemStatusMark status={item.status} graphDone={item.graphDone} label={statusTooltip} />
-        </span>
-      )}
-      title={item.title}
-      titleLink={url ? cls => (
-        <Tooltip label={item.title} className="flex w-fit max-w-full min-w-0">
-          <ExternalLink href={url} className={cls} labelClassName="truncate">
-            {item.title}
-          </ExternalLink>
-        </Tooltip>
-      ) : undefined}
-      meta={meta.length > 0 ? meta : undefined}
-      // The reason, truncated with the start of it on hover, and a copy button at the END OF THE
-      // LINE since 2026-10-01 (maintainer's feedback) - it was an entry in the row's menu, one
-      // click further from the one thing you do with an error.
-      error={failure ? (
-        <span className="flex items-center gap-2 min-w-0 animate-fade-in">
-          <span className="min-w-0 flex-1">
-            <Tooltip label={clip(failure)} fullWidth>
-              <span className="block truncate">{failure}</span>
-            </Tooltip>
+    <div ref={menu.ref}>
+      <KitItemRow
+        // `py-3` and the dialog's gutter; the meta line ONE LINE, clipped rather than wrapped, because
+        // the virtualized list sizes each row before it is drawn (and on a phone the date used to wrap
+        // under a truncated title).
+        className={cn('px-4 sm:px-6 py-3', className)}
+        metaTruncate
+        statusMark={(
+          <span className={cn('flex items-center', settled && 'opacity-0 mouse:group-hover:opacity-100 transition-opacity')}>
+            <ItemStatusMark status={item.status} graphDone={item.graphDone} label={statusTooltip} />
           </span>
-          <CopyButton
-            getText={() => failure}
-            label={t('Copy error message')}
-            copiedLabel={t('Error message copied')}
-            onCopied={() => addToast(t('Error message copied'), 'success')}
-          />
-        </span>
-      ) : undefined}
-      trailing={graphReading && <GraphReadingMark done={graphReading.done} total={graphReading.total} />}
-      // NO PER-ITEM VIEW BUTTONS. The chunk list loses nothing: the source-wide chunks dialog is a
-      // list of ITEMS that expand, so one document's passages are one click further in. The
-      // per-item GRAPH has no other door, and that is a real subtraction - the view still exists
-      // (KnowledgeGraphModal takes a documentId) and wants one entry in this menu to return.
-      actions={(
-        <span className="w-6 h-5 flex items-center justify-center">
-          {deleteFile.isPending ? <Spinner size="sm" /> : (
-            <ActionMenu
-              label={t('Actions for {title}', { title: item.title })}
-              size="sm"
-              groups={[
-                [canDelete && {
-                  label: t('Delete this file'),
-                  icon: <Trash2 size={16} />,
-                  danger: true,
-                  onSelect: () => deleteFile.mutate(),
-                }],
-              ]}
+        )}
+        title={item.title}
+        titleLink={url ? cls => (
+          <Tooltip label={item.title} className="flex w-fit max-w-full min-w-0">
+            <ExternalLink href={url} className={cls} labelClassName="truncate">
+              {item.title}
+            </ExternalLink>
+          </Tooltip>
+        ) : undefined}
+        meta={meta.length > 0 ? meta : undefined}
+        // The reason, truncated with the start of it on hover, and a copy button at the END OF THE
+        // LINE since 2026-10-01 (maintainer's feedback) - it was an entry in the row's menu, one
+        // click further from the one thing you do with an error.
+        error={failure ? (
+          <span className="flex items-center gap-2 min-w-0 animate-fade-in">
+            <span className="min-w-0 flex-1">
+              <Tooltip label={clip(failure)} fullWidth>
+                <span className="block truncate">{failure}</span>
+              </Tooltip>
+            </span>
+            <CopyButton
+              getText={() => failure}
+              label={t('Copy error message')}
+              copiedLabel={t('Error message copied')}
+              onCopied={() => addToast(t('Error message copied'), 'success')}
             />
-          )}
-        </span>
-      )}
-    />
+          </span>
+        ) : undefined}
+        trailing={graphReading && <GraphReadingMark done={graphReading.done} total={graphReading.total} />}
+        // NO PER-ITEM VIEW BUTTONS. The chunk list loses nothing: the source-wide chunks dialog is a
+        // list of ITEMS that expand, so one document's passages are one click further in. The
+        // per-item GRAPH has no other door, and that is a real subtraction - the view still exists
+        // (KnowledgeGraphModal takes a documentId) and wants one entry in this menu to return.
+        actions={(
+          <span className="w-6 h-5 flex items-center justify-center">
+            {deleteFile.isPending ? <Spinner size="sm" /> : menu.more}
+          </span>
+        )}
+      />
+      {menu.menu}
+    </div>
   )
 }
 
@@ -317,23 +321,30 @@ function ActiveItemRow({ item, connector, graphReading }: {
   // title says what is happening.
   return <ItemRowContent item={item} connector={connector} active graphReading={graphReading} />
 }
-export function ConnectorDetailModal({ connector, onClose }: Props) {
+export function ConnectorDetailModal({ connector, onClose, opening }: Props) {
   const { t } = useTranslation()
   const { data: activeItems, isLoading: activeLoading } = useActiveItems(connector.id)
   const {
     data: pagedData, isLoading: itemsLoading, page: itemsPage, hasMore, setPage: setItemsPage,
   } = useConnectorItemsPage(connector.id)
-  const syncNow = useSyncNow()
-  const setShared = useSetShared()
-  const setPriority = useSetPriority()
   const remove = useRemoveConnector()
-  const retryFailed = useRetryFailed()
-  const reindex = useReindex()
   const qc = useQueryClient()
-  const [deleteConfirm, setDeleteConfirm] = useState(false)
-  const [configOpen, setConfigOpen] = useState(false)
-  const [sourceGraphOpen, setSourceGraphOpen] = useState(false)
-  const [allChunksOpen, setAllChunksOpen] = useState(false)
+  // Opened at one of its own dialogs from the source's row menu (`opening`).
+  const [deleteConfirm, setDeleteConfirm] = useState(opening === 'delete')
+  const [configOpen, setConfigOpen] = useState(opening === 'settings')
+  const [sourceGraphOpen, setSourceGraphOpen] = useState(opening === 'graph')
+  const [allChunksOpen, setAllChunksOpen] = useState(opening === 'chunks')
+  // AN ACTION FROM THE ROW IS THAT ACTION ALONE (the maintainer, 2026-12-09: "deleting a source opens the source list modal
+  // in the back"): opened at one of its dialogs from the source's row menu, the source dialog itself is not drawn behind
+  // it, and closing that dialog closes the whole thing - back to the Sources page it was started from.
+  const [direct] = useState(!!opening)
+  const closeTo = (set: (open: boolean) => void) => () => (direct ? onClose() : set(false))
+  const sourceMenu = useSourceMenu(connector, dialog => {
+    if (dialog === 'settings') setConfigOpen(true)
+    else if (dialog === 'chunks') setAllChunksOpen(true)
+    else if (dialog === 'graph') setSourceGraphOpen(true)
+    else setDeleteConfirm(true)
+  }, remove.isPending)
   const [noteOpen, setNoteOpen] = useState(false)
   // A custom source's ingestion API - open by itself while nothing has been pushed yet, which is
   // when the endpoint and a token are what the owner came for.
@@ -398,7 +409,7 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
   // pass or a drain is running. The request alone lasted milliseconds - the sync runs on a thread
   // of its own - so the spinner used to blink and stop while the source went on syncing, and a
   // click on a source already syncing changed nothing at all.
-  const syncActive = syncNow.isPending || connector.syncing === true
+  const { syncActive } = sourceMenu
 
   // The list refetches on SSE, but nothing is sent when a sync pass or a drain merely ENDS (and a
   // pass that throws sends nothing at all), so a list read while `syncing` was true could keep the
@@ -422,7 +433,7 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
   // immediate, direct result of choosing it - the entry must disappear right along with it rather
   // than linger for a connector-level status that hasn't caught up yet. A connector-level fetch
   // failure with zero failed items (e.g. an expired credential) is instead retried via Sync now.
-  const hasFailed = connector.failedCount > 0
+  const { hasFailed } = sourceMenu
   // A source surfaced only via the "show shared sources from other users" toggle - view only,
   // matching its row on the Sources page.
   const readOnly = !connector.ownedByMe
@@ -430,11 +441,11 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
   const uploadsAreHowFilesArrive = useFileUpload()
   const canRelink = connector.type === 'files' && !readOnly && !uploadsAreHowFilesArrive
   const relinkFolder = useRelinkFolder(connector)
-  const canConfigure = canConfigureConnector(connector)
+  const { canConfigure } = sourceMenu
   const descriptor = useCatalogType(connector.type)
   // Documents are pushed to it (a custom source): its owner gets the ingestion API's panel.
   const pushSource = descriptor?.capabilities.push === true && !readOnly
-  const busy = !!activeOperation
+  const { busy } = sourceMenu
 
   const displayName = extractDisplayName(connector.name, connector.type)
   const destUrl = connectorUrl(connector)
@@ -449,67 +460,7 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
   // the way the icons were: what you can LOOK at, what you can SET, what you can RUN, and Delete
   // last, apart from the rest, because it is the one thing here that cannot be undone. On a phone
   // the two labeled actions join the menu too, so the header is the mark, the name and one button.
-  const syncItem = {
-    label: syncActive ? t('Syncing...') : t('Sync now'),
-    icon: <RefreshCw size={16} />,
-    disabled: syncActive || busy,
-    onSelect: () => syncNow.mutate(connector.id),
-  }
-  const settingsItem = canConfigure && {
-    label: t('Settings'),
-    icon: <SlidersHorizontal size={16} />,
-    disabled: busy,
-    onSelect: () => setConfigOpen(true),
-  }
-  const menuGroups = (phone: boolean) => [
-    phone ? [syncItem, settingsItem] : [],
-    [
-      connector.itemCount > 0 && {
-        label: t('View indexed chunks'), icon: <LayoutList size={16} />, onSelect: () => setAllChunksOpen(true),
-      },
-      connector.graphEnabled && {
-        label: t('View the knowledge graph'), icon: <Waypoints size={16} />, onSelect: () => setSourceGraphOpen(true),
-      },
-    ],
-    [
-      // Hidden, not refused: the server rejects sharing a type that is read as its owner, and an
-      // entry that can only fail is worse than none.
-      FEATURES.sharing && connector.shareable !== false && {
-        label: connector.shared ? t('Stop sharing') : t('Share with others'),
-        icon: <Share2 size={16} />,
-        onSelect: () => setShared.mutate({ id: connector.id, shared: !connector.shared }),
-      },
-      {
-        label: connector.priority ? t('Remove priority') : t('Process first'),
-        icon: <Rocket size={16} />,
-        disabled: setPriority.isPending,
-        onSelect: () => setPriority.mutate({ id: connector.id, priority: !connector.priority }),
-      },
-    ],
-    [
-      hasFailed && {
-        label: t('Retry all failed items'),
-        icon: <RotateCcw size={16} />,
-        disabled: retryFailed.isPending || busy,
-        onSelect: () => retryFailed.mutate(connector.id),
-      },
-      {
-        label: t('Re-index'),
-        icon: <ListRestart size={16} />,
-        disabled: reindex.isPending || busy,
-        onSelect: () => reindex.mutate(connector.id),
-      },
-    ],
-    [
-      {
-        label: t('Delete source'),
-        icon: <Trash2 size={16} />,
-        danger: true,
-        disabled: remove.isPending || busy,
-        onSelect: () => setDeleteConfirm(true),
-      },
-    ],
-  ]
+  const { syncItem, groups: menuGroups } = sourceMenu
 
   // The source's name, linked out where it has an address, with its health beside it (only when
   // something is not fine). A long name truncates rather than wrapping the actions onto a line of
@@ -545,7 +496,8 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
           icon={syncActive ? SyncingGlyph : SyncGlyph}
           label={syncItem.label}
           onClick={syncItem.onSelect}
-          disabled={syncItem.disabled}
+          disabled={!!syncItem.disabled}
+          disabledReason={syncItem.disabled || undefined}
         />
         {canConfigure && (
           <IconButton
@@ -570,7 +522,9 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
     <>
       <MetaList
         stackOnPhone
-        className="flex flex-wrap items-center gap-y-0.5 min-w-0"
+        // A wrapping row from `sm` only: on a phone the kit stacks the items a line each and drops the
+        // dots, and a flex row here put them side by side with nothing between - "4 itemssynced 21m ago".
+        className="sm:flex sm:flex-wrap sm:items-center gap-y-0.5 min-w-0"
         items={[
           <span>
             {activeOperation
@@ -652,7 +606,7 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
               aria-expanded={noteOpen}
               className={textLink('warning')}
             >
-              {t('Not everything was indexed')}
+              {t('Some items failed to index')}
               <DisclosureChevron open={noteOpen} />
             </button>
           ),
@@ -688,7 +642,8 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
     <>
         {/* CAPPED, not fixed (the UI review, 2026-10-28: four files under a 760px panel left 420px
             of blank): as tall as the list up to the window, then the list alone scrolls. */}
-        <ModalShell onClose={onClose} size="xl" cap ariaLabel={displayName}>
+        {!direct && (
+        <ModalShell onClose={onClose} size="lg" cap ariaLabel={displayName}>
             <DialogHeader
               icon={getTypeIcon(connector.type, 20)}
               title={title}
@@ -705,8 +660,11 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
             {/* Loading, empty and the list swap with a fade, in the one region that scrolls. */}
             <FadeSwap swapKey={initialLoading ? 'loading' : isEmpty ? 'empty' : 'list'} className="flex-1 min-h-0 flex flex-col">
               {initialLoading ? (
+                // AS MANY ROWS AS WILL ARRIVE (the maintainer, 2026-12-10: "Modals should have it's supposed final size"): the
+                // source's own count, up to a page, so the dialog opens at the height the list takes - it opened at eight
+                // rows and then grew to twenty, or shrank to two.
                 <div className="divide-y divide-line/20 animate-fade-in" aria-hidden="true">
-                  {Array.from({ length: 8 }, (_, i) => <ItemRowSkeleton key={i} className="px-4 sm:px-6 py-3" />)}
+                  {Array.from({ length: Math.min(LIST_PAGE_SIZE, Math.max(1, connector.itemCount ?? 0)) }, (_, i) => <ItemRowSkeleton key={i} className="px-4 sm:px-6 py-3" />)}
                 </div>
               ) : isEmpty ? (
                 <EmptyState className="px-4 sm:px-6">
@@ -721,8 +679,10 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
                       need to scroll to find it within the (possibly huge) list below. */}
                   {/* The gutter is reserved here AND on the list below, so a pinned row and a settled
                       one end at the same right edge whether or not the list scrolls. */}
+                  {/* No fill of its own since 2026-12-09 (no boxes): each row's working mark says it is busy, and the
+                      hairline under the group ends it. */}
                   <Presence show={!!activeItems && activeItems.length > 0} className="flex-shrink-0">
-                    <div className="divide-y divide-line/20 border-b border-line/30 bg-surface-alt/50 overflow-y-hidden sm:[scrollbar-gutter:stable]">
+                    <div className="divide-y divide-line/20 border-b border-line/30 overflow-y-hidden sm:[scrollbar-gutter:stable]">
                       {(activeItems ?? []).map(item => (
                         <ActiveItemRow key={item.id} item={item} connector={connector}
                                        graphReading={graphReading.get(item.id)} />
@@ -751,6 +711,7 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
               )}
             </FadeSwap>
         </ModalShell>
+        )}
       {deleteConfirm && (
         <DeleteConfirmModal
           connectorName={displayName}
@@ -762,23 +723,23 @@ export function ConnectorDetailModal({ connector, onClose }: Props) {
             setDeleteConfirm(false)
             onClose()
           }}
-          onCancel={() => setDeleteConfirm(false)}
+          onCancel={closeTo(setDeleteConfirm)}
         />
       )}
       {configOpen && (
-        <ConnectorSettingsModal connector={connector} onClose={() => setConfigOpen(false)} />
+        <ConnectorSettingsModal connector={connector} onClose={closeTo(setConfigOpen)} />
       )}
       {sourceGraphOpen && (
         <KnowledgeGraphModal
           connectorId={connector.id}
           title={connector.name}
-          onClose={() => setSourceGraphOpen(false)}
+          onClose={closeTo(setSourceGraphOpen)}
         />
       )}
       {allChunksOpen && (
         <SourceChunksModal
           connector={connector}
-          onClose={() => setAllChunksOpen(false)}
+          onClose={closeTo(setAllChunksOpen)}
         />
       )}
     </>

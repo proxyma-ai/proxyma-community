@@ -243,11 +243,11 @@ public final class OutboundAddressPolicy {
 
     private static BlockedDestinationException refusedMetadata(String host) {
         return new BlockedDestinationException("This deployment does not reach " + host
-                + ": it is a link-local or cloud instance metadata address, which no feature may fetch.");
+                + ": the address is a link-local or cloud instance metadata address, which no feature may fetch.");
     }
 
     private static BlockedDestinationException refused(String host) {
         return new BlockedDestinationException("This deployment does not reach " + host
-                + ": it is a private or local network address. Only public internet addresses are allowed here.");
+                + ": the address is a private or local network address, and only public internet addresses are allowed here.");
     }
 }

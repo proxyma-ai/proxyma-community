@@ -1,12 +1,12 @@
-import { Trash2 } from 'lucide-react'
+import { ChevronRight, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import {
-  Button, Caption, EmptyState, ExternalLink, FieldLabel, FilePickerButton, InlineNotice, List, ListRow, MetaList, Presence, FadeSwap, SettingsSection, SettingsSections, SwitchRow, IconButton,
+  Button, Caption, Described, EmptyState, ExternalLink, FieldLabel, FilePickerButton, InlineNotice, List, ListRow, MetaList, Presence, FadeSwap, SettingsSection, SettingsSections, SwitchRow, IconButton, usePhone,
 } from '@/components/ui/kit'
 import { useSettings } from '../hooks/useSettings'
-import { ListSkeleton, SignpostSection, TabFieldsSkeleton, useResolved } from '../pages/shared'
+import { ListSkeleton, TabFieldsSkeleton, useResolved } from '../pages/shared'
 import { FEATURES } from '@/config/features'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { guardrailPolicyApi } from '../services/guardrailPolicyApi'
@@ -107,7 +107,9 @@ function GuardrailStageAction({ stage, trackChange, pending }: TabProps & { stag
         : t('When something the agent read matches')}
       // Kept, shortened, because both halves change what an operator would choose: neither
       // option ends the turn, and the injection exception is not configurable.
-      hint={stage === 'retrieval' ? t('Neither ends the chat. Prompt injection hides the source.') : undefined}
+      hint={stage === 'retrieval' ? t('Neither option ends the chat. Prompt injection hides the source.')
+        : stage === 'input' ? t('What happens to a message a check flags.')
+        : t('What happens to an answer a check flags.')}
       value={action}
       onChange={v => trackChange('guardrail', spec.actionField, v)}
       options={stage === 'retrieval' ? GUARDRAIL_RETRIEVAL_ACTIONS : GUARDRAIL_ACTIONS}
@@ -122,6 +124,8 @@ export function GuardrailsTab({ trackChange, pending, onOpenTab }: TabProps & { 
   const hasServerPaths = FEATURES.auth || takesUploads
   const { t } = useTranslation()
   const { isLoading } = useSettings('guardrail')
+  // On a phone the way to Logs is a row of its own under the group, as a SignpostSection that navigates draws it.
+  const phone = usePhone()
 
   const mode = useResolved('guardrail', 'mode', pending, 'ENFORCE')
   const inputEnabled = useResolved('guardrail', 'input-enabled', pending, 'true') === 'true'
@@ -152,6 +156,8 @@ export function GuardrailsTab({ trackChange, pending, onOpenTab }: TabProps & { 
 
   if (isLoading) return <TabFieldsSkeleton count={6} />
 
+  const logsLink = <edition.AuditLogsLink log="guardrails" onOpenTab={onOpenTab}>{t('Open Logs')}</edition.AuditLogsLink>
+
   // A section switch writes its field as 'true'/'false'.
   const toggle = (field: string, checked: boolean) => ({
     checked,
@@ -160,106 +166,110 @@ export function GuardrailsTab({ trackChange, pending, onOpenTab }: TabProps & { 
 
   return (
     <SettingsSections intro={<>
-      {t('Check what people send, what the agent reads and what it answers.')}{' '}
+      {t('Check what goes in and out of the agent.')}{' '}
       <ExternalLink href="https://proxyma.ai/docs/manual/#guardrails">{t('How guardrails work')}</ExternalLink>
-    </>}>
-      {/* Mode first, because it governs everything below it. An operator arriving to turn
-          guardrails on for the first time should see that there is a way to watch before
-          enforcing, rather than discovering it after the first refused message. */}
-      {/* The note under the section's name, before its choices: a field with no label keeps its hint under the control,
-          where it read as a note after the options (2026-11-18). */}
-      <SettingsSection title={t('Mode')} caption={t('Monitor checks but blocks nothing. Results are in Logs.')}>
+    </>} introTooltip={t('Three checkpoints: what people send, what the agent reads and what the agent answers.')}>
+      {/* THE GROUPS (the add-ons' grammar, 2026-12-12): a group holds several settings - a field under its own name, or a
+          switch row with what it turns on under it - and never one setting alone. */}
+
+      {/* CHECKS: the mode, then the three checkpoints in the order a turn travels, each a switch with what happens on a
+          match under it. Mode first, because it governs everything below it. An operator arriving to turn guardrails on
+          for the first time should see that there is a way to watch before enforcing, rather than discovering it after
+          the first refused message. */}
+      <SettingsSection title={t('Checks')} caption={t('Where messages are checked, and what happens on a match.')}>
         <ChoiceField
+          label={t('Mode')}
+          hint={t('Monitor checks but blocks nothing. Results are in Logs.')}
           value={mode}
           onChange={v => trackChange('guardrail', 'mode', v)}
           options={GUARDRAIL_MODES}
           horizontal
         />
-      </SettingsSection>
 
-      {/* Stage 1. First in the order a turn actually travels. A message held back here is never
-          stored and never leaves this deployment - no provider call has been made yet. */}
-      <SettingsSection
-        title={t('Check what people send')}
-        caption={t('Messages, before they are saved or sent to a provider.')}
-        toggle={toggle('input-enabled', inputEnabled)}
-      >
-        <Presence show={inputEnabled}><GuardrailStageAction stage="input" trackChange={trackChange} pending={pending} /></Presence>
-      </SettingsSection>
+        {/* Stage 1. First in the order a turn actually travels. A message held back here is never
+            stored and never leaves this deployment - no provider call has been made yet. */}
+        <SwitchWithFields
+          id="guardrail-input"
+          title={t('Check what people send')}
+          caption={t('Messages, before being saved or sent to a provider.')}
+          checked={inputEnabled}
+          onChange={v => trackChange('guardrail', 'input-enabled', String(v))}
+        >
+          <GuardrailStageAction stage="input" trackChange={trackChange} pending={pending} />
+        </SwitchWithFields>
 
-      {/* Stage 2. Pattern checks run as the answer is written, which is why the last few hundred
-          characters arrive when it finishes rather than word by word - that pause is what makes
-          checking mid-answer possible at all. */}
-      <SettingsSection
-        title={t('Check what the agent answers')}
-        caption={t('Checks replies as they are written.')}
-        toggle={toggle('output-enabled', outputEnabled)}
-      >
-        <Presence show={outputEnabled}><GuardrailStageAction stage="output" trackChange={trackChange} pending={pending} /></Presence>
-      </SettingsSection>
+        {/* Stage 2. Pattern checks run as the answer is written, which is why the last few hundred
+            characters arrive when it finishes rather than word by word - that pause is what makes
+            checking mid-answer possible at all. */}
+        <SwitchWithFields
+          id="guardrail-output"
+          title={t('Check what the agent answers')}
+          caption={t('Checks replies while being written.')}
+          checked={outputEnabled}
+          onChange={v => trackChange('guardrail', 'output-enabled', String(v))}
+        >
+          <GuardrailStageAction stage="output" trackChange={trackChange} pending={pending} />
+        </SwitchWithFields>
 
-      {/* Stage 3, and the one nobody pictures when they hear "guardrail". In a product built
-          around retrieval, what the agent READS is most of what the model reads: nobody typed it
-          and the model has not written anything yet, so the two stages above never see it. A
-          credential left in a file, or instructions planted in a page for an assistant to find,
-          arrive here or nowhere.
+        {/* Stage 3, and the one nobody pictures when they hear "guardrail". In a product built
+            around retrieval, what the agent READS is most of what the model reads: nobody typed it
+            and the model has not written anything yet, so the two stages above never see it. A
+            credential left in a file, or instructions planted in a page for an assistant to find,
+            arrive here or nowhere.
 
-          Pattern checks only, by rule and not by setting - this runs once per TOOL CALL rather
-          than once per message, so a model call here would multiply the cost of every agentic
-          turn by an amount nobody could predict from this screen. */}
-      <SettingsSection
-        title={t('Check what the agent reads')}
-        caption={t('Checks content before the agent reads it.')}
-        toggle={toggle('retrieval-enabled', retrievalEnabled)}
-      >
-        <Presence show={retrievalEnabled}><GuardrailStageAction stage="retrieval" trackChange={trackChange} pending={pending} /></Presence>
+            Pattern checks only, by rule and not by setting - this runs once per TOOL CALL rather
+            than once per message, so a model call here would multiply the cost of every agentic
+            turn by an amount nobody could predict from this screen. */}
+        <SwitchWithFields
+          id="guardrail-retrieval"
+          title={t('Check what the agent reads')}
+          caption={t('Checks content on the way to the agent.')}
+          checked={retrievalEnabled}
+          onChange={v => trackChange('guardrail', 'retrieval-enabled', String(v))}
+        >
+          <GuardrailStageAction stage="retrieval" trackChange={trackChange} pending={pending} />
+        </SwitchWithFields>
       </SettingsSection>
 
       {/* What the stages look for. One list rather than three, because every one of these is
           wanted everywhere it applies or nowhere, and three copies of the same four switches would
           only invite them to disagree. Which stages each applies to is part of the one line, since
           that is the half an operator cannot guess. */}
-      <SettingsSection
-        title={t('What to look for')}
-        caption={t('Simple pattern checks.')}
-        gap="list"
-      >
-        <List>
+      <SettingsSection title={t('What to look for')} caption={t('Simple pattern checks.')}>
+        <GuardrailCheck
+          title={t('Credentials')}
+          description="API keys, tokens and private keys. All three stages."
+          checked={detectSecrets}
+          onChange={v => trackChange('guardrail', 'detect-secrets', String(v))}
+        />
+        {/* Retrieved content is excluded deliberately and the line says so: a support ticket or a
+            customer record is contact details by construction, so checking it here would blank the
+            answer to most of the questions people ask this product. */}
+        <GuardrailCheck
+          title={t('Personal data')}
+          description='Emails, phone and card numbers. Messages and answers only.'
+          checked={detectPii}
+          onChange={v => trackChange('guardrail', 'detect-pii', String(v))}
+        />
+        {/* "Speed bump" stays in the one line. It is the single most important caveat on this tab:
+            the check catches a copied attempt and not a reworded one, and an operator who believes
+            otherwise has mispriced their whole exposure. */}
+        <GuardrailCheck
+          title={t('Prompt injection')}
+          description='Attempts to trick the agent. Not a full guard.'
+          checked={detectInjection}
+          onChange={v => trackChange('guardrail', 'detect-prompt-injection', String(v))}
+        />
+        {/* Not on desktop: every path there is on the user's own machine, so there is no server
+            path to leak and the backend does not run this check (GuardrailService.settings). */}
+        {hasServerPaths && (
           <GuardrailCheck
-            title={t('Credentials')}
-            description="API keys, tokens and private keys. All three stages."
-            checked={detectSecrets}
-            onChange={v => trackChange('guardrail', 'detect-secrets', String(v))}
+            title={t('Server file paths')}
+            description='Full paths on this machine. Answers only.'
+            checked={detectPaths}
+            onChange={v => trackChange('guardrail', 'detect-path-leak', String(v))}
           />
-          {/* Retrieved content is excluded deliberately and the line says so: a support ticket or a
-              customer record is contact details by construction, so checking it here would blank the
-              answer to most of the questions people ask this product. */}
-          <GuardrailCheck
-            title={t('Personal data')}
-            description='Emails, phone and card numbers. Messages and answers only.'
-            checked={detectPii}
-            onChange={v => trackChange('guardrail', 'detect-pii', String(v))}
-          />
-          {/* "Speed bump" stays in the one line. It is the single most important caveat on this tab:
-              the check catches a copied attempt and not a reworded one, and an operator who believes
-              otherwise has mispriced their whole exposure. */}
-          <GuardrailCheck
-            title={t('Prompt injection')}
-            description='Attempts to trick the agent. Not a full guard.'
-            checked={detectInjection}
-            onChange={v => trackChange('guardrail', 'detect-prompt-injection', String(v))}
-          />
-          {/* Not on desktop: every path there is on the user's own machine, so there is no server
-              path to leak and the backend does not run this check (GuardrailService.settings). */}
-          {hasServerPaths && (
-            <GuardrailCheck
-              title={t('Server file paths')}
-              description='Full paths on this machine. Answers only.'
-              checked={detectPaths}
-              onChange={v => trackChange('guardrail', 'detect-path-leak', String(v))}
-            />
-          )}
-        </List>
+        )}
       </SettingsSection>
 
       {/* The paid layer, and the description says so before the toggle rather than after it. */}
@@ -274,6 +284,7 @@ export function GuardrailsTab({ trackChange, pending, onOpenTab }: TabProps & { 
             <ProviderModelRow
               role="guardrail"
               providerLabel="Guardrail provider"
+              providerHint={t('The service that runs the guardrail model.')}
               modelLabel="Guardrail model"
               modelPlaceholder="claude-haiku-4-5"
               modelHint={t('Nothing is checked until you choose a model.')}
@@ -297,38 +308,34 @@ export function GuardrailsTab({ trackChange, pending, onOpenTab }: TabProps & { 
                 offer a deployment with no guardrail model a switch that does nothing. Both answers
                 are defensible and neither is free. Off, an outage at the model provider quietly
                 removes this layer; on, it stops people working. The pattern checks run either way. */}
-            <List>
-              <div>
-                <SwitchRow
-                  title={t('Rules from your documents')}
-                  caption={t('Upload your policies as files.')}
-                  checked={semanticEnabled}
-                  onChange={v => trackChange('guardrail', 'semantic-enabled', String(v))}
-                />
-                <Presence show={semanticEnabled}>
-                  <div className="pb-3">
-                    <PolicyDocumentsSection
-                      kind="RULES"
-                      emptyText='Nothing here yet.'
-                    />
-                  </div>
-                </Presence>
-              </div>
-              <Presence show={semanticEnabled}>
-                <SwitchRow
-                  title={t('Also check answers')}
-                  caption={t('Checks replies too. Doubles the cost.')}
-                  checked={semanticOnOutput}
-                  onChange={v => trackChange('guardrail', 'semantic-on-output', String(v))}
-                />
-              </Presence>
-              <SwitchRow
-                title={t('Refuse when the model cannot be reached')}
-                caption={t('Block the message when the check cannot finish.')}
-                checked={failClosed}
-                onChange={v => trackChange('guardrail', 'fail-closed', String(v))}
+            <SwitchWithFields
+              id="guardrail-semantic"
+              title={t('Rules from your documents')}
+              caption={t('Upload your policies as files.')}
+              checked={semanticEnabled}
+              onChange={v => trackChange('guardrail', 'semantic-enabled', String(v))}
+            >
+              <PolicyDocumentsSection
+                kind="RULES"
+                emptyText='Nothing here yet.'
               />
-            </List>
+              <SwitchRow
+                className="py-0"
+                id="guardrail-semantic-output"
+                title={t('Also check answers')}
+                caption={t('Checks replies too. Doubles the cost.')}
+                checked={semanticOnOutput}
+                onChange={v => trackChange('guardrail', 'semantic-on-output', String(v))}
+              />
+            </SwitchWithFields>
+            <SwitchRow
+              className="py-0"
+              id="guardrail-fail-closed"
+              title={t('Refuse when the model cannot be reached')}
+              caption={t('Block the message when the check cannot finish.')}
+              checked={failClosed}
+              onChange={v => trackChange('guardrail', 'fail-closed', String(v))}
+            />
           </div>
         </Presence>
       </SettingsSection>
@@ -336,75 +343,105 @@ export function GuardrailsTab({ trackChange, pending, onOpenTab }: TabProps & { 
       {/* Two controls that belong to neither the pattern layer nor the model layer: one watches
           the system prompt, the other watches the person. Grouped last because both are about
           detecting a pattern of behavior rather than judging a message. */}
-      <SettingsSection title={t('Watch for a pattern')} caption={t('Neither reads a message.')} gap="list">
-        <List>
-          {/* The canary catches an answer that QUOTES the instructions, which is the attack that
-              usually works. It does not catch a paraphrase - nothing here does. Free: no model, no
-              network, and it cannot mistake anything else for a leak, because the marker exists
-              nowhere else in the world. */}
-          <GuardrailCheck
-            title={t('Detect a leaked system prompt')}
-            description='Blocks answers that repeat the system prompt word for word.'
-            checked={canaryEnabled}
-            onChange={v => trackChange('guardrail', 'canary-enabled', String(v))}
-          />
+      <SettingsSection title={t('Watch for a pattern')} caption={t('These checks do not read messages.')}>
+        {/* The canary catches an answer that QUOTES the instructions, which is the attack that
+            usually works. It does not catch a paraphrase - nothing here does. Free: no model, no
+            network, and it cannot mistake anything else for a leak, because the marker exists
+            nowhere else in the world. */}
+        <GuardrailCheck
+          title={t('Detect a leaked system prompt')}
+          description='Blocks answers that repeat the system prompt word for word.'
+          checked={canaryEnabled}
+          onChange={v => trackChange('guardrail', 'canary-enabled', String(v))}
+        />
 
-          {/* THREE NUMBER BOXES UNTIL 2026-09-02: refusals, window, cooldown. Everything else on
-              this page judges one message on its own, which makes the fortieth attempt look exactly
-              like the first, and this is the only thing that counts - but the counting is a rate
-              limiter's job and its three constants were not a policy decision anybody was making
-              deliberately. One switch now, writing REPEAT_ON_THRESHOLD or 0; the window and the
-              cooldown keep their backend defaults.
+        {/* THREE NUMBER BOXES UNTIL 2026-09-02: refusals, window, cooldown. Everything else on
+            this page judges one message on its own, which makes the fortieth attempt look exactly
+            like the first, and this is the only thing that counts - but the counting is a rate
+            limiter's job and its three constants were not a policy decision anybody was making
+            deliberately. One switch now, writing REPEAT_ON_THRESHOLD or 0; the window and the
+            cooldown keep their backend defaults.
 
-              The warning stays because it is the failure mode: somebody pasting error logs that each
-              contain a token trips every check honestly, several times in a row, and locking them
-              out is a worse outcome than the one this prevents. */}
-          <GuardrailCheck
-            title={t('Slow down repeated attempts')}
-            description='Pauses someone refused several times in a row.'
-            checked={repeatOn}
-            onChange={v => trackChange('guardrail', 'repeat-threshold', v ? REPEAT_ON_THRESHOLD : '0')}
-            footnote={
-              <Presence show={repeatOn}>
-                <Caption>
-                  {t('Normal work can trigger this, like pasting several logs with tokens.')}
-                </Caption>
-              </Presence>
-            }
-          />
-        </List>
+            The warning stays because it is the failure mode: somebody pasting error logs that each
+            contain a token trips every check honestly, several times in a row, and locking them
+            out is a worse outcome than the one this prevents. */}
+        <GuardrailCheck
+          title={t('Slow down repeated attempts')}
+          description='Pauses someone refused several times in a row.'
+          checked={repeatOn}
+          onChange={v => trackChange('guardrail', 'repeat-threshold', v ? REPEAT_ON_THRESHOLD : '0')}
+          footnote={
+            <Presence show={repeatOn}>
+              <Caption>
+                {t('Normal work can trigger this pause, such as pasting logs that contain tokens.')}
+              </Caption>
+            </Presence>
+          }
+        />
       </SettingsSection>
 
-      {/* KEEPING THE MATCHED TEXT IS ITS OWN BLOCK, above Logs rather than among the checks,
-          because it changes nothing about what is DETECTED. Every other control on this screen
-          decides what happens to a message; this one decides only whether a decision that has
-          already been made can be explained afterwards. Putting it among the detectors would read
-          as another thing to switch on for safety, and it is the opposite of that.
+      {/* LOGS: where every check is recorded, and whether the text a rule matched is kept with it. Keeping the matched
+          text is here rather than among the checks because it changes nothing about what is DETECTED. Every other control
+          on this screen decides what happens to a message; this one decides only whether a decision that has already
+          been made can be explained afterwards. Putting it among the detectors would read as another thing to switch on
+          for safety, and it is the opposite of that.
 
-          The warning is not a disclaimer. A secret rule fires precisely because the span it
-          matched is a credential, so this really does mean holding credentials in memory - and
-          the person who needs to weigh that is standing here, about to decide. */}
+          The warning is not a disclaimer. A secret rule fires precisely because the span it matched is a credential, so
+          this really does mean holding credentials in memory - and the person who needs to weigh that is standing here,
+          about to decide.
+
+          What the checks have been doing moved to Logs on 2026-10-12 - every check, over any period, rather than the last
+          200 since the app started. The heading keeps the way there: beside it, or on a phone a row of its own with a
+          chevron, as a SignpostSection that navigates draws it (the mobile audit, 2026-11-16). */}
       <SettingsSection
-        title={t('Keep the matched text')}
-        caption={t('Records the text each rule matched.')}
-        toggle={toggle('capture-matched-text', captureMatchedText)}
-      >
-        <Presence show={!!captureMatchedText}>
-          <Caption tone="warning">
-            {t('Found credentials are now kept in memory, readable by any administrator.')}
-          </Caption>
-        </Presence>
-      </SettingsSection>
-
-      {/* What the checks have been doing moved to Logs on 2026-10-12 - every check, over any
-          period, rather than the last 200 since the app started. The heading stays as the way there. */}
-      <SignpostSection
-        navigates
         title={t('Logs')}
         caption={t('Every check is recorded in Logs.')}
-        action={<edition.AuditLogsLink log="guardrails" onOpenTab={onOpenTab}>{t('Open Logs')}</edition.AuditLogsLink>}
-      />
+        action={phone ? undefined : logsLink}
+      >
+        <div>
+          <SwitchRow
+            className="py-0"
+            id="guardrail-capture-matched-text"
+            title={t('Keep the matched text')}
+            caption={t('Records the text each rule matched.')}
+            checked={captureMatchedText}
+            onChange={v => trackChange('guardrail', 'capture-matched-text', String(v))}
+          />
+          <Presence show={!!captureMatchedText}>
+            <Caption tone="warning" className="pt-2">
+              {t('Found credentials are now kept in memory, readable by any administrator.')}
+            </Caption>
+          </Presence>
+        </div>
+        {phone && (
+          <div className="flex items-center justify-between gap-3 min-h-tap border-t border-line/60">
+            {logsLink}
+            <ChevronRight size={16} className="shrink-0 text-ink-caption" aria-hidden="true" />
+          </div>
+        )}
+      </SettingsSection>
     </SettingsSections>
+  )
+}
+
+/**
+ * A setting that is a switch and what it turns on: the switch row (its title at the left, the switch at the far right,
+ * what it does as the title's tooltip), then - while on - its fields, eased in and out under it.
+ */
+function SwitchWithFields({ id, title, caption, checked, onChange, children }: {
+  id: string
+  title: string
+  caption: string
+  checked: boolean
+  onChange: (v: boolean) => void
+  children: ReactNode
+}) {
+  return (
+    <div>
+      <SwitchRow className="py-0" id={id} title={title} caption={caption} checked={checked} onChange={onChange} />
+      {/* The gap inside what collapses, so it opens and closes with the fields. */}
+      <Presence show={checked}><div className="space-y-6 pt-6">{children}</div></Presence>
+    </div>
   )
 }
 
@@ -468,22 +505,24 @@ function PolicyDocumentsSection({ kind, emptyText }: { kind: PolicyKind; emptyTe
 
   return (
     <div className="space-y-3">
-      {/* The block's description sits under its name, before the list and the button it explains
-          (the field rule of 2026-10-29) - it was two captions after the Add button. The action
-          stays beside the name, centered on it and its captions as every Settings row's control is. */}
+      {/* The block's name, what it is and the size limit as the name's tooltip (the add-ons' grammar, 2026-12-12:
+          descriptions only as tooltips - they were two caption lines under it). The action stays beside the name. */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <FieldLabel as="p" className="mb-0">{t('Policy documents')}</FieldLabel>
-          {/* One key, with the emphasised word as a slot a translation can move (Rich). */}
-          <Caption className="mt-1 max-w-[60ch]">
-            <Rich
-              text={t('Similarity picks the {relevant} clauses. The model decides if a message breaks one.')}
-              parts={{ relevant: <em>{t('relevant')}</em> }}
-            />
-          </Caption>
-          <Caption className="mt-1 max-w-[60ch]">
-            {t('Up to {size} MB each.', { size: maxMb })}
-          </Caption>
+          <FieldLabel as="p" className="mb-0">
+            <Described description={<>
+              {/* One key, with the emphasised word as a slot a translation can move (Rich). */}
+              <span className="block">
+                <Rich
+                  text={t('Similarity picks the {relevant} clauses. The model decides if a message breaks one.')}
+                  parts={{ relevant: <em>{t('relevant')}</em> }}
+                />
+              </span>
+              <span className="mt-1 block">{t('Up to {size} MB each.', { size: maxMb })}</span>
+            </>}>
+              {t('Policy documents')}
+            </Described>
+          </FieldLabel>
         </div>
         <Presence show={documents.length > 0} collapse={false}>
           <Button variant="quiet" onClick={() => reindex.mutate()} disabled={reindex.isPending}>
@@ -509,7 +548,7 @@ function PolicyDocumentsSection({ kind, emptyText }: { kind: PolicyKind; emptyTe
                   caption={<MetaList items={[
                     doc.status === 'PENDING' && t('Indexing...'),
                     doc.status === 'INDEXED' && t('{count} passage indexed|{count} passages indexed', { count: doc.chunkCount }),
-                    doc.status === 'FAILED' && (serverText(doc.failureMessage) || t('Could not be indexed')),
+                    doc.status === 'FAILED' && (serverText(doc.failureMessage) || t('Indexing failed')),
                     doc.sourceUrl && doc.status !== 'FAILED' && doc.sourceUrl,
                   ]} />}
                   action={
@@ -532,7 +571,7 @@ function PolicyDocumentsSection({ kind, emptyText }: { kind: PolicyKind; emptyTe
           onFiles={files => upload.mutate({ file: files[0], kind })}
           disabled={busy}
         >
-          {upload.isPending ? t('Uploading...') : t('Add a file')}
+          {upload.isPending ? t('Uploading...') : t('Upload file')}
         </FilePickerButton>
       </div>
 
@@ -545,7 +584,7 @@ function PolicyDocumentsSection({ kind, emptyText }: { kind: PolicyKind; emptyTe
           verb={t('remove')}
           confirmLabel={t('Remove')}
           pendingLabel={t('Removing...')}
-          consequences={[t('Messages are no longer checked against its rules.')]}
+          consequences={[t("Messages are no longer checked against the policy document's rules.")]}
           pending={remove.isPending}
           onConfirm={() => remove.mutate(removing.id)}
           onCancel={() => setRemoving(null)}
@@ -567,6 +606,5 @@ function GuardrailCheck({ title, description, checked, onChange, footnote }: {
   // title arrives translated; description arrives as the English literal, which the catalog checker
   // reads from the call site (DYNAMIC jsxProp description) - so it is translated here.
   const { t } = useTranslation()
-  return <SwitchRow title={title} caption={t(description)} checked={checked} onChange={onChange} footnote={footnote} />
+  return <SwitchRow className="py-0" title={title} caption={t(description)} checked={checked} onChange={onChange} footnote={footnote} />
 }
-

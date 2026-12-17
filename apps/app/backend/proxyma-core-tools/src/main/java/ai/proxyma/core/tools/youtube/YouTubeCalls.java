@@ -107,15 +107,15 @@ final class YouTubeCalls {
         Set<String> reasons = reasons(response);
         if (reasons.contains(SHARED_QUOTA)) {
             return new YouTubeApiException(SHARED_QUOTA_SPENT + " This is a limit, not a refusal: try again after "
-                    + "midnight Pacific time, when it resets.");
+                    + "midnight Pacific time, when the daily quota resets.");
         }
         if (reasons.contains("quotaExceeded") || reasons.contains("dailyLimitExceeded")) {
             return new YouTubeApiException("YouTube's daily quota for the connection's Google Cloud project is spent. "
-                    + "This is a limit, not a refusal: try again after midnight Pacific time, when it resets.");
+                    + "This is a limit, not a refusal: try again after midnight Pacific time, when the quota resets.");
         }
         if (reasons.contains("rateLimitExceeded") || reasons.contains("userRateLimitExceeded")
                 || reasons.contains("RATE_LIMIT_EXCEEDED") || response.status() == 429) {
-            return new YouTubeApiException("YouTube is limiting how often it is asked. Wait a minute, then try again.");
+            return new YouTubeApiException("YouTube is limiting requests; wait a minute, then try again.");
         }
         if (reasons.contains("accessNotConfigured") || reasons.contains("SERVICE_DISABLED")) {
             return switch (api) {
@@ -137,8 +137,8 @@ final class YouTubeCalls {
                     + "permission Google lists. YouTube said: " + said(response));
         }
         if (reasons.contains(COMMENTS_DISABLED)) {
-            return new YouTubeApiException("Comments are turned off for this channel or its videos (videos made for kids "
-                    + "have none), so there are no comments to read. YouTube said: " + said(response));
+            return new YouTubeApiException("Comments are turned off for this channel or the channel's videos (videos made for kids have none), "
+                    + "so there are no comments to read. YouTube said: " + said(response));
         }
         if (response.status() == 401) {
             return new YouTubeApiException("Google did not accept the YouTube connection's sign-in. Tell the user to sign "

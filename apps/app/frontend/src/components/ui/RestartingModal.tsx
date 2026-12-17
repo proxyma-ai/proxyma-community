@@ -81,7 +81,7 @@ export function RestartingModal() {
       busy
       title={<FadeSwap swapKey={phase}>{phase === 'stopping' ? t('Restarting Proxyma') : t('Starting Proxyma')}</FadeSwap>}
     >
-      {slow ? t('This is taking a little longer than usual. Please wait.') : null}
+      {slow ? t('This is taking longer than usual.') : null}
     </StatusLayer>
   )
 }

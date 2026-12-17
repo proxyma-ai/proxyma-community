@@ -241,12 +241,11 @@ class NotionConnectorTest {
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).hasSize(3);
             assertThat(listing.isPartial()).isTrue();
-            assertThat(listing.getPartialReason()).isEqualTo("Notion did not let the integration read Lost, so nothing "
-                    + "under it was removed. Share it with the integration again, or leave it out.");
+            assertThat(listing.getPartialReason()).isEqualTo("Notion did not let the integration read Lost, so nothing under the unreadable pages was removed; share the pages with the integration again, or leave the pages out.");
         }
         try (ConnectorSession s = session(Map.of("pages", MISSING))) {
             assertThat(s.verifyAccess().detail()).isEqualTo("The Notion integration cannot read " + MISSING
-                    + ". Share each page or database with it under ... > Connections, or check the links.");
+                    + "; share each page or database with the integration under ... > Connections, or check the links.");
         }
     }
 
@@ -369,11 +368,10 @@ class NotionConnectorTest {
         api.reset();
         api.on("POST", "/search").status(401).json("{'object':'error','status':401,'code':'unauthorized'}");
         try (ConnectorSession s = session(Map.of())) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Notion did not accept the token. Replace it, or sign in "
-                    + "again, in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Notion did not accept the token; replace the token or sign in again in Settings > Connections.");
         }
         try (ConnectorSession s = session(Map.of("pages", "my handbook"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("my handbook is not a link to a Notion page or database, or its ID.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("my handbook is not a Notion page or database, as a link or an ID.");
         }
         api.reset();
         handbookTree();
@@ -400,7 +398,7 @@ class NotionConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Notion is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Notion is limiting how often Proxyma can ask; the next sync will try again.");
         }
 
         // Notion's own overload is waited out like a 429; a blocked integration is reported at once.
@@ -420,7 +418,7 @@ class NotionConnectorTest {
         try (ConnectorSession s = session(Map.of())) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Notion is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Notion is limiting how often Proxyma can ask; the next sync will try again.");
         }
         assertThat(api.requests("/search")).hasSize(1);
 
@@ -429,8 +427,7 @@ class NotionConnectorTest {
         try (ConnectorSession s = session(Map.of())) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Notion refused the connection's credential. Replace it, "
-                    + "or sign in again, in Settings > Connections.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Notion refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
         }
     }
 

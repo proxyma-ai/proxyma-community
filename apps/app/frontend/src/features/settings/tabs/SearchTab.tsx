@@ -1,16 +1,17 @@
+import type { ReactNode } from 'react'
 import {
   Caption, FieldSkeleton, Presence, RadioGroupSkeleton, SettingsSection,
-  SettingsSections, SwitchRowSkeleton, ToggleSwitch,
+  SettingsSections, SwitchRow, SwitchRowSkeleton,
 } from '@/components/ui/kit'
 import { useSettings } from '../hooks/useSettings'
-import { SignpostSection, useResolved, useSaveSetting } from '../pages/shared'
+import { useResolved, useSaveSetting } from '../pages/shared'
 import { useTranslation } from '@/i18n'
 import type { TabProps } from '../pages/shared'
 import { ChoiceField, ProviderModelRow } from '../components/settingsParts'
 import { SettingSecret, SettingText } from '../components/SettingFields'
 
 // Search tab: the embedding block always renders (provider radio group, model input, the
-// concurrency group), then three toggle sections - Query Expansion, Reranking, Knowledge Graph -
+// concurrency group), then three switches - Knowledge Graph, Query Expansion, Reranking -
 // whose nested fields only appear once enabled, so the skeleton shows the collapsed toggle row
 // shape since the real enabled/disabled state is not known until data loads.
 //
@@ -71,14 +72,16 @@ function EmbeddingFields({ trackChange, pending }: TabProps) {
       <ProviderModelRow
         role="embedding"
         providerLabel="Embedding provider"
+        providerHint={t('The service that runs the embedding model.')}
         modelLabel="Embedding model"
+        modelHint={t('The model that reads documents for search.')}
         modelPlaceholder="qwen3-embedding:latest"
         trackChange={trackChange}
         pending={pending}
       />
       <ChoiceField
         label={t('Max concurrent embedding requests')}
-        hint={t('Embedding requests sent at once.')}
+        hint={t('Embedding requests sent in parallel.')}
         value={maxConcurrentRequests}
         onChange={v => trackChange('embedding', 'max-concurrent-requests', v)}
         options={EMBEDDING_CONCURRENCY_OPTIONS}
@@ -97,13 +100,16 @@ function QueryExpansionFields({ trackChange, pending }: TabProps) {
       <ProviderModelRow
         role="query-expansion"
         providerLabel="Query expansion provider"
+        providerHint={t('The service that rewords the question.')}
         modelLabel="Query expansion model"
+        modelHint={t('A small, fast model is enough.')}
         modelPlaceholder="gemma4:31b"
         trackChange={trackChange}
         pending={pending}
       />
       <ChoiceField
         label={t('Variants')}
+        hint={t('How many other wordings are searched.')}
         value={qeVariants}
         onChange={v => trackChange('query-expansion', 'variants', v)}
         options={QUERY_EXPANSION_VARIANTS_OPTIONS}
@@ -115,11 +121,14 @@ function QueryExpansionFields({ trackChange, pending }: TabProps) {
 }
 
 function RerankingFields({ trackChange, pending }: TabProps) {
+  const { t } = useTranslation()
   return (
     <ProviderModelRow
       role="reranking"
       providerLabel="Reranking provider"
+      providerHint={t('The service that runs the reranking model.')}
       modelLabel="Reranking model"
+      modelHint={t('The model that puts the results in order.')}
       modelPlaceholder="gemma4:31b"
       trackChange={trackChange}
       pending={pending}
@@ -139,14 +148,16 @@ function KnowledgeGraphFields({ trackChange, pending }: TabProps) {
       <ProviderModelRow
         role="graph"
         providerLabel="Extraction provider"
+        providerHint={t('The service that runs the extraction model.')}
         modelLabel="Extraction model"
+        modelHint={t('The model that finds the facts in each passage.')}
         modelPlaceholder="gemma4:31b"
         trackChange={trackChange}
         pending={pending}
       />
       <ChoiceField
         label={t('Gleaning rounds')}
-        hint={t('Extra passes for what was missed. Each adds about the same cost again.')}
+        hint={t('Extra passes to find missed facts. Each pass adds roughly the same cost.')}
         value={kgGleanings}
         onChange={v => trackChange('graph', 'gleanings', v)}
         options={GRAPH_GLEANINGS_OPTIONS}
@@ -163,7 +174,7 @@ function KnowledgeGraphFields({ trackChange, pending }: TabProps) {
           still applies and shows no choice selected. */}
       <ChoiceField
         label={t('Extraction timeout')}
-        hint={t('Time limit per chunk. Raise it for slow models.')}
+        hint={t('Time limit per chunk; raise the limit for slow models.')}
         value={kgTimeout}
         onChange={v => trackChange('graph', 'call-timeout-seconds', v)}
         // "2 minutes", in the reader's language - it was "2m".
@@ -197,60 +208,60 @@ export function RetrievalTab({ trackChange, pending }: TabProps) {
   if (embLoading || qeLoading || rrLoading || kgLoading || chatLoading || webLoading) return <RetrievalTabSkeleton />
 
   return (
-    <SettingsSections>
-      {/* INDEXING. First because nothing below it can return anything until documents have been
-          embedded, and because changing the model here invalidates everything downstream. */}
-      <SettingsSection title={t('Embedding')} caption={t('The model that indexes documents for search.')}>
+    <SettingsSections intro={t('How your sources are indexed and searched.')}>
+      {/* THREE GROUPS, in the direction the data travels (the add-ons' grammar, 2026-12-12: a group holds several settings,
+          a setting is a field or a switch row, never a heading of its own): what is indexed, what happens to a question,
+          and the one search that is not of your sources. */}
+
+      {/* THE SEARCH INDEX. First because nothing below it can return anything until documents have been
+          embedded, and because changing the model here invalidates everything downstream. The
+          knowledge graph is here, not with the search switches, because it spends at INGEST time,
+          per chunk of every document, whether or not anybody ever asks a question - a reader of
+          three switches in a row would assume they cost alike. */}
+      <SettingsSection title={t('Search index')} caption={t('How documents are prepared for search.')}>
         <EmbeddingFields trackChange={trackChange} pending={pending} />
+        <SwitchWithFields
+          id="search-knowledge-graph"
+          title={t('Knowledge graph')}
+          caption={t('Links facts across documents.')}
+          checked={kgEnabled}
+          onChange={v => trackChange('graph', 'enabled', String(v))}
+        >
+          <KnowledgeGraphFields trackChange={trackChange} pending={pending} />
+        </SwitchWithFields>
       </SettingsSection>
 
-      <SettingsSection
-        title={t('Query expansion')}
-        caption={t('Also searches with other wordings.')}
-        toggle={{ checked: qeEnabled, onChange: v => trackChange('query-expansion', 'enabled', String(v)) }}
-      >
-        <Presence show={qeEnabled}><div className="space-y-6"><QueryExpansionFields trackChange={trackChange} pending={pending} /></div></Presence>
-      </SettingsSection>
-
-      <SettingsSection
-        title={t('Reranking')}
-        caption={t('A model reorders results by relevance.')}
-        toggle={{ checked: rrEnabled, onChange: v => trackChange('reranking', 'enabled', String(v)) }}
-      >
-        <Presence show={rrEnabled}><div className="space-y-6"><RerankingFields trackChange={trackChange} pending={pending} /></div></Presence>
-      </SettingsSection>
-
-      {/* Sits beside the two search toggles because it is configured the same way, but it is the
-          odd one out and the description has to say so: query expansion and reranking spend at
-          SEARCH time, per question asked. This one spends at INGEST time, per chunk of every
-          document, whether or not anyone ever asks a question. Someone reading three toggles in a
-          row will assume they cost alike unless told otherwise. */}
-      <SettingsSection
-        title={t('Knowledge graph')}
-        caption={t('Links facts across documents.')}
-        toggle={{ checked: kgEnabled, onChange: v => trackChange('graph', 'enabled', String(v)) }}
-      >
-        <Presence show={kgEnabled}><div className="space-y-6"><KnowledgeGraphFields trackChange={trackChange} pending={pending} /></div></Presence>
-      </SettingsSection>
-
-      {/* Independent of extraction: the graph also holds exact relationships read from Jira,
-          Confluence, Bitbucket and SVN metadata with no model at all. Off by default, and the
-          caption says why - it helps "how is X connected" questions and can crowd plain lookups. */}
-      {/* A switch and nothing under it: the heading alone, flush (a SettingsSection keeps a gap
-          under its heading for fields that never come). */}
-      <SignpostSection
-        title={t('Knowledge graph in search')}
-        caption={t('Also ranks passages by how the things they name connect.')}
-        action={
-          <ToggleSwitch
-            checked={kgInSearch}
-            onChange={v => trackChange('graph', 'search-channel', String(v))}
-            ariaLabel={t('Knowledge graph in search')}
-          />
-        }
-      />
-
-      <SettingsSection title={t('Time limit')}>
+      {/* QUERIES: what happens to a question - spent at SEARCH time, per question asked. */}
+      <SettingsSection title={t('Queries')} caption={t('How a question finds the matching passages.')}>
+        <SwitchWithFields
+          id="search-query-expansion"
+          title={t('Query expansion')}
+          caption={t('Also searches with other wordings.')}
+          checked={qeEnabled}
+          onChange={v => trackChange('query-expansion', 'enabled', String(v))}
+        >
+          <QueryExpansionFields trackChange={trackChange} pending={pending} />
+        </SwitchWithFields>
+        <SwitchWithFields
+          id="search-reranking"
+          title={t('Reranking')}
+          caption={t('A model reorders results by relevance.')}
+          checked={rrEnabled}
+          onChange={v => trackChange('reranking', 'enabled', String(v))}
+        >
+          <RerankingFields trackChange={trackChange} pending={pending} />
+        </SwitchWithFields>
+        {/* Independent of extraction: the graph also holds exact relationships read from Jira,
+            Confluence, Bitbucket and SVN metadata with no model at all. Off by default, and the
+            caption says why - it helps "how is X connected" questions and can crowd plain lookups. */}
+        <SwitchRow
+          className="py-0"
+          id="search-graph-channel"
+          title={t('Knowledge graph in search')}
+          caption={t('Also ranks passages by how the names in each passage connect.')}
+          checked={kgInSearch}
+          onChange={v => trackChange('graph', 'search-channel', String(v))}
+        />
         <SearchTimeoutField trackChange={trackChange} pending={pending} />
       </SettingsSection>
 
@@ -262,17 +273,43 @@ export function RetrievalTab({ trackChange, pending }: TabProps) {
   )
 }
 
-/** Settings > Search > Web search: the Google Custom Search credential, both fields optional. */
+/**
+ * A setting that is a switch and what it turns on: the switch row (its title at the left, the switch at the far right,
+ * what it does as the title's tooltip), then - while on - its fields, eased in and out under it.
+ */
+function SwitchWithFields({ id, title, caption, checked, onChange, children }: {
+  id: string
+  title: string
+  caption: string
+  checked: boolean
+  onChange: (v: boolean) => void
+  children: ReactNode
+}) {
+  return (
+    <div>
+      <SwitchRow className="py-0" id={id} title={title} caption={caption} checked={checked} onChange={onChange} />
+      {/* The gap inside what collapses, so it opens and closes with the fields. */}
+      <Presence show={checked}><div className="space-y-6 pt-6">{children}</div></Presence>
+    </div>
+  )
+}
+
+/**
+ * Settings > Search > Google Programmable Search: the Google credential, both fields optional. Named for Google, not
+ * "Web search" (the maintainer, 2026-12-12): web search works without it, and these two fields are Google's alone.
+ */
 function WebSearchSection({ trackChange, pending }: TabProps) {
   const { t } = useTranslation()
   return (
-    <SettingsSection title={t(WEB_SEARCH_GROUP.label)} caption={t(WEB_SEARCH_GROUP.description)}>
+    <SettingsSection title={t(WEB_SEARCH_GROUP.label)} caption={t(WEB_SEARCH_GROUP.description)}
+      tooltip={t('Web search works without a key. With a key, web search uses Google Custom Search.')}>
       {WEB_SEARCH_GROUP.fields.map(f => (
         <CredentialField
           key={f.key}
           prefix={WEB_SEARCH_GROUP.prefix}
           field={f.key}
           label={f.label}
+          hint={f.description}
           placeholder={f.placeholder}
           type={f.type}
           trackChange={trackChange}
@@ -330,14 +367,15 @@ interface CredentialGroup {
   key: string
   label: string
   description: string
-  fields: Array<{ key: string; label: string; placeholder: string; type?: string }>
+  // `description` is the field's caption (a name the catalog checker's DYNAMIC entry already reads).
+  fields: Array<{ key: string; label: string; description: string; placeholder: string; type?: string }>
   prefix: string
 }
 
 // A secret keeps its masked input and saves when it is left, a blank one never sent; anything else
 // is a text edited where it is read (the click-to-edit rule, 2026-11-02) - SettingFields.tsx.
-function CredentialField({ prefix, field, label, placeholder, type, pending }: {
-  prefix: string; field: string; label: string; placeholder: string; type?: string
+function CredentialField({ prefix, field, label, hint, placeholder, type, pending }: {
+  prefix: string; field: string; label: string; hint: string; placeholder: string; type?: string
 } & TabProps) {
   const { t } = useTranslation()
   const value = useResolved(prefix, field, pending)
@@ -345,8 +383,9 @@ function CredentialField({ prefix, field, label, placeholder, type, pending }: {
   const isSecret = type === 'password' || field.includes('token') || field.includes('secret') || field.includes('credential')
 
   return isSecret
-    ? <SettingSecret prefix={prefix} field={field} label={t(label)} placeholder={placeholder} />
-    : <SettingText label={t(label)} value={value} onCommit={save} placeholder={placeholder} />
+    ? <SettingSecret prefix={prefix} field={field} label={t(label)} hint={t(hint)} placeholder={placeholder} />
+    // The column's whole width, as the key above it.
+    : <SettingText label={t(label)} hint={t(hint)} value={value} onCommit={save} placeholder={placeholder} wide />
 }
 
 // The web search credential - the Search tab's Web search section (WebSearchSection). It was an
@@ -356,15 +395,15 @@ function CredentialField({ prefix, field, label, placeholder, type, pending }: {
 // admin-scoped (web-search isn't in SettingsController's VIEWER_PREFIXES), as the Search tab is.
 // Kept as a group so the catalog checker's DYNAMIC entry still sees its prose.
 const WEB_SEARCH_GROUP: CredentialGroup = {
-  key: 'web-search', label: 'Web search', prefix: 'web-search',
+  key: 'web-search', label: 'Google Programmable Search', prefix: 'web-search',
   // No longer "Requires". Web search works with these blank - the agent falls back to a keyless
   // search endpoint (see KeylessWebSearch). Filling them in swaps that for Google Custom Search,
   // which is worth doing on a deployment that leans on search, because the keyless path scrapes
   // result markup and can be rate-limited or broken by a redesign.
-  description: 'Works without setup. A Google Custom Search key makes it more reliable.',
+  description: 'Optional. A Google key makes web search more reliable.',
   fields: [
-    { key: 'api-key', label: 'API key', placeholder: 'AIza...', type: 'password' },
-    { key: 'search-engine-id', label: 'Search engine ID', placeholder: 'a1b2c3d4e5f6g7h8i' },
+    { key: 'api-key', label: 'API key', description: 'Your Google Custom Search key.', placeholder: 'AIza...', type: 'password' },
+    { key: 'search-engine-id', label: 'Search engine ID', description: 'The ID of your Programmable Search Engine.', placeholder: 'a1b2c3d4e5f6g7h8i' },
   ],
 }
 

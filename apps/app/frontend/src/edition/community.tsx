@@ -37,6 +37,11 @@ export function useKaraokeShown(): boolean {
   return false
 }
 
+/** Whether the header lists Flute studio. Never, here: it is an add-on. */
+export function useStudioShown(): boolean {
+  return false
+}
+
 /** Agents of the edition's own pages working out of sight, for the menu's dots. None here. */
 export function useEditionWorkingAgents(): WorkingAgent[] {
   return NO_WORKING

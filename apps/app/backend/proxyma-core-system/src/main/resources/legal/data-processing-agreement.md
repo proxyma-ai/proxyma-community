@@ -1,8 +1,8 @@
 # Proxyma Data Processing Agreement
 
-**Document version:** 2026-11-14
+**Document version:** 2026-12-10
 **Effective date:** 2026-08-04
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-10
 
 ---
 
@@ -242,9 +242,8 @@ of Service, except where Applicable Data Protection Law does not permit that.
 ## 13. Governing law
 
 This DPA is governed by the laws of the Socialist Republic of Vietnam, except that where the
-Standard Contractual Clauses apply, they are governed by the law of the EU Member State
-designated in them, and disputes under them are resolved before the courts of that Member State,
-as those Clauses require.
+Standard Contractual Clauses apply, they are governed by the law of Ireland, and disputes under
+them are resolved before the courts of Ireland (Clauses 17 and 18 of Module Two).
 
 ## 14. Signature
 

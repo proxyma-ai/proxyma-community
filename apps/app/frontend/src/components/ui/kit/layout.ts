@@ -48,3 +48,17 @@ export const PAGE_INSET_LEFT =
   'left-3 sm:left-[max(1.5rem,calc((100%_-_64rem)_/_2_+_1.5rem))] 2xl:left-[max(1.5rem,calc((100%_-_80rem)_/_2_+_1.5rem))]'
 export const PAGE_INSET_RIGHT =
   'right-3 sm:right-[max(1.5rem,calc((100%_-_64rem)_/_2_+_1.5rem))] 2xl:right-[max(1.5rem,calc((100%_-_80rem)_/_2_+_1.5rem))]'
+
+/**
+ * THE SETTINGS COLUMN AND ITS CONTROLS (the maintainer, 2026-12-09, of the Settings window: "Toggle button is far right
+ * while its title is on far left", "Some settings are placed on left half of the content area while some other content
+ * is placed on both halfs", "Some dropdowns are too wide, and seems not follow normalized element lengths"): a settings
+ * page is ONE column of 42rem - its title, its sections and every row, a row's switch or button at the column's right
+ * edge - and its controls come in two lengths. A dropdown, a number or a short text is 20rem (CONTROL_WIDTH); two that
+ * belong together (a provider and its model, a limit and its reset day) stand side by side, 20rem each with 2rem
+ * between (FIELD_PAIR), so a single control lines up with the first of a pair. A long value - an address, a key, a
+ * prompt - takes the whole column.
+ */
+export const SETTINGS_COLUMN = 'max-w-[42rem]'
+export const CONTROL_WIDTH = 'w-full sm:w-80'
+export const FIELD_PAIR = 'grid gap-6 sm:grid-cols-2 sm:gap-x-8'

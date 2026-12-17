@@ -68,9 +68,18 @@ public final class PartsFetcher {
         this.transport = transport;
     }
 
-    /** Downloads and installs every part of {@code manifest} that is not installed yet. */
+    /** Downloads and installs every part of {@code manifest} that is not installed yet - never an add-on part. */
     public void installMissing(PartsManifest manifest, Progress progress, BooleanSupplier cancelled) throws IOException {
-        List<PartsManifest.Part> missing = store.missing(manifest);
+        install(manifest, store.missing(manifest), progress, cancelled);
+    }
+
+    /**
+     * Downloads and installs {@code parts} of {@code manifest} that are not installed yet, each checked against its
+     * digest in the manifest before anything of it is extracted - the required parts and an add-on's alike.
+     */
+    public void install(PartsManifest manifest, List<PartsManifest.Part> parts, Progress progress,
+                        BooleanSupplier cancelled) throws IOException {
+        List<PartsManifest.Part> missing = parts.stream().filter(p -> !store.installed(p)).toList();
         if (missing.isEmpty()) return;
         if (manifest.base() == null) throw new IOException("the parts manifest names no download location");
         long total = missing.stream().mapToLong(PartsManifest.Part::size).sum();
@@ -105,7 +114,7 @@ public final class PartsFetcher {
                 if (!actual.equals(part.sha256())) {
                     // Bad bytes are never resumed from - the next attempt starts clean.
                     Files.deleteIfExists(file);
-                    throw new IOException(part.file() + " failed its SHA-256 check");
+                    throw new IOException(part.file() + " failed the SHA-256 check");
                 }
                 return file;
             } catch (Cancelled e) {
@@ -192,7 +201,7 @@ public final class PartsFetcher {
             while ((entry = zin.getNextEntry()) != null) {
                 Path out = root.resolve(entry.getName()).normalize();
                 if (!out.startsWith(root)) {
-                    throw new IOException("Refusing to extract '" + entry.getName() + "' - it resolves outside " + root);
+                    throw new IOException("Refused to extract '" + entry.getName() + "': the path resolves outside " + root);
                 }
                 if (entry.isDirectory()) {
                     Files.createDirectories(out);

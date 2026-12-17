@@ -42,16 +42,17 @@ export function DiagnosticsPanel() {
   const state = !status ? null
     : status.sending ? t('On - sent once a day')
     : status.blockedByEdition ? t('Off - Proxyma Enterprise Server never sends diagnostics')
-    : !status.configured ? t('Off - this build has nowhere to send them')
+    : !status.configured ? t('Off - this build cannot send diagnostics')
     : t('Off')
 
   return (
     <AuditTabBody
       tab="DIAGNOSTICS"
       title={t('Diagnostics')}
-      caption={t('Error types, timings and features. Never your documents, questions or account.')}
+      caption={t('Error types, timings and features. Never your documents.')}
+      tooltip={t('A report never holds your documents, your questions or your account.')}
       multiUser={false}
-      logCaption={t('Every send, failure, switch and deletion, newest first.')}
+      logCaption={t('Every send, failure, toggle and deletion, newest first.')}
       summary={() => (
         <FadeSwap swapKey={isLoading || !status}>
         {isLoading || !status ? (
@@ -65,24 +66,24 @@ export function DiagnosticsPanel() {
               <KeyValue layout="rows" label={t('Sending')}>{state}</KeyValue>
               <KeyValue layout="rows" label={t('Days waiting')} figures>{status.daysWaiting}</KeyValue>
               <KeyValue layout="rows" label={t('Last sent')} figures>
-                {status.lastSentAt ? dates.dateTime(status.lastSentAt) : t('Not since the app started')}
+                {status.lastSentAt ? dates.dateTime(status.lastSentAt) : t('Not since Proxyma started')}
               </KeyValue>
             </KeyValueList>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
-              <Button variant="hyperlink" onClick={() => setShowPreview(true)}>{t('See what would be sent')}</Button>
+              <Button variant="hyperlink" onClick={() => setShowPreview(true)}>{t('Preview diagnostics')}</Button>
               {/* Destructive, so the danger ink - see the note this came from in Privacy. */}
               <Button variant="danger-quiet" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
                 {t('Delete collected data')}
               </Button>
             </div>
             <Presence show={!status.switchedOn}>
-              <Caption>{t('Nothing is collected while this is off.')}</Caption>
+              <Caption>{t('Nothing is collected while diagnostics are off.')}</Caption>
             </Presence>
             {showPreview && <DiagnosticsPreviewModal onClose={() => setShowPreview(false)} />}
             {confirmDelete && (
               <ConfirmDialog
                 title={t('Delete collected data?')}
-                description={t('Diagnostics waiting to be sent are deleted.')}
+                description={t('Unsent diagnostics are deleted.')}
                 confirmLabel={t('Delete')}
                 cancelLabel={t('Cancel')}
                 pendingLabel={t('Deleting...')}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { EditorState, Transaction, type Extension } from '@codemirror/state'
+import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state'
 import {
   Decoration, EditorView, ViewPlugin, WidgetType, keymap, placeholder as placeholderText,
   type DecorationSet, type ViewUpdate,
@@ -187,6 +187,11 @@ export function MarkdownEditor({ value, onChange, placeholder, readOnly, maxLeng
   // The latest onChange, read by the listener that was installed once.
   const changed = useRef(onChange)
   changed.current = onChange
+  // THE BOX'S ATTRIBUTES CHANGE IN PLACE (UX audit, 2026-12-09): a field's error sets and clears `aria-invalid` and
+  // `aria-describedby`, and rebuilding the editor for that took the caret away under the first letter typed after an error -
+  // the rest of the sentence went nowhere, and the undo history with it. A compartment is reconfigured; the view lives on.
+  const attributes = useRef(new Compartment())
+  const attributesOf = () => EditorView.contentAttributes.of({ 'aria-multiline': 'true', role: 'textbox', ...contentAttributes })
 
   useEffect(() => {
     if (!host.current) return
@@ -199,7 +204,7 @@ export function MarkdownEditor({ value, onChange, placeholder, readOnly, maxLeng
       EditorView.lineWrapping,
       EditorView.editable.of(!readOnly),
       EditorState.readOnly.of(!!readOnly),
-      EditorView.contentAttributes.of({ 'aria-multiline': 'true', role: 'textbox', ...contentAttributes }),
+      attributes.current.of(attributesOf()),
       EditorView.updateListener.of(update => {
         if (update.docChanged && update.transactions.some(tr => !tr.annotation(Transaction.remote))) {
           changed.current?.(update.state.doc.toString())
@@ -221,7 +226,11 @@ export function MarkdownEditor({ value, onChange, placeholder, readOnly, maxLeng
       if (focusRef) focusRef.current = null
     }
     // Built once per mode; the value follows below without rebuilding (which would lose undo).
-  }, [readOnly, placeholder, maxLength, JSON.stringify(contentAttributes)])
+  }, [readOnly, placeholder, maxLength])
+
+  useEffect(() => {
+    view.current?.dispatch({ effects: attributes.current.reconfigure(attributesOf()) })
+  }, [JSON.stringify(contentAttributes)])
 
   // A value set from outside (a reset, a load) replaces the text - marked remote, so it is neither
   // reported back as the person's edit nor undone by their Ctrl+Z.

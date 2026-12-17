@@ -30,8 +30,8 @@ public final class DotSegmentGuard implements ClientHttpRequestInterceptor {
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution)
             throws IOException {
         if (climbs(request.getURI())) {
-            throw new IllegalArgumentException("That id is not one this service uses - it holds a path of its own. "
-                    + "Use the id exactly as the service shows it.");
+            throw new IllegalArgumentException("That id is not one this service uses, because the id holds a path; use the exact id the service "
+                    + "shows.");
         }
         return execution.execute(request, body);
     }

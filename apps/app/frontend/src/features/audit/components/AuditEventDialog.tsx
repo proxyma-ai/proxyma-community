@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Caption, DialogBody, DialogHeader, Eyebrow, InlineNotice, KeyValue, KeyValueList, Skeleton, cn,
@@ -7,7 +8,8 @@ import { keys } from '@/services/queryKeys'
 import { useTranslation } from '@/i18n'
 import { useDates } from '@/hooks/useDates'
 import { withReason } from '@/services/apiError'
-import { ToolCallDetailModal } from '@/features/chat/components/ToolCallDetailModal'
+import { ToolCallDetailBody, ToolCallDetailHeader } from '@/features/chat/components/ToolCallDetailModal'
+import { toolDisplayName } from '@/features/chat/utils/toolDisplayName'
 import { JsonFieldTree } from '@/features/chat/components/JsonFieldTree'
 import { jsonFields } from '@/features/chat/utils/jsonFields'
 import { auditApi, type AuditEventDetail } from '../services/auditApi'
@@ -22,7 +24,11 @@ import {
  * made in. Every other entry is its facts, then whatever it was recorded with, as fields; nothing
  * here is printed as JSON.
  */
-export function AuditEventDialog({ id, multiUser, onClose }: { id: string; multiUser: boolean; onClose: () => void }) {
+export function AuditEventDialog({ id, multiUser, onClose, stepper }: {
+  id: string; multiUser: boolean; onClose: () => void
+  /** Previous and Next through the log's rows, in the header (RowStepper). */
+  stepper?: ReactNode
+}) {
   const { t } = useTranslation()
   const { data, isLoading, isError, error } = useQuery({
     queryKey: keys.auditEvent(id),
@@ -30,46 +36,67 @@ export function AuditEventDialog({ id, multiUser, onClose }: { id: string; multi
     staleTime: Infinity,
   })
 
-  if (data && data.category === 'TOOL' && data.target) {
-    const detail = data.detail ?? {}
-    return (
-      <ToolCallDetailModal
-        toolName={data.target}
-        arguments={typeof detail.arguments === 'string' ? detail.arguments : '{}'}
-        result={typeof detail.result === 'string' ? detail.result : undefined}
-        onClose={onClose}
-      />
-    )
-  }
+  // A TOOL CALL IN THIS WINDOW, NOT ANOTHER (the maintainer, 2026-12-10: "go with your recommendations"): it opened the chat's own
+  // tool dialog, a window of another size that replaced this one when the entry arrived and at every Previous or Next onto a
+  // call. Its header and its input and result are drawn here instead, the window the same for every entry.
+  const tool = data && data.category === 'TOOL' && data.target ? data.target : null
+  const toolDetail = data?.detail ?? {}
 
   return (
     <ModalShell
       onClose={onClose}
       size="lg"
-      // As tall as the entry up to the window, the body the one region that scrolls (the kit's cap).
-      cap
-      ariaLabel={data ? actionLabel(data.action, t) : t('Log entry')}
+      // ITS FINAL SIZE FROM THE FIRST FRAME (the maintainer, 2026-12-10: "Modals should have it's supposed final size"): the
+      // kit's `fill`, so neither the entry arriving nor Previous and Next through entries of other lengths resize it - the
+      // body is the one region that scrolls.
+      fill
+      ariaLabel={tool ? toolDisplayName(tool, t) : data ? actionLabel(data.action, t) : t('Log entry')}
     >
-      <DialogHeader
-        title={data ? actionLabel(data.action, t) : t('Log entry')}
-        subtitle={data ? summaryText(data, t) || undefined : undefined}
-        wrapTitle
-      />
-      {/* The recorded detail is of unknown length, so the body is the one region that scrolls. */}
-      <DialogBody scroll className="space-y-6">
-        {isLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-4 w-3/5" />
-          </div>
-        ) : isError || !data ? (
-          <InlineNotice tone="danger">{withReason(t('Could not load this entry'), error)}</InlineNotice>
-        ) : (
-          <EntryBody entry={data} multiUser={multiUser} />
-        )}
-      </DialogBody>
+      {tool ? (<>
+        <ToolCallDetailHeader toolName={tool} actions={stepper} />
+        <ToolCallDetailBody toolName={tool}
+          arguments={typeof toolDetail.arguments === 'string' ? toolDetail.arguments : '{}'}
+          result={typeof toolDetail.result === 'string' ? toolDetail.result : undefined} />
+      </>) : (<>
+        <DialogHeader
+          title={data ? actionLabel(data.action, t) : t('Log entry')}
+          // A line in the subtitle's place while the entry loads, so the header does not grow when it arrives.
+          subtitle={data ? summaryText(data, t) || t('All details recorded with this entry.') : isLoading ? <Skeleton className="h-3 w-48 max-w-full my-0.5" /> : t('All details recorded with this entry.')}
+          actions={stepper}
+          wrapTitle
+        />
+        {/* The recorded detail is of unknown length, so the body is the one region that scrolls. */}
+        <DialogBody scroll className="space-y-6">
+          {isLoading ? <EntrySkeleton /> : isError || !data ? (
+            <InlineNotice tone="danger">{withReason(t('Could not load this entry'), error)}</InlineNotice>
+          ) : (
+            <EntryBody entry={data} multiUser={multiUser} />
+          )}
+        </DialogBody>
+      </>)}
     </ModalShell>
+  )
+}
+
+/** Shaped like the entry that is coming: its facts as rows of a name and a value, then what it was recorded with. */
+function EntrySkeleton() {
+  return (
+    <div className="space-y-6" aria-hidden="true">
+      <div className="grid grid-cols-1 sm:grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2">
+        {['w-3/5', 'w-24', 'w-20', 'w-2/5', 'w-16'].map((w, i) => (
+          <div key={i} className="contents">
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className={cn('h-4', w)} />
+          </div>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <Skeleton className="h-3 w-28 mb-3" />
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    </div>
   )
 }
 
@@ -99,7 +126,7 @@ function EntryBody({ entry, multiUser }: { entry: AuditEventDetail; multiUser: b
         {/* A setting by its name in Settings, never its key. */}
         {entry.target && <KeyValue layout="rows" label={t('Target')}>{targetText(entry, t)}</KeyValue>}
         {entry.durationMs != null && (
-          <KeyValue layout="rows" label={t('Took')} figures>{durationText(entry.durationMs, t)}</KeyValue>
+          <KeyValue layout="rows" label={t('Duration')} figures>{durationText(entry.durationMs, t)}</KeyValue>
         )}
         {entry.conversationId && (
           <KeyValue layout="rows" label={t('Conversation')} figures>{entry.conversationId}</KeyValue>
@@ -108,12 +135,12 @@ function EntryBody({ entry, multiUser }: { entry: AuditEventDetail; multiUser: b
 
       {fields && fields.length > 0 && (
         <div>
-          <Eyebrow className="mb-2">{t('Recorded with it')}</Eyebrow>
+          <Eyebrow className="mb-2">{t('Event details')}</Eyebrow>
           <JsonFieldTree fields={fields} />
         </div>
       )}
       {(!fields || fields.length === 0) && (
-        <Caption>{t('Nothing else was recorded with this entry.')}</Caption>
+        <Caption>{t('No other details were recorded.')}</Caption>
       )}
     </>
   )

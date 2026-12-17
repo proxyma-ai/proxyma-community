@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { Eye } from 'lucide-react'
 import { Callout, ConfirmDialog, SettingsWindow, type RailGroup } from '@/components/ui/kit'
-import { SaveStatus } from '@/components/ui/SaveStatus'
+import { useSettingsModalStore } from '@/store/settingsModalStore'
+import { SaveStatus } from '@/components/ui/kit'
 import { settingsApi } from '../services/settingsApi'
 import { TAB_ICONS } from '../data/tabIcons'
 import { apiErrorText } from '@/services/apiError'
@@ -201,10 +202,22 @@ export function SettingsModal({ onClose, initialTab, initialFocus }: {
   const ExtraPage = edition.extraPages[tab]
   // A link from one tab to another, with where to focus inside it - About's diagnostics link opens
   // Logs on its Diagnostics sub-tab.
-  const openTab = useCallback((next: TabKey, focus?: string) => {
+  //
+  // LEAVING A TAB THAT HOLDS UNSAVED VALUES ASKS FIRST (the 2026-12-09 UX audit). Data Retention saves
+  // by its own button, on purpose; a number typed there and left for another tab - as every other
+  // setting may be - was dropped without a word, and so was closing the window on it. The tab says
+  // when it holds something (`staged`); the window's own "Discard unsaved changes?" guards the close,
+  // and the same question is asked here before another tab takes its place.
+  const staged = useSettingsModalStore(s => s.staged)
+  const [leaveTo, setLeaveTo] = useState<{ tab: TabKey; focus: string | null } | null>(null)
+  const goTo = useCallback((next: TabKey, focus: string | null) => {
     setTab(next)
-    setFocusKey(focus ?? null)
+    setFocusKey(focus)
   }, [])
+  const openTab = useCallback((next: TabKey, focus?: string) => {
+    if (useSettingsModalStore.getState().staged) setLeaveTo({ tab: next, focus: focus ?? null })
+    else goTo(next, focus ?? null)
+  }, [goTo])
 
   // THE ONE SAVE every field goes through. The values show at once (pending); the fields are written
   // in order, an empty one cleared (the server's default then applies); every settings group touched
@@ -245,7 +258,7 @@ export function SettingsModal({ onClose, initialTab, initialFocus }: {
     } catch (e) {
       if (!(e instanceof SaveNotWanted)) {
         const reason = apiErrorText(e)
-        addToast(reason ? t('Failed to save: {reason}', { reason }) : t('Failed to save.'), 'danger')
+        addToast(reason ? t('Could not save: {reason}', { reason }) : t('Could not save'), 'danger')
         await reread().catch(() => undefined)
       }
       throw e
@@ -295,13 +308,16 @@ export function SettingsModal({ onClose, initialTab, initialFocus }: {
     // save in flight finishes (and reports a failure in a toast) after it has.
     <SettingsWindow
       onClose={onClose}
+      // Only a tab that saves by its own button can be dirty - see `staged` above.
+      dirty={staged}
       // Opened to a given tab ("Open Logs"), a phone shows that page, not the list of sections.
       startOnPage={!!initialTab}
       discardLabels={discardLabels}
       ariaLabel={t('Settings')}
       groups={railGroups}
       active={tab}
-      onChange={key => { setFocusKey(null); setTab(key) }}
+      // Logs is a page of tables: the content's whole width, not the settings column.
+      onChange={key => { if (key !== tab) openTab(key) }}
       banner={restartNeeded && (
         <RestartBanner
           onRestartNow={handleRestartNow}
@@ -358,13 +374,25 @@ export function SettingsModal({ onClose, initialTab, initialFocus }: {
       </SettingsTitleSlot.Provider>
       </SettingsSaveProvider>
 
+      {leaveTo && (
+        <ConfirmDialog
+          tone="warning"
+          title={discardLabels.title}
+          description={discardLabels.body}
+          confirmLabel={discardLabels.discard}
+          cancelLabel={discardLabels.keep}
+          onConfirm={() => { const to = leaveTo; setLeaveTo(null); goTo(to.tab, to.focus) }}
+          onCancel={() => setLeaveTo(null)}
+        />
+      )}
+
       {/* Blocking confirmation gate for embedding-model changes - see save above. A warning, not a
           deletion, so the kit ConfirmDialog in its warning tone. */}
       {confirmEmbedding && (
         <ConfirmDialog
           tone="warning"
           title={t('Change embedding model?')}
-          description={t('Your search index is not updated by itself.')}
+          description={t('The search index does not update automatically.')}
           consequences={[
             t('Every source must be re-indexed with the new model.'),
             t('Until then, search results may be wrong.'),
@@ -390,7 +418,7 @@ function ReadOnlyConfigNotice() {
   const { t } = useTranslation()
   return (
     <Callout tone="neutral" icon={Eye}>
-      {t('View only. Only a super admin can change this.')}
+      {t('View only: only a super admin can change these settings.')}
     </Callout>
   )
 }

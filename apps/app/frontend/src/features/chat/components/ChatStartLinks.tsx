@@ -12,7 +12,7 @@ import { providersApi } from '@/features/settings/services/providersApi'
 import { GeminiQuickStart } from '@/features/settings/components/GeminiQuickStart'
 import { useOpenRouterSignIn } from '@/features/settings/hooks/useOpenRouterSignIn'
 import { offersGeminiQuickStart } from '@/features/settings/utils/geminiQuickStart'
-import { ChatStartLinks as KitChatStartLinks, ExternalLink } from '@/components/ui/kit'
+import { Caption, ChatStartLinks as KitChatStartLinks, ExternalLink, cn } from '@/components/ui/kit'
 import { keys } from '@/services/queryKeys'
 import { useCanReadAgentSettings } from '../hooks/useCanReadAgentSettings'
 import { useTranslation } from '@/i18n'
@@ -103,7 +103,17 @@ export function ChatStartLinks({ onStage = false }: { onStage?: boolean } = {}) 
   return (
     // The kit's row: from the left edge on a phone, where it sits above the docked composer -
     // nothing to tap is placed mid-screen there - and centered under the composer from `sm` up.
-    <nav aria-label={t('Get started')}>
+    // `tour-model` while a model is missing: the walkthrough's last stop on Desktop and Home Server
+    // points here (tourSteps.ts). Both copies carry it, one per layout; the walkthrough takes the one drawn.
+    <nav aria-label={t('Get started')} data-tour-id={guide || noModel ? 'tour-model' : undefined}>
+      {/* SAID BEFORE IT IS FOUND OUT (the 2026-12-09 UX audit): with no model the composer looks ready
+          and the links under it read as extras, so a new person typed a question first. One line over
+          the links, aligned as they are (left on a phone and on the stage, centered under the composer). */}
+      {(guide || noModel) && (
+        <Caption className={cn('mb-2', !onStage && 'sm:text-center')}>
+          {t('Proxyma needs an AI model to answer.')}
+        </Caption>
+      )}
       <KitChatStartLinks
         onStage={onStage}
         primary={action ? {

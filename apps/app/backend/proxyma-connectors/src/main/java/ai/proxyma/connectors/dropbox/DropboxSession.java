@@ -84,7 +84,7 @@ final class DropboxSession implements ConnectorSession {
             }
             return AccessCheck.verified();
         } catch (DropboxApi.Refusal e) {
-            if (e.notFound()) return AccessCheck.failed("Dropbox has no folder " + root + ", or the connection's account cannot see it.");
+            if (e.notFound()) return AccessCheck.failed("Dropbox has no folder " + root + ", or the connection's account cannot see that folder.");
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorHttpException e) {
             return AccessCheck.failed(refusal(e));
@@ -124,7 +124,7 @@ final class DropboxSession implements ConnectorSession {
                 page = next == null ? api.rpc("2/files/list_folder", args) : more(next);
             } catch (DropboxApi.Refusal e) {
                 if (next == null && e.notFound()) {
-                    throw new ConnectorException("Dropbox has no folder " + root + ", or the connection's account cannot see it.");
+                    throw new ConnectorException("Dropbox has no folder " + root + ", or the connection's account cannot see that folder.");
                 }
                 if (next == null && e.is("path/not_folder")) throw new ConnectorException("That is a file in Dropbox, not a folder.");
                 throw e;
@@ -280,7 +280,7 @@ final class DropboxSession implements ConnectorSession {
             return api.download("2/files/export", Map.of("path", target, "export_format", format));
         }
         if (f.path("size").asLong(0) > DOWNLOAD_LIMIT) {
-            throw new ConnectorException("This file is larger than 100 MB, so it was not indexed.");
+            throw new ConnectorException("This file is larger than 100 MB, so the file was not indexed.");
         }
         return api.download("2/files/download", Map.of("path", target));
     }

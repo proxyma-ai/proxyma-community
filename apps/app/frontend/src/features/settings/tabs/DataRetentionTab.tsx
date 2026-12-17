@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Button, Caption, FormColumns, Input, Presence, SettingsSections } from '@/components/ui/kit'
+import { useEffect, useState } from 'react'
+import { Button, Caption, Input, Presence, SettingsSection, SettingsSections, cn, CONTROL_WIDTH } from '@/components/ui/kit'
 import { useSettings } from '../hooks/useSettings'
 import { TabFieldsSkeleton, TitleAction, useSettingsSaver } from '../pages/shared'
 import { FEATURES } from '@/config/features'
@@ -8,6 +8,7 @@ import type { TabProps } from '../pages/shared'
 import { useNumberCheck } from '../components/SettingFields'
 import { DAYS } from '../utils/settingNumbers'
 import { lowered, stagedChanges, stagedProblems } from '../utils/stagedSave'
+import { useSettingsModalStore } from '@/store/settingsModalStore'
 
 // - Data Retention tab -
 //
@@ -40,6 +41,14 @@ export function DataRetentionTab(_props: TabProps) {
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [tried, setTried] = useState(false)
+  // What is typed here is lost with the tab, so the window is told while anything is: it then asks
+  // before it lets the reader leave (SettingsModal). Every other tab has nothing unsaved to lose.
+  const setStaged = useSettingsModalStore(s => s.setStaged)
+  const hasTyped = Object.keys(typed).length > 0
+  useEffect(() => {
+    setStaged(hasTyped)
+    return () => setStaged(false)
+  }, [hasTyped, setStaged])
 
   if (isLoading) return <TabFieldsSkeleton count={4} />
 
@@ -79,11 +88,11 @@ export function DataRetentionTab(_props: TabProps) {
   }
   const hint = (field: string) => {
     switch (field) {
-      case 'conversation-days': return t("Idle conversations; pinned ones and a project's or channel team's are kept.")
+      case 'conversation-days': return t("Idle conversations. Pinned, project and channel conversations are kept.")
       case 'evaluation-days': return t('Per-turn and per-search records.')
-      case 'usage-days': return t('Every model call and its cost.')
+      case 'usage-days': return t('Every model call, with the cost.')
       case 'audit-days': return t('Tool calls, guardrail checks and activity.')
-      default: return t('Submitted feedback and its attachments.')
+      default: return t('Submitted feedback, with attachments.')
     }
   }
 
@@ -98,11 +107,14 @@ export function DataRetentionTab(_props: TabProps) {
         </TitleAction>
       )}
       <SettingsSections intro={<>
-        {t('How long each kind of data is kept, swept daily.')}{' '}
-        <strong className="text-ink-secondary">{t('0 keeps it forever')}</strong>.
+        {t('How long each kind of data is kept. Cleanup runs daily.')}{' '}
+        <strong className="text-ink-secondary">{t('0 keeps the data forever')}</strong>.
       </>}>
-        {/* Three columns, so Desktop's three fields fill one row rather than leaving a cell empty. */}
-        <FormColumns cols={3} from="md">
+        {/* ONE GROUP of the fields (the add-ons' grammar, 2026-12-12): a heading over them, what each kind of data is the
+            label's tooltip. One field a row, each the one control length (the maintainer, 2026-12-09: "Some settings are
+            placed on left half of the content area while some other content is placed on both halfs"). They were three
+            columns, whose captions wrapped to three lines. */}
+        <SettingsSection title={t('Retention periods')} caption={t('Days each kind of data is kept. 0 keeps the data forever.')}>
           {shown.map(f => {
             const text = typed[f.field] ?? saved[f.field]
             const problem = text.trim() === '' ? t('Enter a number.') : check?.(text) ?? null
@@ -116,14 +128,15 @@ export function DataRetentionTab(_props: TabProps) {
                 disabled={readOnly || saving}
                 error={tried || f.field in typed ? problem ?? undefined : undefined}
                 onChange={e => setTyped(prev => ({ ...prev, [f.field]: e.target.value }))}
-                className="data-readout"
+                className={cn('data-readout', CONTROL_WIDTH)}
               />
             )
           })}
-        </FormColumns>
-        <Presence show={deletes}>
-          <Caption tone="warning">{t('Data older than a lowered limit is deleted at the next daily sweep.')}</Caption>
-        </Presence>
+          {/* Said in sight, under the fields, while a limit goes down: a warning is never a tooltip. */}
+          <Presence show={deletes}>
+            <Caption tone="warning">{t('Data older than a lowered limit is deleted at the next daily cleanup.')}</Caption>
+          </Presence>
+        </SettingsSection>
       </SettingsSections>
     </>
   )

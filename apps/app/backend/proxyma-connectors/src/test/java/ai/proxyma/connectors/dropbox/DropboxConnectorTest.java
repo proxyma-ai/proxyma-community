@@ -235,7 +235,7 @@ class DropboxConnectorTest {
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).isEmpty();
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Dropbox has no folder /Gone, or the connection's account cannot see it.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Dropbox has no folder /Gone, or the connection's account cannot see that folder.");
         }
     }
 
@@ -285,7 +285,7 @@ class DropboxConnectorTest {
             assertThatThrownBy(() -> s.fetch(item("file:/projects/plan.docx"))).isInstanceOf(ItemGoneException.class)
                     .hasMessage("Plan.docx is no longer in this Dropbox folder.");
             assertThatThrownBy(() -> s.fetch(item("file:/projects/huge.pdf"))).isInstanceOf(ConnectorException.class)
-                    .hasMessage("This file is larger than 100 MB, so it was not indexed.");
+                    .hasMessage("This file is larger than 100 MB, so the file was not indexed.");
             assertThatThrownBy(() -> s.fetch(item("issue:1"))).isInstanceOf(ConnectorException.class)
                     .hasMessage("That is not an item of Dropbox.");
         }
@@ -306,7 +306,7 @@ class DropboxConnectorTest {
             assertThat(s.verifyAccess().detail()).isEqualTo("That is a file in Dropbox, not a folder.");
         }
         try (ConnectorSession s = session(Map.of("path", "/Nope"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Dropbox has no folder /Nope, or the connection's account cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Dropbox has no folder /Nope, or the connection's account cannot see that folder.");
         }
         api.reset();
         api.on("POST", "/2/users/get_current_account").status(401)
@@ -319,8 +319,7 @@ class DropboxConnectorTest {
         api.on("POST", "/2/users/get_current_account").status(401).json("{'error_summary':'missing_scope/..',"
                 + "'error':{'.tag':'missing_scope','required_scope':'account_info.read'}}");
         try (ConnectorSession s = session(Map.of())) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("The Dropbox app does not have the account_info.read permission. "
-                    + "Turn it on on the app's Permissions tab in the Dropbox App Console, then sign in again.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("The Dropbox app does not have the account_info.read permission; turn on the permission on the Dropbox app's Permissions tab in the Dropbox App Console, then sign in again.");
         }
     }
 
@@ -346,7 +345,7 @@ class DropboxConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Dropbox is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Dropbox is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 

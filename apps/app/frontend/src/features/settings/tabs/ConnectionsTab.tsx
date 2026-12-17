@@ -2,13 +2,14 @@ import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, LogIn, LogOut, Pencil, PlugZap, Plus, Trash2 } from 'lucide-react'
 import {
-  Badge, FadeSwap, Button, Caption, Card, EmptyState, ExternalLink, InlineNotice, ListRow, MetaList, Presence,
-  SettingsSection, SettingsSections, SwitchRow, IconButton, ActionMenu, cn, safeExternalHref, usePhone,
+  Badge, FadeSwap, Button, Caption, EmptyState, ExternalLink, InlineNotice, ListRow, MetaList, Presence,
+  SettingsSections, SwitchRow, IconButton, cn, safeExternalHref, useContextMenu, usePhone,
 } from '@/components/ui/kit'
 import { ProtocolMark } from '@/features/indexing/utils/sourceMarks'
 import { useConnectorCatalog } from '@/features/indexing/hooks/useConnectorCatalog'
 import { WriteToolConsentModal } from '../components/WriteToolConsentModal'
 import { ConnectionModal } from '../components/ConnectionModal'
+import { connectionAccountName } from '../components/ConnectionAccount'
 import {
   connectionsApi, connectionError, useConnections, serviceKeyProtocol, signOutConnection,
   type Connection, type ConnectionProtocol,
@@ -44,6 +45,8 @@ import { serverText } from '@/i18n/serverText'
 interface ConsentRequest {
   field: string
   label: string
+  /** The consent dialog's title, in the switch's own words. */
+  title?: string
 }
 
 // One connection. Shows what it is, where it points and what the agent may do with it; Test makes
@@ -67,7 +70,13 @@ function ConnectionRow({ connection, onEdit }: {
   const oauth = connection.authKind === 'OAUTH'
   // The deployment not set up for the service (Enterprise Server's Microsoft 365 app registration).
   const setupMissing = useServiceSetupMissing(oauth ? connection.protocol : null)
-  const test = useMutation({ mutationFn: () => connectionsApi.test(connection.id) })
+  const test = useMutation({
+    mutationFn: () => connectionsApi.test(connection.id),
+    // A Test reads who the connection signs in as (a YouTube channel's picture, name and handle), which its row draws.
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: keys.connections() }) },
+  })
+  // The account it signs in as, in words - a YouTube channel with its handle (ConnectionAccount).
+  const accountName = connectionAccountName(connection)
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: keys.connections() })
     // Sources name their connection, and removing one moves nothing - but a source list open
@@ -92,7 +101,7 @@ function ConnectionRow({ connection, onEdit }: {
   })
   const constellations = useConstellationsShown()
   const deleteConsequences = (): string[] => {
-    const out = [t('Its credential and Read/Write switches are deleted with it.')]
+    const out = [t("The connection's credential and Read/Write switches are deleted with the connection.")]
     const using = usage.data ? usageNames(usage.data) : null
     if (using && using.names.length + using.more > 0) {
       const listed = using.names.join(', ')
@@ -100,17 +109,17 @@ function ConnectionRow({ connection, onEdit }: {
         ? (listed ? t('{names} and {count} more', { names: listed, count: using.more }) : t('{count} source|{count} sources', { count: using.more }))
         : listed
       out.push(using.names.length + using.more === 1
-        ? t('{name} reads through it. It stops syncing until another connection is chosen in its settings; what it indexed is kept.', { name: names })
-        : t('{names} read through it. They stop syncing until another connection is chosen in their settings; what they indexed is kept.', { names }))
+        ? t("{name} reads through this connection and stops syncing until another connection is chosen in the source's settings; the indexed content is kept.", { name: names })
+        : t("{names} read through this connection and stop syncing until another connection is chosen in each source's settings; the indexed content is kept.", { names }))
     }
     // YouTube's policies: removing access removes the channel's data too (RegistryConnectionUsage), and
     // the access itself is revoked at Google.
     if (connection.protocol === 'YOUTUBE') {
-      out.push(t("Proxyma's access is removed at Google, and the YouTube sources reading through it are deleted with what they indexed."))
+      out.push(t("Proxyma's access is removed at Google, and the YouTube sources reading through this connection are deleted with the indexed content."))
     }
     // Only where there are saved agents to pin it (Constellations).
     if (constellations && !mcp) {
-      out.push(t('Agents pinned to it use your default {service} connection instead.', { service: connection.protocolLabel }))
+      out.push(t('Agents pinned to this connection use your default {service} connection instead.', { service: connection.protocolLabel }))
     }
     return out
   }
@@ -172,150 +181,164 @@ function ConnectionRow({ connection, onEdit }: {
         ? t('Agent may write')
         : t('Agent has no access')
 
+  // ON A PHONE its actions are its "More" button and the same menu held anywhere on the row; wider, they are the row's
+  // icons, and there is no menu.
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: connection.name }),
+    disabled: !phone,
+    groups: [
+      [
+        oauth && !notSetUp && { label: signedIn ? t('Sign in again') : t('Sign in'), icon: <LogIn size={16} aria-hidden="true" />, onSelect: () => { void startSignIn(connection) } },
+        oauth && signedIn && { label: t('Sign out'), icon: <LogOut size={16} aria-hidden="true" />, onSelect: () => signOut.mutate(), disabled: signOut.isPending && t('The previous action is still running.') },
+        mcpOAuth && { label: mcp?.signedIn ? t('Sign in again') : t('Sign in'), icon: <LogIn size={16} aria-hidden="true" />, onSelect: () => startMcpSignIn.mutate(), disabled: startMcpSignIn.isPending && t('The previous action is still running.') },
+      ],
+      [
+        { label: test.isPending ? t('Testing...') : t('Test'), icon: <PlugZap size={16} aria-hidden="true" />, onSelect: () => test.mutate(), disabled: test.isPending && t('The previous action is still running.') },
+        { label: t('Edit'), icon: <Pencil size={16} aria-hidden="true" />, onSelect: onEdit },
+      ],
+      [{ label: t('Delete'), icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onSelect: () => setConfirmDelete(true), disabled: remove.isPending && t('The previous action is still running.') }],
+    ],
+  })
+
   return (
-    // ONE FULL-WIDTH CARD PER CONNECTION, the details on the left and one line of icon buttons on the
+    // ONE FULL-WIDTH ROW PER CONNECTION, the details on the left and one line of icon buttons on the
     // right (the maintainer, 2026-11-02 and 11-03 - it replaced a two-column grid of cards, then two
     // rows of bordered buttons). Where the list is too narrow for both side by side (ConnectionList's
     // container, not the window) the buttons go under the details, starting where their text starts.
-    // ON A PHONE A ROW ON THE PAGE, not a card (the maintainer, 2026-11-17: "On mobile, lists should refer to this, instead
-    // of putting items into a rounded conners table"): the list draws the rules between rows.
-    <Card role="listitem" padding="none" className={phone ? 'py-4 !bg-transparent !border-0 !rounded-none !shadow-none' : 'p-4'}>
-      <ListRow
-        // On a phone its one "More" button stays beside the name, where the five icons could not.
-        className={phone ? 'py-0 flex-nowrap' : cn('flex-col items-stretch py-0', SIDE_ROW)}
-        // The service's mark leads the row, as a source's does on its card - the same mark, in the
-        // same brand ink, at the row size. The service is still named in words beside the name.
-        leading={<ProtocolMark protocol={connection.protocol} size={16} className="text-brand-legible" />}
-        title={connection.name}
-        meta={<>
-          <Caption as="span">{connection.protocolLabel}</Caption>
-          {/* Nothing is read through an MCP server by default, so it has no default to show. */}
-          {connection.isDefault && !mcp && <Badge variant="outline" size="sm" label={t('Default')} />}
-        </>}
-        // TWO LINES: where it points, then what it signs in with and what the agent may do. They
-        // were one truncated line, and the end it cut was the agent's access - the part that
-        // differs between two connections to the same server. The address wraps rather than
-        // truncating, so the whole of it is readable without a hover.
-        caption={<>
-          <p className="break-all">
-            {oauth
-              ? (connection.accountLabel
-                ? t('Signed in as {account}', { account: connection.accountLabel })
-                // Signed in, with no account name from the service: still signed in.
-                : signedIn ? t('Signed in') : t('Not signed in'))
-              : mcp?.transport === 'STDIO'
+    // A ROW ON THE PAGE AT EVERY WIDTH, never a card (the maintainer, 2026-11-17, of a phone: "lists should refer to this,
+    // instead of putting items into a rounded conners table"; 2026-12-09, everywhere: "avoid using boxes, cards"): its text on
+    // the section's edge, the list drawing the hairlines between rows.
+    <div role="listitem" className="py-4 first:pt-0 last:pb-0">
+      <div ref={menu.ref}>
+        <ListRow
+          // On a phone its one "More" button stays beside the name, where the five icons could not.
+          className={phone ? 'py-0 flex-nowrap' : cn('flex-col items-stretch py-0', SIDE_ROW)}
+          // The service's mark leads the row, as a source's does on its card - the same mark, in the
+          // same brand ink, at the row size. The service is still named in words beside the name.
+          // EVERY SERVICE BY ITS MARK, ONE SIZE (the maintainer, 2026-12-09: "The youtube avatar is too big compare to the
+          // other connector's icon"): YouTube's too - the channel is named in the line under it.
+          leading={<ProtocolMark protocol={connection.protocol} size={16} className="text-brand-legible" />}
+          title={connection.name}
+          meta={<>
+            <Caption as="span">{connection.protocolLabel}</Caption>
+            {/* Nothing is read through an MCP server by default, so it has no default to show. */}
+            {connection.isDefault && !mcp && <Badge variant="outline" size="sm" label={t('Default')} />}
+          </>}
+          // TWO LINES, THE SAME FOR EVERY SERVICE (the maintainer, 2026-12-09: "the subtitles of the connectors should also
+          // be consistent between connectors"): what it reaches - its address, or the account it signs in as - then how it
+          // signs in and what the agent may do. The address wraps rather than truncating, so the whole of it is readable.
+          caption={<>
+            <p className="break-all">
+              {mcp?.transport === 'STDIO'
                 ? <span className="font-mono">{[mcp.command, ...mcp.args].join(' ')}</span>
-                : connection.baseUrl}
-          </p>
-          {mcp ? (
-            <MetaList items={[
-              mcp.transport === 'STDIO' ? t('Local command') : mcp.transport === 'SSE' ? t('SSE') : t('Streamable HTTP'),
-              mcp.transport !== 'STDIO' && mcp.auth === 'BEARER' && (connection.secretConfigured
-                ? t('token {masked}', { masked: connection.secretMasked ?? '' })
-                : t('no token')),
-              mcp.transport !== 'STDIO' && mcp.auth === 'HEADERS'
-                && t('1 header|{count} headers', { count: mcp.headerNames.length }),
-              mcpOAuth && (mcp.signedIn ? t('signed in') : t('not signed in')),
-              mcp.transport === 'STDIO' && mcp.envNames.length > 0
-                && t('1 variable|{count} variables', { count: mcp.envNames.length }),
-              mcp.shared && t('shared with everyone'),
-              access,
-            ]} />
+                : oauth
+                  ? (accountName ?? connection.baseUrl ?? t('{service} account', { service: connection.protocolLabel }))
+                  : connection.baseUrl}
+            </p>
+            {mcp ? (
+              <MetaList items={[
+                mcp.transport === 'STDIO' ? t('Local command') : mcp.transport === 'SSE' ? t('SSE') : t('Streamable HTTP'),
+                mcp.transport !== 'STDIO' && mcp.auth === 'BEARER' && (connection.secretConfigured
+                  ? t('token {masked}', { masked: connection.secretMasked ?? '' })
+                  : t('no token')),
+                mcp.transport !== 'STDIO' && mcp.auth === 'HEADERS'
+                  && t('1 header|{count} headers', { count: mcp.headerNames.length }),
+                mcpOAuth && (mcp.signedIn ? t('signed in') : t('not signed in')),
+                mcp.transport === 'STDIO' && mcp.envNames.length > 0
+                  && t('1 variable|{count} variables', { count: mcp.envNames.length }),
+                mcp.shared && t('shared with everyone'),
+                access,
+              ]} />
+            ) : (
+              <MetaList items={[
+                // How it signs in: the sign-in's state, a token or a user name.
+                oauth && (connection.status === 'NEEDS_RECONNECT' ? t('Sign-in expired') : signedIn ? t('Signed in') : t('Not signed in')),
+                connection.authKind === 'TOKEN' && (connection.secretConfigured
+                  ? t('token {masked}', { masked: connection.secretMasked ?? '' })
+                  : t('no token')),
+                connection.authKind === 'BASIC' && (connection.username || t('no username')),
+                connection.authKind === 'BASIC' && !connection.secretConfigured && t('no password'),
+                access,
+              ]} />
+            )}
+            <Presence show={!!browserSignIn.wait}>
+              {browserSignIn.wait && (
+                <InlineNotice tone="info" className="mt-1">
+                  {/* Short: the row's text column is narrow beside its buttons. Both ways on are links. */}
+                  <span className="block">{t('Sign-in opened in your browser.')}</span>
+                  <span className="flex flex-wrap items-center gap-x-3">
+                    <ExternalLink href={browserSignIn.wait.url}>{t('Open the sign-in page again')}</ExternalLink>
+                    <Button variant="hyperlink" onClick={browserSignIn.cancel}>{t('Cancel')}</Button>
+                  </span>
+                </InlineNotice>
+              )}
+            </Presence>
+            <Presence show={!!mcpSignIn}>
+              {mcpSignIn && (
+                <InlineNotice tone="info" className="mt-1">
+                  {t('The sign-in page opened in a new window.')}{' '}
+                  <ExternalLink href={mcpSignIn.url}>{t('Open the sign-in page again')}</ExternalLink>
+                </InlineNotice>
+              )}
+            </Presence>
+            <Presence show={connection.status === 'NEEDS_RECONNECT'}>
+              <InlineNotice tone="warning" icon={AlertTriangle} className="mt-1">
+                {/* The reason is the backend's - an expired grant, a revoked consent, a changed client
+                    id - and it is what tells the user whether signing in again will help. It already says to sign in
+                    again, so it stands in for the general line rather than repeating it (the review of 2026-12-07). */}
+                {connection.statusDetail
+                  ? serverText(connection.statusDetail)
+                  : mcp ? t("Sign in again to use this server's tools.") : t("Sign in again to keep this connection's sources syncing.")}
+              </InlineNotice>
+            </Presence>
+            <Presence show={notSetUp}>
+              <Caption className="mt-1">{setupMissing}</Caption>
+            </Presence>
+            <Presence show={!!test.isSuccess}>
+              {test.isSuccess && <InlineNotice tone={test.data.ok ? 'success' : 'danger'} className="mt-1">{connectionTestMessage(test.data, t)}</InlineNotice>}
+            </Presence>
+            <Presence show={!!test.isError}>
+              <InlineNotice tone="danger" className="mt-1">{connectionError(test.error) ?? t('Could not test this connection.')}</InlineNotice>
+            </Presence>
+          </>}
+          action={phone ? (
+            // ON A PHONE ONE "MORE" MENU OF NAMED ROWS (the mobile audit, 2026-11-16): five icons named only by a tooltip
+            // that glass never shows could not be told apart.
+            menu.more
           ) : (
-            <MetaList items={[
-              connection.authKind === 'TOKEN' && (connection.secretConfigured
-                ? t('token {masked}', { masked: connection.secretMasked ?? '' })
-                : t('no token')),
-              connection.authKind === 'BASIC' && (connection.username || t('no username')),
-              connection.authKind === 'BASIC' && !connection.secretConfigured && t('no password'),
-              access,
-            ]} />
+            // ONE LINE OF ICON BUTTONS (the maintainer, 2026-11-03: "Use icon buttons only, one line"),
+            // each named by its tooltip: the sign-in actions this connection has, Test, Edit, then Delete
+            // in danger ink, set apart. Under the details while the list is narrow, starting where their
+            // text starts; beside them, on the right, once it is wide.
+            <div className={cn('flex items-center gap-1', 'pl-7', '[@container(min-width:40rem)]:pl-0')}>
+              {/* Sign in opens the service in the browser on Desktop and Home Server, and NAVIGATES on
+                  Enterprise Server - see useStartConnectionSignIn. Offered only where the deployment is
+                  set up: without Microsoft 365's app registration it turns straight round and reports
+                  `config`. Each eases in and out as the sign-in state changes. */}
+              <Presence show={oauth && !notSetUp} collapse={false}>
+                <IconButton icon={LogIn} label={signedIn ? t('Sign in again') : t('Sign in')}
+                  onClick={() => { void startSignIn(connection) }} />
+              </Presence>
+              <Presence show={oauth && signedIn} collapse={false}>
+                <IconButton icon={LogOut} label={signOut.isPending ? t('Signing out...') : t('Sign out')}
+                  onClick={() => signOut.mutate()} disabled={signOut.isPending} busy={signOut.isPending} />
+              </Presence>
+              <Presence show={mcpOAuth} collapse={false}>
+                <IconButton icon={LogIn} label={mcp?.signedIn ? t('Sign in again') : t('Sign in')}
+                  onClick={() => startMcpSignIn.mutate()} disabled={startMcpSignIn.isPending} />
+              </Presence>
+              <IconButton icon={PlugZap} label={test.isPending ? t('Testing...') : t('Test')}
+                onClick={() => test.mutate()} disabled={test.isPending} busy={test.isPending} />
+              <IconButton icon={Pencil} label={t('Edit')} onClick={onEdit} />
+              <span className="ml-2">
+                <IconButton icon={Trash2} label={t('Delete')} tone="danger"
+                  onClick={() => setConfirmDelete(true)} disabled={remove.isPending} />
+              </span>
+            </div>
           )}
-          <Presence show={!!browserSignIn.wait}>
-            {browserSignIn.wait && (
-              <InlineNotice tone="info" className="mt-1">
-                {/* Short: the row's text column is narrow beside its buttons. Both ways on are links. */}
-                <span className="block">{t('Your browser opened for the sign-in.')}</span>
-                <span className="flex flex-wrap items-center gap-x-3">
-                  <ExternalLink href={browserSignIn.wait.url}>{t('Open it again')}</ExternalLink>
-                  <Button variant="hyperlink" onClick={browserSignIn.cancel}>{t('Cancel')}</Button>
-                </span>
-              </InlineNotice>
-            )}
-          </Presence>
-          <Presence show={!!mcpSignIn}>
-            {mcpSignIn && (
-              <InlineNotice tone="info" className="mt-1">
-                {t('The sign-in opened in a new window.')}{' '}
-                <ExternalLink href={mcpSignIn.url}>{t('Open it again')}</ExternalLink>
-              </InlineNotice>
-            )}
-          </Presence>
-          <Presence show={connection.status === 'NEEDS_RECONNECT'}>
-            <InlineNotice tone="warning" icon={AlertTriangle} className="mt-1">
-              {mcp ? t('Sign in again to use its tools.') : t('Sign in again to keep its sources syncing.')}
-              {/* The reason is the backend's - an expired grant, a revoked consent, a changed client
-                  id - and it is what tells the user whether signing in again will help. */}
-              {connection.statusDetail && <span className="text-ink-caption"> {serverText(connection.statusDetail)}</span>}
-            </InlineNotice>
-          </Presence>
-          <Presence show={notSetUp}>
-            <Caption className="mt-1">{setupMissing}</Caption>
-          </Presence>
-          <Presence show={!!test.isSuccess}>
-            {test.isSuccess && <InlineNotice tone={test.data.ok ? 'success' : 'danger'} className="mt-1">{connectionTestMessage(test.data, t)}</InlineNotice>}
-          </Presence>
-          <Presence show={!!test.isError}>
-            <InlineNotice tone="danger" className="mt-1">{connectionError(test.error) ?? t('Could not test this connection.')}</InlineNotice>
-          </Presence>
-        </>}
-        action={phone ? (
-          // ON A PHONE ONE "MORE" MENU OF NAMED ROWS (the mobile audit, 2026-11-16): five icons named only by a tooltip
-          // that glass never shows could not be told apart.
-          <ActionMenu label={t('More')} groups={[
-            [
-              oauth && !notSetUp && { label: signedIn ? t('Sign in again') : t('Sign in'), icon: <LogIn size={16} />, onSelect: () => { void startSignIn(connection) } },
-              oauth && signedIn && { label: t('Sign out'), icon: <LogOut size={16} />, onSelect: () => signOut.mutate(), disabled: signOut.isPending },
-              mcpOAuth && { label: mcp?.signedIn ? t('Sign in again') : t('Sign in'), icon: <LogIn size={16} />, onSelect: () => startMcpSignIn.mutate(), disabled: startMcpSignIn.isPending },
-            ],
-            [
-              { label: test.isPending ? t('Testing...') : t('Test'), icon: <PlugZap size={16} />, onSelect: () => test.mutate(), disabled: test.isPending },
-              { label: t('Edit'), icon: <Pencil size={16} />, onSelect: onEdit },
-            ],
-            [{ label: t('Delete'), icon: <Trash2 size={16} />, danger: true, onSelect: () => setConfirmDelete(true), disabled: remove.isPending }],
-          ]} />
-        ) : (
-          // ONE LINE OF ICON BUTTONS (the maintainer, 2026-11-03: "Use icon buttons only, one line"),
-          // each named by its tooltip: the sign-in actions this connection has, Test, Edit, then Delete
-          // in danger ink, set apart. Under the details while the list is narrow, starting where their
-          // text starts; beside them, on the right, once it is wide.
-          <div className={cn('flex items-center gap-1 pl-7', '[@container(min-width:40rem)]:pl-0')}>
-            {/* Sign in opens the service in the browser on Desktop and Home Server, and NAVIGATES on
-                Enterprise Server - see useStartConnectionSignIn. Offered only where the deployment is
-                set up: without Microsoft 365's app registration it turns straight round and reports
-                `config`. Each eases in and out as the sign-in state changes. */}
-            <Presence show={oauth && !notSetUp} collapse={false}>
-              <IconButton icon={LogIn} label={signedIn ? t('Sign in again') : t('Sign in')}
-                onClick={() => { void startSignIn(connection) }} />
-            </Presence>
-            <Presence show={oauth && signedIn} collapse={false}>
-              <IconButton icon={LogOut} label={signOut.isPending ? t('Signing out...') : t('Sign out')}
-                onClick={() => signOut.mutate()} disabled={signOut.isPending} busy={signOut.isPending} />
-            </Presence>
-            <Presence show={mcpOAuth} collapse={false}>
-              <IconButton icon={LogIn} label={mcp?.signedIn ? t('Sign in again') : t('Sign in')}
-                onClick={() => startMcpSignIn.mutate()} disabled={startMcpSignIn.isPending} />
-            </Presence>
-            <IconButton icon={PlugZap} label={test.isPending ? t('Testing...') : t('Test')}
-              onClick={() => test.mutate()} disabled={test.isPending} busy={test.isPending} />
-            <IconButton icon={Pencil} label={t('Edit')} onClick={onEdit} />
-            <span className="ml-2">
-              <IconButton icon={Trash2} label={t('Delete')} tone="danger"
-                onClick={() => setConfirmDelete(true)} disabled={remove.isPending} />
-            </span>
-          </div>
-        )}
-      />
+        />
+        {menu.menu}
+      </div>
       {confirmDelete && (
         <RemoveConfirm
           name={connection.name}
@@ -327,22 +350,22 @@ function ConnectionRow({ connection, onEdit }: {
           onCancel={() => setConfirmDelete(false)}
         />
       )}
-    </Card>
+    </div>
   )
 }
 
-// THE CONNECTIONS, one full-width card under another, laid out by the width the list is given, not
+// THE CONNECTIONS, one full-width row under another, laid out by the width the list is given, not
 // the window's: the Settings window's column is narrower than the viewport by the rail and the
 // window's margins, and the same tab is drawn on a phone. The container is the wrapper - a container
 // query cannot ask the element it styles. From 40rem (about 300px of details beside Test, Edit and
-// Delete) a card's buttons sit beside its details, right-aligned; below it, under them. Written out
+// Delete) a row's buttons sit beside its details, right-aligned; below it, under them. Written out
 // whole, so Tailwind finds each class in the source.
-const SIDE_ROW = '[@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-center [@container(min-width:40rem)]:gap-6'
+const SIDE_ROW = '[@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-start [@container(min-width:40rem)]:gap-6'
 
 function ConnectionList({ children }: { children: ReactNode }) {
   return (
     <div className="[container-type:inline-size]">
-      <div role="list" className="space-y-3 [@media(max-width:639px)]:space-y-0 [@media(max-width:639px)]:divide-y divide-line/30">
+      <div role="list" className="divide-y divide-line/45">
         {children}
       </div>
     </div>
@@ -377,21 +400,22 @@ function ConnectorManagementRow({ pending, trackChange, onRequestEnable, focused
 
   return (
     <div ref={ref}>
-      <SettingsSection title={t('Sources')} gap="list">
-        <SwitchRow
-          className="py-0"
-          title={t('Add and remove sources')}
-          caption={t('Let the agent add and remove sources.')}
-          checked={checked}
-          onChange={v => {
-            if (v) {
-              onRequestEnable({ field: 'connector-management', label: t('Connector Management') })
-            } else {
-              trackChange('connector-tools', 'connector-management', 'false')
-            }
-          }}
-        />
-      </SettingsSection>
+      {/* A SETTING ON ITS OWN IS A ROW, NOT A GROUP (the add-ons' grammar, 2026-12-12): its title at the left, what it lets
+          the agent do as the title's tooltip, the switch at the row's far right. It was a section whose heading was the
+          switch's title. */}
+      <SwitchRow
+        className="py-0"
+        title={t('Add and remove sources')}
+        caption={t('Let the agent add and remove sources.')}
+        checked={checked}
+        onChange={v => {
+          if (v) {
+            onRequestEnable({ field: 'connector-management', label: t('Connector management'), title: t('Let the agent add and remove sources') })
+          } else {
+            trackChange('connector-tools', 'connector-management', 'false')
+          }
+        }}
+      />
     </div>
   )
 }
@@ -474,7 +498,7 @@ export function ConnectorsTab({ trackChange, pending, focusKey }: {
             title={t('No connections yet.')}
             action={<Button onClick={openNew}><Plus size={14} />{t('Add connection')}</Button>}
           >
-            {t('Sources read through a connection. Add the one you have an account on.')}
+            {t('Sources sync through a connection. Add a connection for each service you have an account on.')}
           </EmptyState>
         ) : (
           // Twenty a page (LIST_PAGE_SIZE), in the browser: the pickers read every connection.
@@ -508,6 +532,7 @@ export function ConnectorsTab({ trackChange, pending, focusKey }: {
       {consent && (
         <WriteToolConsentModal
           connectorLabel={consent.label}
+          title={consent.title}
           onAccept={() => {
             trackChange('connector-tools', consent.field, 'true')
             setConsent(null)

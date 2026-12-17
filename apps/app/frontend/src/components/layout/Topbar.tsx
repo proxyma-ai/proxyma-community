@@ -32,7 +32,7 @@ export function Topbar() {
       // proportions (29px beside 20px, `.site-lockup` at its 36px row). It was the mark alone on the bar's darker glass.
       className="border-b-0 !bg-transparent ![backdrop-filter:none] ![-webkit-backdrop-filter:none]"
       brand={(
-        <NavLink to="/" className={cn(BRAND_LINK, '[&_.font-brand]:text-[20px] [&_.font-brand]:leading-[1.4]')} aria-label={t('Home')}>
+        <NavLink to="/" className={cn(BRAND_LINK, '[&_.font-brand]:text-wordmark')} aria-label={t('Home')}>
           {/* Its mark turns as every mark does: the kit's `.mark-turn`, which Logo applies. */}
           <Logo size={29} />
         </NavLink>

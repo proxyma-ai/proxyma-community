@@ -17,7 +17,7 @@ import { TEXT } from './typeScale'
 export type CalloutTone = 'neutral' | 'info' | 'warning' | 'danger' | 'success'
 
 const TONE: Record<CalloutTone, { box: string; ink: string; icon: ComponentType<{ size?: number | string; className?: string }> }> = {
-  neutral: { box: 'bg-surface-alt border-line/60', ink: 'text-ink-caption', icon: Info },
+  neutral: { box: 'bg-lift border-line/60', ink: 'text-ink-caption', icon: Info },
   info: { box: 'surface-card border-brand-solid/40', ink: 'text-brand-legible', icon: Info },
   warning: { box: 'bg-warning/[0.07] border-warning/35', ink: 'text-warning', icon: AlertTriangle },
   danger: { box: 'bg-danger/5 border-danger/30', ink: 'text-danger', icon: XCircle },
@@ -30,7 +30,7 @@ const TONE: Record<CalloutTone, { box: string; ink: string; icon: ComponentType<
  * Settings alone; the docs had a third shape with a left rule. One now: `rounded-lg border px-4
  * py-3`, a 7% tint of the tone with its border at a third - except `info`, the brand's, which is the
  * neutral surface with a brand border (the brand is never a tinted background, since 2026-10-28) -
- * a 16px glyph in the tone, the title the type scale's label (14/500) and the body 14/20 secondary. `icon={null}` drops the glyph.
+ * a 16px glyph in the tone, the title the type scale's label (13/500) and the body 13/18 secondary. `icon={null}` drops the glyph.
  *
  * The docs' `.note`/`.warn` (proxyma-primitives.css, `.prose-doc`) are this same box for HTML that
  * cannot render a component.
@@ -64,7 +64,8 @@ export function Callout({ tone = 'neutral', title, children, actions, icon, clas
 
 /**
  * THE STRIP ABOVE A PAGE - the guest, sandbox, maintenance, license and restart banners. A
- * full-width band in the tone's tint with a hairline under it, the text left, the action after it
+ * full-width band in the tone's tint with a NEUTRAL hairline under it (a rule in the tone's color on
+ * that one edge read as an accent strip - the house rule, 2026-12-06), the text left, the action after it
  * on the left below `sm` (nothing to tap sits in the middle of a phone), and a dismiss at the
  * far right when it can be dismissed.
  */
@@ -85,7 +86,7 @@ export function Banner({ tone = 'info', title, children, action, onDismiss, dism
   const t = TONE[tone]
   const Icon = icon === null ? null : (icon ?? t.icon)
   return (
-    <div role="status" className={cn('relative w-full border-b px-4 sm:px-6 py-2 text-xs animate-fade-in', t.box, 'border-x-0 border-t-0', className)}>
+    <div role="status" className={cn('relative w-full border-b px-4 sm:px-6 py-2 text-xs animate-fade-in', t.box, 'border-x-0 border-t-0 border-line', className)}>
       <div className={cn('flex flex-col sm:flex-row sm:items-center sm:justify-center gap-x-3 gap-y-1', onDismiss && 'pr-8')}>
         <span className="flex items-start gap-2 text-ink-secondary">
           {Icon && <Icon size={14} className={cn('shrink-0 mt-0.5', t.ink)} aria-hidden="true" />}

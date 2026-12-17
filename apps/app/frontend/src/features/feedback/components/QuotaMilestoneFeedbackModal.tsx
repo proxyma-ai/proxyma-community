@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, DialogBody, DialogFooter, DialogHeader, TEXT, Textarea } from '@/components/ui/kit'
+import { Button, DialogBody, DialogFooter, DialogHeader, OptionalLabel, TEXT, Textarea } from '@/components/ui/kit'
 import { useToastStore } from '@/store/toastStore'
 import { useThemeStore } from '@/store/themeStore'
 import { useSubmitFeedback } from '../hooks/useSubmitFeedback'
@@ -60,13 +60,13 @@ export function QuotaMilestoneFeedbackModal({ onDismiss, onNeverShowAgain, onSub
         onSuccess: response => {
           // Stored is not sent - the survey stays open so it can be sent again (FeedbackModal).
           if (submittedOutcome(response.delivery) === 'notSent') {
-            addToast(t('Your feedback could not be sent to Proxyma. Please try again later.'), 'warning')
+            addToast(t('Could not send your feedback to Proxyma. Try again later.'), 'warning')
             return
           }
-          addToast(t('Thanks for your feedback!'), 'success')
+          addToast(t('Thanks for your feedback.'), 'success')
           onSubmitted()
         },
-        onError: () => addToast(t('Failed to send feedback. Please try again.'), 'danger'),
+        onError: () => addToast(t('Could not send feedback. Try again.'), 'danger'),
       },
     )
   }
@@ -82,7 +82,7 @@ export function QuotaMilestoneFeedbackModal({ onDismiss, onNeverShowAgain, onSub
       ariaLabel={title}
     >
       {/* A long sentence for a title, so it wraps rather than truncating as a one-line name would. */}
-      <DialogHeader title={title} wrapTitle />
+      <DialogHeader title={title} subtitle={t('Five quick ratings, plus any comments.')} wrapTitle />
 
       <DialogBody className="space-y-4">
         {QUOTA_MILESTONE_QUESTIONS.map(({ id, label }) => (
@@ -101,8 +101,8 @@ export function QuotaMilestoneFeedbackModal({ onDismiss, onNeverShowAgain, onSub
         <Textarea
           value={comment}
           onChange={e => setComment(e.target.value)}
-          placeholder={t('Additional comments (optional)')}
-          aria-label={t('Additional comments (optional)')}
+          // Optional the kit's way: a dimmed word after the field's name, not "(optional)" in its placeholder.
+          label={<OptionalLabel word={t('optional')}>{t('Anything else')}</OptionalLabel>}
           rows={3}
           hint={commentLength === null ? undefined
             : t('{count} of {max} characters', { count: commentLength.toLocaleString(), max: MAX_COMMENT_CHARS.toLocaleString() })}
@@ -116,12 +116,12 @@ export function QuotaMilestoneFeedbackModal({ onDismiss, onNeverShowAgain, onSub
       <DialogFooter
         start={(
           <Button variant="quiet" onClick={onNeverShowAgain} disabled={submitFeedback.isPending}>
-            {t('Never show again')}
+            {t("Don't show again")}
           </Button>
         )}
       >
         <Button variant="primary" onClick={handleSubmit} loading={submitFeedback.isPending}>
-          {submitFeedback.isPending ? t('Sending...') : t('Submit')}
+          {submitFeedback.isPending ? t('Sending...') : t('Send feedback')}
         </Button>
       </DialogFooter>
     </ModalShell>

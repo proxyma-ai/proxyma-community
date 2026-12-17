@@ -8,12 +8,13 @@ import {
 } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import { useTranslation } from '@/i18n'
-import { Caption, MenuEmpty, MenuGroup, MenuRow, Popover, Readout, Tooltip, chipClass, type GlyphComponent } from '@/components/ui/kit'
+import { Caption, MenuEmpty, MenuGroup, MenuRow, Popover, Readout, chipClass, type GlyphComponent } from '@/components/ui/kit'
 import { mentionIcon } from '../utils/mentionStyle'
 import { useMentionSuggestions } from '../hooks/useMentionSuggestions'
 import { editionMentionNamed, matchEditionMentions } from '../utils/editionMentions'
 import { useEditionMentions } from '@edition'
 import type { EditionMention } from '@/edition/types'
+import { pastedFiles } from '../utils/pastedFiles'
 import { tokenizeMentionText } from '../utils/tokenizeMentionText'
 import { skillsApi } from '@/features/settings/services/skillsApi'
 import { workflowsApi } from '@/features/settings/services/workflowsApi'
@@ -227,6 +228,10 @@ interface Props {
   onMentionsChange: (mentions: string[]) => void
   skillMentions: string[]
   onSkillMentionsChange: (names: string[]) => void
+  /** "@" and "/" offer nothing and are characters like any other (ChatPanel's `plainMessages`). */
+  plainMessages?: boolean
+  /** Files on the clipboard, attached rather than typed - a screenshot above all. */
+  onPasteFiles?: (files: File[]) => void
 }
 
 // contentEditable-based replacement for a plain <textarea> - only a contentEditable region can mix
@@ -240,7 +245,7 @@ interface Props {
 // change - this component only changes how that string is *edited*, not what it *is*.
 export function MentionRichInput({
   value, onChange, onSend, placeholder, autoFocus, streaming, mentions, onMentionsChange,
-  skillMentions, onSkillMentionsChange,
+  skillMentions, onSkillMentionsChange, plainMessages = false, onPasteFiles,
 }: Props) {
   const { t } = useTranslation()
   const editorRef = useRef<HTMLDivElement>(null)
@@ -272,11 +277,11 @@ export function MentionRichInput({
   const editionSuggestions = pending?.trigger === '@' ? matchEditionMentions(editionMentions, pending.query) : []
   // Skills and workflows are both small, per-user lists (unlike the document-connector search
   // above, which hits the server per keystroke) - fetched once each and filtered client-side.
-  const { data: skills = [] } = useQuery({ queryKey: keys.chatSkills(), queryFn: skillsApi.list })
+  const { data: skills = [] } = useQuery({ queryKey: keys.chatSkills(), queryFn: skillsApi.list, enabled: !plainMessages })
   // Not fetched at all while workflows are hidden: `enabled` false rather than filtering the
   // result, so the composer makes no call to an endpoint that is not mounted.
   const { data: workflows = [] } = useQuery({
-    queryKey: keys.chatWorkflows(), queryFn: workflowsApi.list, enabled: FEATURES.workflows,
+    queryKey: keys.chatWorkflows(), queryFn: workflowsApi.list, enabled: FEATURES.workflows && !plainMessages,
   })
   // ONE namespace, two kinds of thing behind it. Two namespaces is already the right number - "@"
   // is a thing to read, "/" is a thing to run - and a workflow is plainly a thing to run, so it
@@ -350,8 +355,24 @@ export function MentionRichInput({
   // form, the agents map, a tool call's detail, a preview), focus jumped behind the scrim, typing
   // went into the hidden composer and the dialog's Tab trap stopped holding. Not on a touch screen
   // either, where a focus raises the on-screen keyboard at the end of every turn.
+  //
+  // NOR ON MOUNT UNDER A DIALOG THAT IS ALREADY UP (the 2026-12-09 UX audit): the page mounts after
+  // the legal gate, "What's new" or the walkthrough's welcome has opened, the editor took focus from
+  // it, and Tab then walked the seven controls of the hidden page before it reached the gate's
+  // checkbox. The editor waits for the dialog to go and takes focus then, if nothing else has it.
   useEffect(() => {
-    if (autoFocus) editorRef.current?.focus()
+    if (!autoFocus) return
+    const dialogUp = () => !!document.querySelector('[data-dialog-panel]')
+    if (!dialogUp()) { editorRef.current?.focus(); return }
+    const observer = new MutationObserver(() => {
+      if (dialogUp()) return
+      observer.disconnect()
+      try { if (window.matchMedia('(pointer: coarse)').matches) return } catch { /* no matchMedia: a desktop */ }
+      const active = document.activeElement
+      if (!active || active === document.body) editorRef.current?.focus()
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
   }, [autoFocus])
   const wasStreaming = useRef(streaming)
   useEffect(() => {
@@ -489,7 +510,7 @@ export function MentionRichInput({
   function handleInput() {
     handleContentChanged()
     const container = editorRef.current
-    const info = container ? getCaretMentionQuery(container) : null
+    const info = container && !plainMessages ? getCaretMentionQuery(container) : null
     setPending(info ? { trigger: info.trigger, query: info.query } : null)
   }
 
@@ -534,7 +555,13 @@ export function MentionRichInput({
     // HTML either) and avoids pasted bold/links/divs from e.g. Confluence/Word corrupting the
     // flat text/chip/<br> structure serialize() assumes.
     e.preventDefault()
-    document.execCommand('insertText', false, e.clipboardData.getData('text/plain'))
+    const text = e.clipboardData.getData('text/plain')
+    const files = pastedFiles(Array.from(e.clipboardData.files), text, new Date())
+    if (files.length > 0 && onPasteFiles) {
+      onPasteFiles(files)
+      return
+    }
+    document.execCommand('insertText', false, text)
   }
 
   // A row takes its press on mousedown's DEFAULT being refused (the wrapper below): the editor
@@ -579,7 +606,7 @@ export function MentionRichInput({
             aria-label={placeholder}
             // A multi-line text box that suggests as it is typed into (ARIA's textbox takes both of
             // these; a combobox is single-line by definition).
-            aria-autocomplete="list"
+            aria-autocomplete={plainMessages ? undefined : 'list'}
             aria-activedescendant={pending !== null && suggestionCount > 0 ? optionId(activeIndex) : undefined}
             onInput={handleInput}
             onKeyDown={handleKeyDown}
@@ -617,29 +644,33 @@ export function MentionRichInput({
                 slashSuggestions.length === 0 ? (
                   <MenuEmpty>{t('No matching skills or workflows')}</MenuEmpty>
                 ) : slashSuggestions.map((item, i) => (
-                  <Tooltip key={`${item.kind}:${item.id}`} label={item.shortDescription || item.name} fullWidth>
-                    {/* The icon is the badge. A workflow's step count sits opposite it, which says
-                        the one thing a skill can never say - how many turns picking this will cost -
-                        and does it before the reader commits rather than after the third row appears. */}
-                    <MenuRow
-                      role="option"
-                      tone={i === activeIndex ? 'active' : 'default'}
-                      icon={item.kind === 'workflow' ? <ListChecks /> : <FileText />}
-                      title={item.name}
-                      trailing={item.kind === 'workflow' ? (
-                        <Readout tone="disabled" className="shrink-0 text-xs animate-fade-in">
-                          {t('{count} step|{count} steps', { count: item.stepCount ?? 0 })}
-                        </Readout>
-                      ) : undefined}
-                      onSelect={() => selectSlashItem(item)}
-                    />
-                  </Tooltip>
+                  // The icon is the badge. A workflow's step count sits opposite it, which says the one
+                  // thing a skill can never say - how many turns picking this will cost - and does it
+                  // before the reader commits rather than after the third row appears. Under the name,
+                  // what it is for (the UI review, 2026-12-06: names alone, "Connector Management", did
+                  // not help pick), two lines at most.
+                  <MenuRow
+                    key={`${item.kind}:${item.id}`}
+                    role="option"
+                    tone={i === activeIndex ? 'active' : 'default'}
+                    icon={item.kind === 'workflow' ? <ListChecks /> : <FileText />}
+                    title={item.name}
+                    description={item.shortDescription
+                      ? <span className="line-clamp-2">{item.shortDescription}</span>
+                      : undefined}
+                    trailing={item.kind === 'workflow' ? (
+                      <Readout tone="disabled" className="shrink-0 text-xs animate-fade-in">
+                        {t('{count} step|{count} steps', { count: item.stepCount ?? 0 })}
+                      </Readout>
+                    ) : undefined}
+                    onSelect={() => selectSlashItem(item)}
+                  />
                 ))
               )}
             </MenuGroup>
           )}
           {pending?.trigger === '@' && editionSuggestions.length > 0 && (
-            <MenuGroup label={t('Project leads')} className="animate-fade-in">
+            <MenuGroup label={t('Project leads')} caption={t('Ask the lead of a project from this chat.')} className="animate-fade-in">
               {editionSuggestions.map((m, i) => {
                 const Icon = m.icon
                 const index = docSuggestions.length + i

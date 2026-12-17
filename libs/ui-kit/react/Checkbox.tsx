@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { ChoiceMark } from './RadioGroup'
 import { cn } from './cn'
 import { TEXT } from './typeScale'
@@ -26,6 +26,8 @@ interface Props {
   describedBy?: string
   /** Marks the box as the reason a form cannot go on; pair it with `describedBy`. */
   invalid?: boolean
+  /** WHY it cannot be changed now, translated: said under its label while it is disabled, and read as its description. */
+  disabledReason?: ReactNode
   className?: string
 }
 
@@ -42,8 +44,10 @@ interface Props {
  * The label is 13/400 - the type scale's `option` - so a choice reads the same size wherever it is
  * offered, beside a radio or alone.
  */
-export function Checkbox({ checked, indeterminate = false, onChange, disabled, children, hint, shake, ariaLabel, describedBy, invalid, className }: Props) {
+export function Checkbox({ checked, indeterminate = false, onChange, disabled, children, hint, shake, ariaLabel, describedBy, invalid, disabledReason, className }: Props) {
   const input = useRef<HTMLInputElement>(null)
+  const reasonId = useId()
+  const why = disabled && disabledReason != null ? disabledReason : null
   // The native box's own third state, so a screen reader hears "mixed".
   useEffect(() => { if (input.current) input.current.indeterminate = indeterminate && !checked }, [indeterminate, checked])
   return (
@@ -52,7 +56,10 @@ export function Checkbox({ checked, indeterminate = false, onChange, disabled, c
         // relative: the hidden native input is absolute, and is placed in THIS box. Without it the
         // input was placed in the nearest positioned ancestor - a dialog's panel - so it escaped a
         // scrolling list's clip and made the whole dialog scroll (2026-10-30, the skill dialog).
-        'relative inline-flex items-start gap-2 group touch:min-h-tap',
+        // ONE A LINE (the maintainer, 2026-10-31: "Never show them inline"): a block-level box as wide as its words, so
+        // checkboxes stacked in a `space-y-*` list stand one under another rather than running on as words do -
+        // callers wrote `className="flex"` on each to get that. In a flex row it is a flex item as before.
+        'relative flex w-fit max-w-full items-start gap-2 group touch:min-h-tap',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         shake && 'animate-shake',
         className,
@@ -64,7 +71,7 @@ export function Checkbox({ checked, indeterminate = false, onChange, disabled, c
         checked={checked}
         disabled={disabled}
         aria-label={ariaLabel}
-        aria-describedby={describedBy}
+        aria-describedby={[describedBy, why != null ? reasonId : null].filter(Boolean).join(' ') || undefined}
         aria-invalid={invalid || undefined}
         onChange={e => onChange(e.target.checked)}
         className="sr-only peer"
@@ -75,10 +82,11 @@ export function Checkbox({ checked, indeterminate = false, onChange, disabled, c
         multi
         className="mt-0.5 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-solid peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-canvas"
       />
-      {(children != null || hint != null) && (
+      {(children != null || hint != null || why != null) && (
         <span className="min-w-0">
           {children != null && <span className={cn('block', TEXT.option)}>{children}</span>}
           {hint != null && <span className={cn('block mt-1 max-w-[60ch]', TEXT.caption)}>{hint}</span>}
+          {why != null && <span id={reasonId} className={cn('block mt-1 max-w-[60ch]', TEXT.caption)}>{why}</span>}
         </span>
       )}
     </label>

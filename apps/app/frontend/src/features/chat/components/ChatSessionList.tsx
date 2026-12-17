@@ -3,8 +3,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Trash2, Pin, PinOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
-  ConfirmDialog, EmptyState, FadeSwap, HoverActions, IconButton, List, ListRow, ListRowSkeleton, MetaList, Presence, Readout, StatusDot, TEXT, Tooltip,
-  cn, pageCount, usePageFor,
+  ConfirmDialog, EmptyState, FadeSwap, HoverActions, List, ListRow, ListRowSkeleton, MetaList, Presence, Readout, StatusDot, TEXT, Tooltip,
+  cn, pageCount, useContextMenu, usePageFor,
 } from '@/components/ui/kit'
 import { ListPager } from '@/components/ui/ListPager'
 import { keys } from '@/services/queryKeys'
@@ -68,12 +68,12 @@ export function ChatSessionList({ activeId, onSelect, emptyAction, source = CHAT
       void qc.invalidateQueries({ queryKey: keys.conversations() })
       onDeleted?.(id)
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to delete conversation'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not delete conversation'), e), 'danger'),
   })
   const pin = useMutation({
     mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) => chatApi.setPinned(id, pinned),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.conversations() }),
-    onError: (e: unknown) => addToast(withReason(t('Failed to update pin'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not update pin'), e), 'danger'),
   })
   // THE CONFIRMATION EVERY DELETE OPENS (the UI review, 2026-10-28): it was inline, Cancel and
   // Delete in place of the row's actions - one idea, two components.
@@ -114,66 +114,46 @@ export function ChatSessionList({ activeId, onSelect, emptyAction, source = CHAT
             <List className="px-2 sm:px-4">
               {conversations.map((c: Conversation) => {
                 const deleting = del.isPending && del.variables === c.id
-                const pinLabel = c.pinned
-                  ? t('Unpin. Deleted after 7 days without use')
-                  : t('Pin to keep it')
+                // A plain div round the row, for the right-click menu's ref: the List's hairlines are drawn
+                // between its children.
                 return (
-                  <ListRow
-                    key={c.id}
-                    selected={activeId === c.id}
-                    onClick={() => onSelect(c.id)}
-                    inset
-                    // ONE LINE, the whole title a tooltip away (the UI review: two-line titles
-                    // made every row a different height).
-                    titleClamp={1}
-                    leading={isWorking(c.id) ? <StatusDot label={t('Still working')} /> : undefined}
-                    title={<Tooltip label={conversationTitle(c, t)} className="block min-w-0"><span className="block truncate">{conversationTitle(c, t)}</span></Tooltip>}
-                    // The facts UNDER the title, as every list row's meta line (maintainer, 2026-10-06):
-                    // they sat at the right of the title, squeezing it, and said only the time. The
-                    // pin mark leads, then when it was last active, then how many messages the person
-                    // sent - `messageCount` counts their own messages, one per exchange, never the
-                    // assistant's replies or the hidden rows a skill or condensation stores.
-                    caption={(
-                      <span className="flex items-center gap-2 min-w-0">
-                        {/* Fades in and out as the conversation is pinned and unpinned. */}
-                        <Presence show={!!c.pinned} collapse={false} className="shrink-0 flex">
-                          <Pin size={12} className="text-brand-accent-legible fill-current" aria-hidden="true" />
-                          <span className="sr-only">{t('Pinned')}</span>
-                        </Presence>
-                        <MetaList
-                          className={cn(TEXT.caption, 'truncate')}
-                          items={[
-                            <Readout key="when">{formatRelativeTime(c.updatedAt, { compact: true, t })}</Readout>,
-                            <Readout key="count">{t('{count} message|{count} messages', { count: c.messageCount })}</Readout>,
-                          ]}
-                        />
-                      </span>
+                  <SessionRow key={c.id} conversation={c} pinBusy={pin.isPending && pin.variables?.id === c.id} deleting={deleting}
+                    onPin={() => pin.mutate({ id: c.id, pinned: !c.pinned })} onDelete={() => setConfirming(c)}>
+                    {more => (
+                    <ListRow
+                      selected={activeId === c.id}
+                      onClick={() => onSelect(c.id)}
+                      inset
+                      // ONE LINE, the whole title a tooltip away (the UI review: two-line titles
+                      // made every row a different height).
+                      titleClamp={1}
+                      leading={isWorking(c.id) ? <StatusDot label={t('Running')} /> : undefined}
+                      title={<Tooltip label={conversationTitle(c, t)} className="block min-w-0"><span className="block truncate">{conversationTitle(c, t)}</span></Tooltip>}
+                      // The facts UNDER the title, as every list row's meta line (maintainer, 2026-10-06):
+                      // they sat at the right of the title, squeezing it, and said only the time. The
+                      // pin mark leads, then when it was last active, then how many messages the person
+                      // sent - `messageCount` counts their own messages, one per exchange, never the
+                      // assistant's replies or the hidden rows a skill or condensation stores.
+                      caption={(
+                        <span className="flex items-center gap-2 min-w-0">
+                          {/* Fades in and out as the conversation is pinned and unpinned. */}
+                          <Presence show={!!c.pinned} collapse={false} className="shrink-0 flex">
+                            <Pin size={12} className="text-brand-accent-legible fill-current" aria-hidden="true" />
+                            <span className="sr-only">{t('Pinned')}</span>
+                          </Presence>
+                          <MetaList
+                            className={cn(TEXT.caption, 'truncate')}
+                            items={[
+                              <Readout key="when">{formatRelativeTime(c.updatedAt, { compact: true, t })}</Readout>,
+                              <Readout key="count">{t('{count} message|{count} messages', { count: c.messageCount })}</Readout>,
+                            ]}
+                          />
+                        </span>
+                      )}
+                      action={<HoverActions>{more}</HoverActions>}
+                    />
                     )}
-                    action={(
-                      <HoverActions>
-                        {/* Spells out the retention rule at the exact control that governs it -
-                            pinning is the ONLY thing that exempts a conversation from
-                            ConversationRetentionSweep's 7-day idle deletion, so a bare "Pin"
-                            tooltip hides the one consequence that actually matters. */}
-                        <IconButton
-                          size="sm"
-                          icon={c.pinned ? PinOff : Pin}
-                          label={c.pinned ? t('Unpin') : t('Pin')}
-                          tooltip={pinLabel}
-                          onClick={() => pin.mutate({ id: c.id, pinned: !c.pinned })}
-                          busy={pin.isPending && pin.variables?.id === c.id}
-                        />
-                        <IconButton
-                          size="sm"
-                          tone="danger"
-                          icon={Trash2}
-                          label={t('Delete')}
-                          onClick={() => setConfirming(c)}
-                          disabled={deleting}
-                        />
-                      </HoverActions>
-                    )}
-                  />
+                  </SessionRow>
                 )
               })}
             </List>
@@ -194,7 +174,7 @@ export function ChatSessionList({ activeId, onSelect, emptyAction, source = CHAT
           title={t('Delete conversation')}
           description={t('You are about to {verb}:', { verb: t('delete') })}
           subject={conversationTitle(confirming, t)}
-          consequences={[t('The conversation is deleted. This cannot be undone.')]}
+          consequences={[t('The conversation will be permanently deleted.')]}
           confirmLabel={t('Delete')}
           cancelLabel={t('Cancel')}
           pendingLabel={t('Deleting...')}
@@ -205,4 +185,28 @@ export function ChatSessionList({ activeId, onSelect, emptyAction, source = CHAT
       )}
     </div>
   )
+}
+
+/**
+ * One conversation of the history: a click opens it; Pin and Delete are its right-click menu, with the "..." twin on
+ * hover (the maintainer, 2026-12-04: "We should try to use it as much as possible to simplify the UI"). Pin says what
+ * it does - pinning is the ONLY thing that exempts a conversation from ConversationRetentionSweep's 7-day idle deletion.
+ */
+function SessionRow({ conversation: c, pinBusy, deleting, onPin, onDelete, children }: {
+  conversation: Conversation
+  pinBusy: boolean
+  deleting: boolean
+  onPin: () => void
+  onDelete: () => void
+  children: (more: ReactNode) => ReactNode
+}) {
+  const { t } = useTranslation()
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: conversationTitle(c, t) }),
+    groups: [
+      [{ label: c.pinned ? t('Unpin') : t('Pin to keep the conversation'), icon: c.pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />, onSelect: onPin, disabled: pinBusy && t('The previous action is still running.') }],
+      [{ label: t('Delete'), icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onSelect: onDelete, disabled: deleting && t('The previous action is still running.') }],
+    ],
+  })
+  return <div ref={menu.ref}>{children(menu.more)}{menu.menu}</div>
 }

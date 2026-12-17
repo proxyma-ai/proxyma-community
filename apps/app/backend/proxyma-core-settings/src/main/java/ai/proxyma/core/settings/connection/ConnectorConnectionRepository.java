@@ -32,6 +32,12 @@ public interface ConnectorConnectionRepository extends JpaRepository<ConnectorCo
     /** Every connection of a service still under one name - a YouTube connection waiting for its channel's (ConnectionNaming). */
     List<ConnectorConnection> findByProtocolAndName(ConnectionProtocol protocol, String name);
 
+    /**
+     * Every signed-in connection of a service that does not know whose account it signs in as yet - a YouTube connection
+     * signed in before its row was drawn as its channel, or whose read after the sign-in failed (ConnectionNaming).
+     */
+    List<ConnectorConnection> findByProtocolAndStatusAndAccountIdIsNull(ConnectionProtocol protocol, ConnectionStatus status);
+
     Optional<ConnectorConnection> findByIdAndOwnerId(UUID id, String ownerId);
 
     /** Account deletion. */

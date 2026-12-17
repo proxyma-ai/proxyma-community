@@ -29,6 +29,17 @@ export function lastSettled(messages: ChatMessage[]): { index: number; message: 
   return index < 0 ? undefined : { index, message: messages[index] }
 }
 
+/**
+ * The answer the person's Stop cut short, marked so the thread can say so: the last message of the
+ * thread proper when it is an answer with text. Nothing is marked - and nothing added - where Stop
+ * came before a word was written, or the turn ended on an error or a notice of its own.
+ */
+export function markStopped(messages: ChatMessage[]): ChatMessage[] {
+  const last = lastSettled(messages)
+  if (!last || last.message.role !== 'assistant' || !last.message.content || last.message.error || last.message.guardrail) return messages
+  return replaceAt(messages, last.index, { ...last.message, stopped: true })
+}
+
 function replaceAt(messages: ChatMessage[], index: number, message: ChatMessage): ChatMessage[] {
   return messages.map((m, i) => (i === index ? message : m))
 }

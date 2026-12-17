@@ -358,9 +358,8 @@ public class DefaultLlmGateway implements LlmGateway {
             // embed leaves the candidates in the order retrieval gave them, and says what to
             // change.
             throw new IllegalStateException("The reranking model '" + settings.getModel() + "' on '"
-                    + provider.name() + "' did not return embeddings (" + e.getMessage() + "). If that "
-                    + "provider has a /v1/rerank endpoint, turn on \"Serves /v1/rerank\" for it in "
-                    + "Settings > AI Providers; otherwise choose a chat or embedding model for reranking.", e);
+                    + provider.name() + "' did not return embeddings (" + e.getMessage() + "); if that provider has a /v1/rerank endpoint, turn on \"Serves /v1/rerank\" for the provider in "
+                            + "Settings > AI Providers, otherwise choose a chat or embedding model for reranking.", e);
         }
     }
 

@@ -35,10 +35,37 @@ export function apiErrorText(e: unknown): string | null {
   return null
 }
 
-/** `what`, followed by the server's reason when it gave one: "Could not save: <reason>". */
+/**
+ * WHAT TO DO ABOUT A REFUSAL, AS A CODE (WRD-10, the maintainer, 2026-12-16: the reason in one sentence, the action a text
+ * button beside it): a refusal the page can act on carries `action` - RESUME_PROJECT, STOP_PROCESSING - next to its
+ * sentence. The page names the button in its own words and does the act; a code it does not know is no button.
+ */
+export function apiErrorAction(e: unknown): string | null {
+  if (!(e instanceof AxiosError)) return null
+  const data = e.response?.data as Record<string, unknown> | undefined
+  const action = data && typeof data === 'object' ? data.action : undefined
+  return typeof action === 'string' && /^[A-Z_]+$/.test(action) ? action : null
+}
+
+/** `what`, followed by the server's reason when it gave one: "Could not save: <reason>" - or, with no answer at all, that. */
 export function withReason(what: string, e: unknown): string {
-  const reason = apiErrorText(e)
+  const reason = apiErrorText(e) ?? unanswered(e)
   return reason ? `${what}: ${reason}` : what
+}
+
+// This module is no component: a sentence of its own is looked up in the page's catalog as a server's is (serverText),
+// under the name the catalog check reads.
+const t = (source: string) => serverText(source)
+
+/**
+ * NO ANSWER AT ALL, SAID AS SUCH (the maintainer, 2026-12-07, a song the New song dialog "Could not add" with nothing
+ * after it: Proxyma had quit to be replaced by a new build while the files were sent). A request that never got a reply -
+ * Proxyma stopped or starting again, or the connection dropped - had no reason to give; a request the page itself called
+ * off is not one.
+ */
+function unanswered(e: unknown): string | null {
+  if (!(e instanceof AxiosError) || e.response || e.code === AxiosError.ERR_CANCELED) return null
+  return t('Proxyma did not respond. If Proxyma is restarting, try again in a moment.')
 }
 
 /** The server answered 404: the thing asked about is no longer there to answer. */

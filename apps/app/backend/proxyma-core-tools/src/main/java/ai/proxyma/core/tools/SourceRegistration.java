@@ -67,8 +67,8 @@ public final class SourceRegistration {
                     + ". getConnectorStatus lists them with their ids.");
         }
         if (!types.contains(source.getConnectorType())) {
-            return Map.of("success", false, "error", "Source " + id + " is not a " + label + " - it is a "
-                    + source.getConnectorType().wireName() + " source. Nothing was removed.");
+            return Map.of("success", false, "error", "Nothing was removed: source " + id + " is not a " + label + " but a "
+                    + source.getConnectorType().wireName() + " source.");
         }
         if (source.isDeleting()) {
             return Map.of("success", true, "message", "Already being removed.", idKey, id.toString());
@@ -77,7 +77,7 @@ public final class SourceRegistration {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("success", true);
         out.put("message", "Removal started: " + label + " '" + source.getName()
-                + "' is being unregistered and its search data deleted in the background.");
+                + "' is being unregistered, and the source's search data is being deleted in the background.");
         out.put(idKey, id.toString());
         return out;
     }

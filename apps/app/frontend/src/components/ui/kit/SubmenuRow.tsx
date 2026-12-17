@@ -198,11 +198,17 @@ export function SubmenuRow<K extends string>({
         aria-label={`${title}: ${valueText}`}
         className={cn(className ?? menuRow(), 'justify-between')}
       >
-        <span className="flex items-center gap-2">
+        {/* WHAT IT SETS, THEN WHAT IT IS (the UI review, 2026-12-06: the phone's More menu read "Dark / Flat / Teal",
+            saying nothing about what each sets): the setting's name, and its value at the right in caption ink - as the
+            sidebar's preference rows draw it. */}
+        <span className="flex min-w-0 items-center gap-2">
           {icon}
-          <span lang={valueLang}>{value}</span>
+          <span className="truncate">{title}</span>
         </span>
-        <ChevronRight size={14} className="shrink-0" aria-hidden="true" />
+        <span className="ml-auto flex min-w-0 shrink items-center gap-1.5 pl-3 text-xs text-ink-caption">
+          <span lang={valueLang} className="truncate">{value}</span>
+          <ChevronRight size={14} className="shrink-0" aria-hidden="true" />
+        </span>
       </button>
 
       {mounted && createPortal(

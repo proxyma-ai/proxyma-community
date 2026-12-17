@@ -59,8 +59,8 @@ export function GraphViewOptions({ view, onChange, onReset, onCenter, hasSelecti
         {/* A rule between the two pairs: the two toggles, then the two one-off camera moves. */}
         <Divider vertical className="h-5 self-center mx-0.5" />
         {/* The two one-off camera moves: plain icon buttons, no pressed state. */}
-        <IconButton icon={Crosshair} onClick={onCenter} label={t('Center the view')} side="bottom" />
-        <IconButton icon={RotateCcw} onClick={onReset} label={t('Reset the view')} side="bottom" />
+        <IconButton icon={Crosshair} onClick={onCenter} label={t('Center view')} side="bottom" />
+        <IconButton icon={RotateCcw} onClick={onReset} label={t('Reset view')} side="bottom" />
       </Card>
 
       <Card variant="solid" padding="sm" className="pointer-events-auto w-48 space-y-3">
@@ -69,7 +69,7 @@ export function GraphViewOptions({ view, onChange, onReset, onCenter, hasSelecti
             for, most connected first. It is a slider rather than a set of presets because the
             right number depends on the graph in front of the reader - a source of 300 entities
             wants all of them and one of 12,000 wants the head of the list. */}
-        <Tooltip label={t('How many of the most connected entities to draw')} side="bottom" fullWidth>
+        <Tooltip label={t('Number of most-connected entities to show')} side="bottom" fullWidth>
           <Slider
             id={ids.stars}
             label={t('Stars')}

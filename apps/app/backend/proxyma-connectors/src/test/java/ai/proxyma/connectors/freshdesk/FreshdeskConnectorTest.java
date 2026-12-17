@@ -273,7 +273,7 @@ class FreshdeskConnectorTest {
         try (ConnectorSession s = session(Map.of())) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Freshdesk is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Freshdesk is limiting how often Proxyma can ask; the next sync will try again.");
         }
 
         api.reset();
@@ -281,9 +281,8 @@ class FreshdeskConnectorTest {
         try (ConnectorSession s = session(Map.of())) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Freshdesk refused the connection's credential. "
-                    + "Replace it, or sign in again, in Settings > Connections.");
-            assertThat(s.verifyAccess().detail()).isEqualTo("Freshdesk did not accept the API key. Replace it in Settings > Connections.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Freshdesk refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Freshdesk did not accept the API key; replace the API key in Settings > Connections.");
         }
     }
 
@@ -320,8 +319,8 @@ class FreshdeskConnectorTest {
         ResolvedCredentials noAccount = new ResolvedCredentials(null, ConnectionProtocol.FRESHDESK, AuthKind.TOKEN, null, null,
                 Map.of("token", KEY), Map.of(), null);
         assertThat(connection.test(noAccount, ConnectorHttp.direct()).message())
-                .isEqualTo("This connection has no Freshdesk domain. Add it in Settings > Connections, "
-                        + "or for your own domain, the Freshdesk address under More options.");
+                .isEqualTo("This connection has no Freshdesk domain; add the domain in Settings > Connections, or for a custom "
+                        + "domain, the Freshdesk address under More options.");
         ResolvedCredentials byDomain = new ResolvedCredentials(null, ConnectionProtocol.FRESHDESK, AuthKind.TOKEN, null, null,
                 Map.of("token", KEY), Map.of("domain", "https://Acme.freshdesk.com/a/"), null);
         assertThat(FreshdeskApi.accountUrl(byDomain)).isEqualTo("https://acme.freshdesk.com");
@@ -329,8 +328,8 @@ class FreshdeskConnectorTest {
         // Nothing at a typed address: the sentence names the address, not a domain nobody typed.
         api.reset();
         ConnectionTestResult nothing = connection.test(key(), ConnectorHttp.direct());
-        assertThat(nothing.template()).isEqualTo("Freshdesk has nothing at {address}. Check the connection's address.");
-        assertThat(nothing.message()).isEqualTo("Freshdesk has nothing at " + api.baseUrl() + ". Check the connection's address.");
+        assertThat(nothing.template()).isEqualTo("No Freshdesk account found at {address}. Check the connection's address.");
+        assertThat(nothing.message()).isEqualTo("No Freshdesk account found at " + api.baseUrl() + ". Check the connection's address.");
         ResolvedCredentials byDomainOnly = new ResolvedCredentials(null, ConnectionProtocol.FRESHDESK, AuthKind.TOKEN, null, null,
                 Map.of("token", KEY), Map.of("domain", "acme"), null);
         assertThat(FreshdeskApi.accountUrl(byDomainOnly)).isEqualTo("https://acme.freshdesk.com");

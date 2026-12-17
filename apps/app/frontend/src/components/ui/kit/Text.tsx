@@ -10,6 +10,7 @@
 
 import type { ComponentType, ElementType, ReactNode } from 'react'
 import { cn } from './cn'
+import { Tooltip } from './Tooltip'
 import { TEXT } from './typeScale'
 
 /**
@@ -21,9 +22,34 @@ import { TEXT } from './typeScale'
 
 type RoleProps = { children: ReactNode; as?: ElementType; className?: string; id?: string }
 
-/** A dialog's or a Settings tab's own name, a card's heading - 16/24 600. A PAGE's is `PageTitle`. */
-export function Title({ children, as: As = 'h2', className, id }: RoleProps) {
-  return <As id={id} className={cn(TEXT.title, className)}>{children}</As>
+/**
+ * A HEADING'S TOOLTIP (the maintainer, 2026-12-13, asked whether the detail the one-line subtitles dropped on 2026-12-12 should
+ * come back as tooltips: "yes"): what the subtitle leaves out - a condition, a consequence, where else it is done - shown on
+ * hovering the heading's own words, as a field's description is on its title. The subtitle stays in sight and stays one line;
+ * this is the second sentence it no longer has room for. Inside the heading element, so the heading keeps its name; the
+ * heading draws the words again for a screen reader (`TitleTipText`), after itself. `truncate` for a heading cut to one line.
+ */
+export function TitleTip({ tip, truncate, children }: { tip?: ReactNode; truncate?: boolean; children: ReactNode }) {
+  if (!tip) return <>{children}</>
+  return <Tooltip label={tip} className="inline-block max-w-full align-top"><span className={truncate ? 'block truncate' : undefined}>{children}</span></Tooltip>
+}
+
+/** A heading's tooltip for a screen reader, which reads it after the heading's subtitle (TitleTip). */
+export function TitleTipText({ tip }: { tip?: ReactNode }) {
+  return tip ? <span className="sr-only">{tip}</span> : null
+}
+
+/**
+ * A dialog's or a Settings tab's own name, a card's heading - 14/20 600. A PAGE's is `PageTitle`. `tooltip`: the detail its
+ * subtitle leaves out, on hovering the title (TitleTip).
+ */
+export function Title({ children, as: As = 'h2', className, id, tooltip }: RoleProps & { tooltip?: ReactNode }) {
+  return (
+    <>
+      <As id={id} className={cn(TEXT.title, className)}><TitleTip tip={tooltip}>{children}</TitleTip></As>
+      <TitleTipText tip={tooltip} />
+    </>
+  )
 }
 
 /**
@@ -31,13 +57,15 @@ export function Title({ children, as: As = 'h2', className, id }: RoleProps) {
  * "Connect" - top-aligned with it, so the action reads as the page's rather than the first row's.
  * `meta` is the caption line under the title (a count, a last-synced time).
  *
- * A PAGE's title is 20/28 600 (`TEXT.pageTitle`, since 2026-10-30); `level="tab"` is a Settings
- * tab's, 16/24 - the tab is a page inside a dialog, and its name a dialog title's size.
+ * A PAGE's title is 16/22 600 (`TEXT.pageTitle`, the scale's largest since 2026-10-31); `level="tab"` is a
+ * Settings tab's, 14/20 - the tab is a page inside a dialog, and its name a dialog title's size.
  */
-export function PageTitle({ children, actions, meta, as: As = 'h1', level = 'page', className, actionsRef }: {
+export function PageTitle({ children, actions, meta, tooltip, as: As = 'h1', level = 'page', className, actionsRef }: {
   children: ReactNode
   actions?: ReactNode
   meta?: ReactNode
+  /** The detail `meta` leaves out, on hovering the title (TitleTip) - never a second line under it. */
+  tooltip?: ReactNode
   as?: ElementType
   level?: 'page' | 'tab'
   className?: string
@@ -51,10 +79,11 @@ export function PageTitle({ children, actions, meta, as: As = 'h1', level = 'pag
     // A TAB'S TITLE ROW IS ONE HEIGHT, its title centered on it, whether or not it holds a button (2026-11-18: a tab
     // with Add started its content 16px lower than one without, its title 8px above the button's middle). On a touch
     // screen the title is its page's large title: on glass the title step (16px) sat under its own sections' 17px.
-    <div className={cn('flex', level === 'page' ? 'flex-col gap-4 sm:gap-3 sm:flex-row sm:items-start sm:justify-between' : 'gap-3 items-center justify-between min-h-9 touch:min-h-tap', className)}>
+    <div className={cn('flex', level === 'page' ? 'flex-col gap-4 sm:gap-3 sm:flex-row sm:items-start sm:justify-between' : 'gap-3 items-center justify-between min-h-7 touch:min-h-tap', className)}>
       <div className="min-w-0">
-        <As className={level === 'page' ? TEXT.pageTitle : cn(TEXT.title, '[@media(max-width:639px)]:text-page touch:text-page')}>{children}</As>
+        <As className={level === 'page' ? TEXT.pageTitle : TEXT.heading}><TitleTip tip={tooltip}>{children}</TitleTip></As>
         {meta && <div className={cn(TEXT.caption, 'mt-1')}>{meta}</div>}
+        <TitleTipText tip={tooltip} />
       </div>
       {/* On a phone the first action - the page's own button, Connect, New account - is the row's width, a 44px button
           like every phone button; an icon beside it keeps its size (2026-11-17: the button alone at its label's width,
@@ -67,37 +96,75 @@ export function PageTitle({ children, actions, meta, as: As = 'h1', level = 'pag
 }
 
 /**
- * A sub-section's heading - 16/24 600 - with a caption under it and an action beside it (a switch
- * that turns the section on, an Add button). `tone="danger"` is the heading of a danger zone.
+ * A section's heading - H3, 16/22 600 (`TEXT.section`), or H4 for a group inside one (`level`) - with its subtitle under it and an
+ * action beside it (a switch that turns the section on, an Add button). `tone="danger"` is the heading of a danger zone.
  * `flush` drops the bottom margin, for a heading inside a `space-y-*` stack.
  *
- * The CAPTION is the section's description: directly under the heading, 4px below it, about 70
- * characters a line, and 16px over the section's content - never a paragraph after the content
- * (the maintainer's review, 2026-10-29: "Description should be placed below the section title").
+ * THE SUBTITLE IS IN SIGHT, AND THERE IS NO LINE (the maintainer, 2026-12-12: "I don't want to use the underline, I want
+ * pageTitle, heading, section, title ... always has a subtitle instead"): the caption directly under the heading, 4px below
+ * it, about 70 characters a line, in caption ink - what the section holds, read before its content. It was the heading's
+ * tooltip over a hairline from 2026-12-11; a FIELD's title keeps its description as its tooltip (FieldTitle, Described).
  */
-export function SectionHeading({ children, caption, action, tone = 'default', flush, as: As = 'h3', className }: {
+export function SectionHeading({ children, caption, tooltip, action, tone = 'default', flush, level = 3, as, className }: {
   children: ReactNode
-  caption?: ReactNode
+  /** REQUIRED (the maintainer, 2026-12-06: "Every section title ... must have a short, concise subtitle" - as the glass
+   *  kit's Section requires its hint). A heading written by hand with `TEXT.section` has no place for one; use this. */
+  caption: ReactNode
+  /** The detail the one-line caption leaves out, on hovering the heading (TitleTip, 2026-12-13). */
+  tooltip?: ReactNode
   action?: ReactNode
   tone?: 'default' | 'danger'
   flush?: boolean
+  /**
+   * THE HEADING'S LEVEL (2026-12-12): 3, a section of a page or a group of a dialog (TEXT.section); 4, a group inside one of
+   * those, a popover's or a panel's (TEXT.title) - a step smaller, so a group never reads as its parent's equal.
+   */
+  level?: 3 | 4
   as?: ElementType
   className?: string
 }) {
+  const As = as ?? (level === 4 ? 'h4' : 'h3')
   return (
     // The action under the heading, at the left, when it does not fit beside 12rem of it (2026-11-16, the mobile pass).
-    <div className={cn('flex flex-wrap items-start justify-between gap-3', !flush && 'mb-4', className)}>
+    // Its action on the TITLE's line (`h-[1lh]` at the title's size), not halfway down its subtitle.
+    <div className={cn('flex flex-wrap items-start justify-between gap-x-3 gap-y-2', !flush && 'mb-4', className)}>
       <div className="flex-1 min-w-[min(12rem,100%)]">
-        <As className={cn(TEXT.section, tone === 'danger' && 'text-danger')}>{children}</As>
-        {caption && <div className={cn(TEXT.caption, 'mt-1 max-w-[60ch]')}>{caption}</div>}
+        <As className={cn(level === 4 ? TEXT.title : TEXT.section, tone === 'danger' && 'text-danger')}><TitleTip tip={tooltip}>{children}</TitleTip></As>
+        {caption && <p className={cn(TEXT.caption, 'mt-1 max-w-[60ch]')}>{caption}</p>}
+        <TitleTipText tip={tooltip} />
       </div>
-      {action && <div className="shrink-0 min-h-[22px] flex items-center gap-2">{action}</div>}
+      {action && <div className={cn(level === 4 ? TEXT.title : TEXT.section, 'shrink-0 h-[1lh] flex items-center gap-2')}>{action}</div>}
     </div>
   )
 }
 
 /**
- * A field's name, over its control - 14/20 500. A real `<label>`: the Settings one was a `<p>`, so
+ * A TITLE AND ITS DESCRIPTION AS ITS TOOLTIP, across the app (the maintainer, 2026-12-11: "a title, and "optional" next to the
+ * title if it's optional - description for every title but via tooltip only - textbox, dropdown, etc. below the title", "No
+ * need the "i" icon next to every title. Mouse hover on the title shows the tooltip", then "Make the dialog subtitles tooltips
+ * too, and not only this, but also the how each settings look, for across the app"): hovering the title shows what it is for;
+ * a screen reader reads it as the text after the title (or, given `id`, where a control's aria-describedby points). Nothing is
+ * drawn under the title. With no description, the title alone.
+ */
+export function Described({ description, id, children, className }: {
+  description?: ReactNode
+  /** The description's id, for a control that names it in `aria-describedby`. */
+  id?: string
+  children: ReactNode
+  /** The title's wrapper: `flex min-w-0` where the title truncates. */
+  className?: string
+}) {
+  if (!description) return <>{children}</>
+  return (
+    <>
+      <Tooltip label={description} className={className ?? 'inline-flex min-w-0 max-w-full'}><span className="block min-w-0">{children}</span></Tooltip>
+      <span id={id} className="sr-only">{description}</span>
+    </>
+  )
+}
+
+/**
+ * A field's name, over its control - 13/18 500. A real `<label>`: the Settings one was a `<p>`, so
  * not one settings input was associated with its own name and a screen reader announced each as
  * "edit text". Pass `htmlFor` (or wrap the control in `Field`, which does).
  */
@@ -209,9 +276,9 @@ export function Readout({ children, tone = 'inherit', className, title }: {
  * THE GREETING OF AN EMPTY PAGE - a display-size line and a narrower one under it. The new chat
  * draws its Enterprise Server greeting ("Hi, {name}", or the question for a guest) with this,
  * through `ChatStartHero`'s `greeting`; on Community it opens on the wordmark instead.
- * The page title's size (20/28; it was a 30-36px display line until the 2026-10-30 type scale,
+ * The page title's size (16/22; it was a 30-36px display line until the 2026-10-30 type scale,
  * whose largest text is a page title), balanced, one line from `sm`. The subtitle is narrower and a
- * step smaller (14/20), so it reads as a light touch under the heading rather than a second
+ * step smaller (13/18), so it reads as a light touch under the heading rather than a second
  * headline.
  *
  * `as` for a picture of the page (the site's scenes are not the page's heading - `p` there), and
@@ -239,8 +306,8 @@ export function PageHero({ title, subtitle, as: As = 'h1', centered, className }
 }
 
 /**
- * RUNNING TEXT - a paragraph at one of the scale's three reading sizes: `body` (14/22, the default),
- * `lead` (16/24, a page's or a section's opening paragraph) and `small` (12/16, a note under a block),
+ * RUNNING TEXT - a paragraph at one of the scale's three reading sizes: `body` (13/20, the default),
+ * `lead` (14/20, a page's or a section's opening paragraph) and `small` (12/16, a note under a block),
  * in primary, secondary (the default) or caption ink. The landing site set these sizes by hand on
  * sixty elements in six combinations; a page file should not name a text size at all.
  */

@@ -57,7 +57,10 @@ public enum ConnectionProtocol {
     BOX,
     ZOOM,
     // Any mail host, over IMAP: its "server" is a host, a port and a TLS mode - no URL.
-    IMAP;
+    IMAP,
+    // Where a video is published, with no source to read (2026-12-16): a person's Facebook Pages, and a TikTok account.
+    FACEBOOK,
+    TIKTOK;
 
     /** Case-insensitive; null for anything unknown rather than throwing, as ProviderProtocol does. */
     public static ConnectionProtocol fromValue(String value) {

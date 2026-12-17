@@ -15,15 +15,16 @@
    contents' document-type line and callout labels were 11px upper case with letter-spacing, which
    the guideline allows a status badge and nothing else.
 
-   The radius scale: 6px (`rounded-md`) for controls - a button, a badge, inline code, a code block
-   (the kit `Frame`) - and 8px (`rounded-lg`) for surfaces - a card, a table's card, a callout, a
+   The radius scale, the glass kit's since 2026-12-06 (the preset's borderRadius): 6px (`rounded-sm`)
+   for a small box - a badge, inline code; 8px (`rounded-md`) for a control - a button, a code block
+   (the kit `Frame`); and 10px (`rounded-lg`) for a surface - a card, a table's card, a callout, a
    figure. */
 
 *{box-sizing:border-box}
 /* A heading reached from the contents lands with room above it. */
 html{scroll-behavior:smooth; scroll-padding-top:24px}
-/* THE READING FACE IS PROXYMA'S, Space Grotesk (maintainer, 2026-10-16: "use Proxyma's font") - the
-   kit's --font-ui, as on every surface of the apps and the site. It was Inter for a day. */
+/* THE READING FACE IS PROXYMA'S (maintainer, 2026-10-16: "use Proxyma's font") - the kit's --font-ui,
+   Inter since 2026-10-30, as on every surface of the apps and the site; doc-page.mjs embeds it. */
 body{
   margin:0; font-family:var(--font-ui); font-size:16px; line-height:1.7;
   color:rgb(var(--ink-secondary)); background:rgb(var(--canvas));
@@ -91,7 +92,7 @@ html[data-toc-resizing] .toc{transition:none}
 /* The logo and the Light/Dark switch share one row, the switch at its right end (maintainer,
    2026-10-26). */
 .toc-brand{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 4px 14px 10px}
-.toc a.brandmark{display:inline-flex; align-items:center; gap:8px; padding:0; margin:0; text-decoration:none; border-radius:6px; background:none}
+.toc a.brandmark{display:inline-flex; align-items:center; gap:8px; padding:0; margin:0; text-decoration:none; border-radius:8px; background:none}
 .toc a.brandmark:hover{background:none}
 .brandmark svg{width:28px; height:28px; flex:0 0 auto; display:block}
 .brandmark span{font-family:var(--font-brand); font-weight:700; font-size:16px; line-height:1; letter-spacing:.05em; color:rgb(var(--brand-legible))}
@@ -103,7 +104,7 @@ html[data-toc-resizing] .toc{transition:none}
 .toc-tools[hidden]{display:none}
 .toc-tools button{
   font:inherit; font-size:13px; line-height:18px; font-weight:500; height:28px; padding:0 8px; cursor:pointer;
-  border:0; border-radius:6px; background:none; color:rgb(var(--ink-caption));
+  border:0; border-radius:8px; background:none; color:rgb(var(--ink-caption));
   transition:color var(--motion-fast) var(--ease-in-out);
 }
 .toc-tools button:hover{color:rgb(var(--ink-primary))}
@@ -122,7 +123,7 @@ html[data-toc-resizing] .toc{transition:none}
 .toc nav > ol > li > .toc-row{position:sticky; top:0; z-index:1; background:rgb(var(--canvas))}
 .toc-row > a{flex:1 1 auto; min-width:0}
 .toc a{
-  display:block; padding:5px 10px; border-radius:6px;
+  display:block; padding:5px 10px; border-radius:8px;
   color:rgb(var(--ink-secondary)); text-decoration:none; font-size:14px; line-height:20px;
   transition:background-color var(--motion-fast) var(--ease-in-out), color var(--motion-fast) var(--ease-in-out);
 }
@@ -133,7 +134,7 @@ html[data-toc-resizing] .toc{transition:none}
 .toc-caret{
   flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
   width:24px; height:24px; padding:0; cursor:pointer; background:none; border:0;
-  border-radius:6px; color:rgb(var(--ink-caption));
+  border-radius:8px; color:rgb(var(--ink-caption));
   transition:color var(--motion-fast) var(--ease-in-out);
 }
 .toc-caret svg{width:14px; height:14px; transition:transform var(--motion-base) var(--ease-out)}
@@ -172,40 +173,42 @@ hr{border:0; border-top:1px solid rgb(var(--line) / .45); margin:40px 0}
 
 /* ---------------------------------------------------------------- code */
 /* Inline code as `.prose-doc code`: the code face at 0.9em and never under 12px (Consolas's x-height
-   is the UI face's own), on the surface plane, a hairline, 6px. */
+   is the UI face's own), a shade sunk into what it sits on (`bg-surface-alt`), a hairline, 6px. */
 code{
-  font-family:var(--font-mono); font-size:max(12px,.9em); background:rgb(var(--surface)); color:rgb(var(--ink-primary));
+  font-family:var(--font-mono); font-size:max(12px,.9em); background:rgb(var(--sunk) / var(--sunk-alpha)); color:rgb(var(--ink-primary));
   padding:1px 6px; border:1px solid rgb(var(--line) / .6); border-radius:6px;
 }
 /* A long identifier in running text breaks rather than widening the page on a phone. */
 p code, li code, figcaption code{overflow-wrap:anywhere}
-/* A block as the kit CodeBlock (its `Frame`): a hole in the page - canvas, a line at half, 6px -
-   13px code at leading-relaxed in primary ink, padded 12 by 8. */
+/* A block as the kit CodeBlock (its `Frame`): a well - a shade sunk into the page with the inset
+   `shadow-well`, a line at half, 8px - 13px code at leading-relaxed in primary ink, padded 12 by 8. */
 pre{
   font-family:var(--font-mono); font-size:13px; line-height:1.625; color:rgb(var(--ink-primary));
-  background:rgb(var(--canvas)); border:1px solid rgb(var(--line) / .5); border-radius:6px;
+  background:rgb(var(--sunk) / var(--sunk-alpha)); box-shadow:var(--shadow-well); border:1px solid rgb(var(--line) / .5); border-radius:8px;
   padding:8px 12px; margin:0 0 18px; overflow-x:auto;
 }
 pre code{background:none; border:0; padding:0; font-size:inherit; color:inherit}
 
 /* ---------------------------------------------------------------- tables */
-/* The kit TableCard: a subtle card (the surface plane at 40%, a line at 40%, 8px), clipped. Its
-   header row as DataTable's TH - 13/500 caption ink, sentence case, no fill - over a rule at 40%;
-   rows ruled at 20%, the last with none; cells 16 by 12 at 14px in secondary ink. */
+/* The kit TableCard, as the glass kit frames every table (2026-12-06): a card - the surface plane, a
+   hairline, 10px, `shadow-card` - clipped. Its head row as DataTable's THEAD_TR: a step down from the
+   card (the `sunk` shade) from one edge of the card to the other, over a rule; TH 13/500 caption ink,
+   sentence case. Rows ruled at 20%, the last with none; cells 16 by 12 at 14px in secondary ink. */
 .table-wrap{
-  overflow-x:auto; margin:0 0 20px; border:1px solid rgb(var(--line) / .4); border-radius:8px;
-  background:rgb(var(--surface) / .4);
+  overflow-x:auto; margin:0 0 20px; border:1px solid rgb(var(--line)); border-radius:10px;
+  background:rgb(var(--surface)); box-shadow:var(--shadow-card);
 }
 table{border-collapse:collapse; width:100%; font-size:14px; line-height:22px}
 th,td{text-align:left; padding:12px 16px; vertical-align:top}
-th{color:rgb(var(--ink-caption)); font-weight:500; font-size:13px; line-height:18px; white-space:nowrap; border-bottom:1px solid rgb(var(--line) / .4)}
+thead tr{background:rgb(var(--sunk) / var(--sunk-alpha))}
+th{color:rgb(var(--ink-caption)); font-weight:500; font-size:13px; line-height:18px; white-space:nowrap; border-bottom:1px solid rgb(var(--line))}
 td{border-bottom:1px solid rgb(var(--line) / .2)}
 tbody tr:last-child td{border-bottom:0}
 td code{white-space:nowrap}
 
 /* ---------------------------------------------------------------- figures */
-/* A figure is a card too (subtle, 8px). */
-figure{position:relative; margin:8px 0 28px; padding:20px; border:1px solid rgb(var(--line) / .4); border-radius:8px; background:rgb(var(--surface) / .4); overflow-x:auto}
+/* A figure is a card too (the surface plane, a hairline, 10px). */
+figure{position:relative; margin:8px 0 28px; padding:20px; border:1px solid rgb(var(--line)); border-radius:10px; background:rgb(var(--surface)); box-shadow:var(--shadow-card); overflow-x:auto}
 /* A diagram fits the column, its own floor lifted: in the narrow column most would otherwise scroll
    sideways. Read in detail maximized. */
 figure .uml{margin:0 auto; min-width:0!important}
@@ -215,8 +218,8 @@ figure .uml{margin:0 auto; min-width:0!important}
    mouse, on the canvas so a diagram's line passing under it does not run through the glyph. */
 .fig-max{
   position:absolute; top:8px; right:8px; z-index:1; display:inline-flex; align-items:center; justify-content:center;
-  width:32px; height:32px; padding:0; cursor:pointer; border:1px solid rgb(var(--line) / .6); border-radius:6px;
-  background:rgb(var(--canvas)); color:rgb(var(--ink-caption));
+  width:28px; height:28px; padding:0; cursor:pointer; border:1px solid rgb(var(--edge)); border-radius:8px;
+  background:rgb(var(--surface)); color:rgb(var(--ink-caption));
   transition:color var(--motion-fast) var(--ease-in-out);
 }
 .fig-max:hover{color:rgb(var(--ink-primary))}
@@ -250,19 +253,20 @@ figcaption strong{color:rgb(var(--ink-secondary))}
 .legend i.note{background:rgb(var(--warning) / .1); border-color:rgb(var(--warning) / .55)}
 
 /* ---------------------------------------------------------------- callouts and cards */
-/* The kit Callout (and `.prose-doc .note/.warn`): 8px, 16 by 12, a 7% tint of its tone with the
+/* The kit Callout (and `.prose-doc .note/.warn`): 10px, 16 by 12, a 7% tint of its tone with the
    border at about a third; the label a sentence-case title at 14/600 in primary ink, the body 14px
    in secondary ink. */
-.note,.warn,.danger{border:1px solid; border-radius:8px; padding:12px 16px; margin:0 0 18px; font-size:14px}
-.note{border-color:rgb(var(--brand-solid) / .3); background:rgb(var(--brand-solid) / .07)}
+.note,.warn,.danger{border:1px solid; border-radius:10px; padding:12px 16px; margin:0 0 18px; font-size:14px}
+/* A note is `.prose-doc .note`: the card plane with a brand edge at 40%, never a teal-tinted slab. */
+.note{border-color:rgb(var(--brand-solid) / .4); background:rgb(var(--surface))}
 .warn{border-color:rgb(var(--warning) / .35); background:rgb(var(--warning) / .07)}
 .danger{border-color:rgb(var(--danger) / .3); background:rgb(var(--danger) / .05)}
 .note > :last-child,.warn > :last-child,.danger > :last-child{margin-bottom:0}
 .note p,.warn p,.danger p{margin-bottom:8px}
 .note .label,.warn .label,.danger .label{display:block; font-size:14px; line-height:20px; font-weight:600; color:rgb(var(--ink-primary)); margin-bottom:2px}
 .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; margin:0 0 20px}
-/* The kit Card (subtle): the surface plane at 40%, a line at 40%, 8px, 20 by 16. */
-.card{border:1px solid rgb(var(--line) / .4); border-radius:8px; padding:16px 20px; background:rgb(var(--surface) / .4)}
+/* The kit Card: the surface plane, a hairline, 10px, `shadow-card`, 20 by 16. */
+.card{border:1px solid rgb(var(--line)); border-radius:10px; padding:16px 20px; background:rgb(var(--surface)); box-shadow:var(--shadow-card)}
 .card h4{margin:0 0 6px}
 .card p,.card ul{font-size:14px; margin-bottom:0}
 /* The kit Badge's outline variant - a fact beside a name: 12px at 500, sentence case, 6px, no

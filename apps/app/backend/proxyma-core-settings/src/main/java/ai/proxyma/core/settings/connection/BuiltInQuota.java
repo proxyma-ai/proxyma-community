@@ -57,6 +57,15 @@ public class BuiltInQuota {
             + "{\"reason\":\"quotaExceeded\",\"domain\":\"youtube.quota\",\"message\":\"" + MESSAGE + "\"},"
             + "{\"reason\":\"" + REASON + "\",\"domain\":\"proxyma\"}]}}";
 
+    /** The reason beside {@code uploadLimitExceeded} when the share of uploads is spent. */
+    public static final String UPLOADS_REASON = "proxymaSharedUploads";
+    static final String UPLOADS_MESSAGE = "The daily YouTube upload limit for Proxyma's shared sign-in is reached on this "
+            + "computer. It resets at midnight Pacific time.";
+    /** The answer in place of an upload past the share: YouTube's own shape for an upload limit. */
+    public static final String UPLOADS_SPENT_BODY = "{\"error\":{\"code\":403,\"message\":\"" + UPLOADS_MESSAGE
+            + "\",\"errors\":[{\"reason\":\"uploadLimitExceeded\",\"domain\":\"youtube.video\",\"message\":\""
+            + UPLOADS_MESSAGE + "\"},{\"reason\":\"" + UPLOADS_REASON + "\",\"domain\":\"proxyma\"}]}}";
+
     private record Day(LocalDate date, long units) {}
 
     private final Environment env;
@@ -80,6 +89,43 @@ public class BuiltInQuota {
         if (env == null || protocol == null) return 0;
         Long v = env.getProperty(BuiltInOAuthClients.PREFIX + service(protocol) + ".daily-units", Long.class, 0L);
         return v == null || v < 0 ? 0 : v;
+    }
+
+    /**
+     * A service's uploads this install may start through the built-in client per Pacific day -
+     * {@code proxyma.oauth.builtin.<service>.daily-uploads}, 0 for none counted. One project's uploads (YouTube's 100 a day)
+     * are shared as its units are, each install keeping to its share.
+     */
+    public long uploadBudget(ConnectionProtocol protocol) {
+        if (env == null || protocol == null) return 0;
+        Long v = env.getProperty(BuiltInOAuthClients.PREFIX + service(protocol) + ".daily-uploads", Long.class, 0L);
+        return v == null || v < 0 ? 0 : v;
+    }
+
+    /** The counter of a service's uploads, kept as its units are under {@link #KEY_PREFIX}. */
+    static final String UPLOADS_PREFIX = "uploads.";
+
+    /**
+     * Spends one of today's uploads, or refuses it: false past the share, in which case nothing is spent (2026-12-07,
+     * Karaoke video's uploads to YouTube). Kept across restarts beside the day's units.
+     */
+    public synchronized boolean spendUpload(ConnectionProtocol protocol) {
+        long budget = uploadBudget(protocol);
+        if (budget <= 0) return true;
+        String key = UPLOADS_PREFIX + service(protocol);
+        Day day = today(key);
+        if (day.units() + 1 > budget) {
+            log.info("[OAuth] {}'s built-in sign-in has started its {} uploads today; the rest wait for midnight Pacific time",
+                    service(protocol), budget);
+            return false;
+        }
+        remember(key, new Day(day.date(), day.units() + 1));
+        return true;
+    }
+
+    /** Today's uploads started through the built-in client, for a service. */
+    public synchronized long uploadsToday(ConnectionProtocol protocol) {
+        return today(UPLOADS_PREFIX + service(protocol)).units();
     }
 
     /**

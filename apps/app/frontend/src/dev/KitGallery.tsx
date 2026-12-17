@@ -58,7 +58,7 @@ const COLUMNS: { id: Appearance; name: string }[] = [{ id: 'light', name: 'Light
 
 // Spelled out whole so Tailwind's scanner sees every class.
 const SPACE_BAR: Record<string, string> = {
-  '1': 'w-1', '2': 'w-2', '3': 'w-3', '4': 'w-4', '6': 'w-6', '8': 'w-8', '12': 'w-12', '16': 'w-16', 'h-8': 'w-8', 'tap-sm': 'w-tap-sm', tap: 'w-tap',
+  '1': 'w-1', '2': 'w-2', '3': 'w-3', '4': 'w-4', '6': 'w-6', '8': 'w-8', '12': 'w-12', '16': 'w-16', 'h-6': 'w-6', 'h-7': 'w-7', 'tap-sm': 'w-tap-sm', tap: 'w-tap',
 }
 
 // -- layout pieces ----------------------------------------------------------------------------

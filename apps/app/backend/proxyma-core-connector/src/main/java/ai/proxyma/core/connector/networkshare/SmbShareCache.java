@@ -77,8 +77,8 @@ public class SmbShareCache {
         String hash = account.passwordHash();
         if (hash.equals(rejected.get(accountKey))) {
             throw new IllegalArgumentException(
-                    "The file server rejected this password on an earlier attempt, so it was not "
-                            + "tried again - update this source's Network share connection in Settings > Connections");
+                    "The file server rejected this password on an earlier attempt, so the password was not tried again; "
+                            + "update this source's Network share connection in Settings > Connections");
         }
 
         evictIdle();

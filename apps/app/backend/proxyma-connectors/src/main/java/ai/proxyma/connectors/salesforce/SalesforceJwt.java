@@ -144,7 +144,7 @@ final class SalesforceJwt implements TokenSupplier {
             throw new ConnectorAuthException("This connection has no user name. Add the integration user's in Settings > Connections.");
         }
         if (privateKeyPem == null || privateKeyPem.isBlank()) {
-            throw new ConnectorAuthException("This connection has no private key. Add it in Settings > Connections.");
+            throw new ConnectorAuthException("This connection has no private key; add the private key in Settings > Connections.");
         }
         ApiClient login = http.client(loginUrl).service("Salesforce").maxAttempts(2).build();
         Map<String, String> form = new LinkedHashMap<>();
@@ -156,8 +156,8 @@ final class SalesforceJwt implements TokenSupplier {
             if (response.status() == 400 || response.status() == 401) {
                 String reason = body == null ? "" : body.path("error_description").asText(body.path("error").asText(""));
                 throw new ConnectorAuthException("Salesforce refused the JWT sign-in (" + (reason.isBlank() ? response.status() : reason)
-                        + "). Check the consumer key, the user name, the certificate uploaded to the app, and that the "
-                        + "user is pre-authorized for it.");
+                        + "); check the consumer key, the user name, the certificate uploaded to the app, and that the user is "
+                                + "pre-authorized for the app.");
             }
             throw login.failure(response);
         }
@@ -232,8 +232,7 @@ final class SalesforceJwt implements TokenSupplier {
      */
     static PrivateKey privateKey(String pem) throws Exception {
         if (pem.contains("ENCRYPTED")) {
-            throw new ConnectorAuthException("The private key is encrypted. Paste it without a passphrase "
-                    + "(openssl pkcs8 -topk8 -nocrypt).");
+            throw new ConnectorAuthException("The private key is encrypted; paste the key without a passphrase (openssl pkcs8 -topk8 -nocrypt).");
         }
         boolean pkcs1 = pem.contains("BEGIN RSA PRIVATE KEY");
         String base64 = pem.replaceAll("-----[A-Z ]+-----", "").replaceAll("\\s", "");

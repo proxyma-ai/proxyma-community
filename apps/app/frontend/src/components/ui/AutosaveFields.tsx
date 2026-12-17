@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 import { Plus, X } from 'lucide-react'
 import { Button, Combobox, IconButton, SecretInput, cn, type SecretInputLabels } from '@/components/ui/kit'
 import type { ComboboxProps } from '@/components/ui/kit/Combobox'
-import { EditableText } from './EditableText'
+import { EditableText } from './kit'
 
 // The controls an existing item's dialog saves field by field (useAutosave) that are not plain text:
 // a stored secret, a free-text model name with suggestions, and a list of one-line entries. Each saves

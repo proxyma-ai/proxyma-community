@@ -5,7 +5,7 @@ import { SourceTypeMark } from '@/features/indexing/utils/sourceMarks'
 import type { CatalogCategory, CatalogType } from '@/features/indexing/services/catalogApi'
 import { groupTypesByCategory } from '@/features/indexing/utils/fieldForm'
 import { useTranslation } from '@/i18n'
-import { balanceColumns, filterGroups, switchedOffTypes } from '../utils/connectMenu'
+import { balanceColumns, categoryCaption, filterGroups, switchedOffTypes } from '../utils/connectMenu'
 
 // A search field over the menu once it holds more types than can be read at a glance. Below this
 // the menu is a short list, and a field over it would only push the rows down.
@@ -156,11 +156,12 @@ export function ConnectMenu({ types, categories, open, onOpenChange, onPick, fil
       // catalog fits under the button without scrolling.
       widthClass={searchable ? PANEL_WIDTH[columnCount] : 'w-60'}
       panelClassName={searchable ? 'max-h-[min(38rem,var(--float-room,38rem))] tall:max-h-[var(--float-room,38rem)]' : undefined}
-      ariaLabel={t('Connect')}
+      ariaLabel={t('Add a source')}
       trigger={({ open: isOpen, toggle, ref }) => (
         <Button ref={ref} data-tour-id="tour-add-source" onClick={toggle} aria-haspopup="menu" aria-expanded={isOpen}>
           <Plus size={16} aria-hidden="true" />
-          {t('Connect')}
+          {/* One name for one action: the empty list and the chat's home say "Add a source" too (the review of 2026-12-07). */}
+          {t('Add a source')}
         </Button>
       )}
     >
@@ -215,7 +216,7 @@ export function ConnectMenu({ types, categories, open, onOpenChange, onPick, fil
                     // column's edge.
                     <MenuGroup
                       key={g.category}
-                      label={shown.length > 1 ? t(g.label) : undefined}
+                      {...(shown.length > 1 ? { label: t(g.label), caption: t(categoryCaption(g.category)) } : {})}
                       className={cn(columns > 1 && 'border-b-0 first:pt-1 last:pb-1')}
                     >
                       {g.types.map(d => row(d, close))}

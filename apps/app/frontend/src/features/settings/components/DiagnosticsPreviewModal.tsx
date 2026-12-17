@@ -37,8 +37,8 @@ export function DiagnosticsPreviewModal({ onClose }: { onClose: () => void }) {
   // smaller title than its siblings). A fixed height: the report is of unknown length, so it is the
   // one region that scrolls.
   return (
-    <ModalShell onClose={onClose} size="xl" fill ariaLabel={t('What would be sent')}>
-      <DialogHeader title={t('What would be sent')} />
+    <ModalShell onClose={onClose} size="lg" fill ariaLabel={t('Diagnostics preview')}>
+      <DialogHeader title={t('Diagnostics preview')} subtitle={t("The exact usage report Proxyma would send today.")} />
       <DialogBody className="flex-1 min-h-0 flex flex-col gap-3">
         <Presence show={!!isError}>
           <InlineNotice tone="danger" size="md">{t('Could not build the report. Try again in a moment.')}</InlineNotice>
@@ -48,7 +48,7 @@ export function DiagnosticsPreviewModal({ onClose }: { onClose: () => void }) {
           <div className="space-y-1">
             <DialogDescription className="text-ink-primary">
               {status.sending
-                ? t('Sending is on. {count} day waiting.|Sending is on. {count} days waiting.', { count: status.daysWaiting })
+                ? t('Sending is on. {count} day queued.|Sending is on. {count} days queued.', { count: status.daysWaiting })
                 : status.blockedByEdition
                   ? t('Enterprise Server never sends diagnostics.')
                   : !status.configured
@@ -56,7 +56,7 @@ export function DiagnosticsPreviewModal({ onClose }: { onClose: () => void }) {
                     : t('Sending is off. This is what would be sent.')}
             </DialogDescription>
             <Caption>
-              {t('Today ({day}, UTC) is sent after it ends.', { day: status.today })}
+              {t("Today's report ({day}, UTC) is sent after the day ends.", { day: status.today })}
             </Caption>
             {status.lastSentAt && (
               <Caption>
@@ -71,7 +71,7 @@ export function DiagnosticsPreviewModal({ onClose }: { onClose: () => void }) {
             The kit CodeBlock's `fill` makes it the dialog's one scrolling region; it fades in over
             its skeleton. */}
         <FadeSwap swapKey={isLoading ? 'loading' : !!data} className="flex-1 min-h-0 flex flex-col">
-          {isLoading ? <Skeleton className="h-40 w-full" /> : data ? <CodeBlock text={json} wrap fill /> : null}
+          {isLoading ? <Skeleton className="flex-1 min-h-40 w-full rounded-md" /> : data ? <CodeBlock text={json} wrap fill /> : null}
         </FadeSwap>
       </DialogBody>
       {/* Copy is the footer's one action; it had a Close beside it, which the backdrop and Escape

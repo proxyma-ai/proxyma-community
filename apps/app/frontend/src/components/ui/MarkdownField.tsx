@@ -26,7 +26,7 @@ const MIN_ROWS: Record<number, string> = {
 export interface MarkdownFieldProps {
   value: string
   onChange?: (value: string) => void
-  label?: string
+  label?: React.ReactNode
   /** Under the label, above the box - or under the box when there is no label (as `Textarea`). */
   hint?: React.ReactNode
   error?: string

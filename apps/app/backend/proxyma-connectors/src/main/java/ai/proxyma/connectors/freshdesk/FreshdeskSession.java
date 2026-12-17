@@ -114,7 +114,7 @@ final class FreshdeskSession implements ConnectorSession {
             }
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
-            if (e.status() == 401) return AccessCheck.failed("Freshdesk did not accept the API key. Replace it in Settings > Connections.");
+            if (e.status() == 401) return AccessCheck.failed("Freshdesk did not accept the API key; replace the API key in Settings > Connections.");
             if (e.status() == 403) {
                 return AccessCheck.failed("Freshdesk refused the API key's agent. Tickets and articles are read as an agent.");
             }

@@ -75,9 +75,10 @@ public final class FileTypeSupport {
     private static final Set<String> KNOWN_EXTENSIONS = EXTENSION_GROUPS.values().stream()
             .flatMap(List::stream).collect(Collectors.toUnmodifiableSet());
 
-    // The group the file-type pickers pre-select, per the "default to office types only" rule.
-    // Every other group is opt-in.
-    private static final String DEFAULT_GROUP = "office";
+    // The groups the file-type pickers pre-select: Office documents AND text and data (the maintainer, 2026-12-09, after the
+    // UX audit found a folder of notes - .txt and .md - matched nothing with Office alone). Code and the rest stay opt-in,
+    // so a source tree's .c/.h files are never indexed by default.
+    private static final List<String> DEFAULT_GROUPS = List.of("office", "text");
 
     /** Ceiling value meaning "no ceiling" - see {@link #walk}. */
     public static final int UNLIMITED = -1;
@@ -110,7 +111,7 @@ public final class FileTypeSupport {
     }
 
     public static List<String> defaultExtensions() {
-        return EXTENSION_GROUPS.get(DEFAULT_GROUP);
+        return DEFAULT_GROUPS.stream().flatMap(g -> EXTENSION_GROUPS.get(g).stream()).toList();
     }
 
     // Absent, blank or unparseable all mean unlimited. A missing key must not silently become a

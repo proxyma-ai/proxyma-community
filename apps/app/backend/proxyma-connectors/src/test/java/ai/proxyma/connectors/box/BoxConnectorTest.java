@@ -228,7 +228,7 @@ class BoxConnectorTest {
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).isEmpty();
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Box has no folder 66, or the connection's account cannot see it.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Box has no folder 66, or the connection's account cannot see that folder.");
         }
         api.on("GET", "/folders/11/items").json("{'entries':[" + folder("12", "Gone") + ","
                 + file("101", "Welcome.docx", path("0:All Files", "11:Handbook"), null) + "]}");
@@ -277,7 +277,7 @@ class BoxConnectorTest {
             assertThat(text(s.fetch(item("file:103")))).isEqualTo("## Standup\n\nShip the beta\n\n- one\n- two\n\n| a | b |\n");
             assertThat(text(s.fetch(item("file:106")))).isEqualTo("Old note text\n");
             assertThatThrownBy(() -> s.fetch(item("file:107"))).isInstanceOf(ConnectorException.class)
-                    .hasMessage("Box did not give this Box Note in a form Proxyma reads, so it was not indexed.");
+                    .hasMessage("Box did not give this Box Note in a form Proxyma reads, so the Box Note was not indexed.");
         }
     }
 
@@ -301,7 +301,7 @@ class BoxConnectorTest {
             assertThatThrownBy(() -> s.fetch(item("file:107"))).isInstanceOf(ConnectorException.class)
                     .hasMessage("Box is still preparing this file. The next sync will try again.");
             assertThatThrownBy(() -> s.fetch(item("file:108"))).isInstanceOf(ConnectorException.class)
-                    .hasMessage("This file is larger than 100 MB, so it was not indexed.");
+                    .hasMessage("This file is larger than 100 MB, so the file was not indexed.");
             assertThatThrownBy(() -> s.fetch(item("issue:1"))).isInstanceOf(ConnectorException.class)
                     .hasMessage("That is not an item of Box.");
         }
@@ -323,7 +323,7 @@ class BoxConnectorTest {
             assertThat(s.verifyAccess().detail()).isEqualTo("That is not a Box folder ID or link.");
         }
         try (ConnectorSession s = session(Map.of("folder", "66"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Box has no folder 66, or the connection's account cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Box has no folder 66, or the connection's account cannot see that folder.");
         }
         api.reset();
         api.on("GET", "/folders/11").status(401);
@@ -353,7 +353,7 @@ class BoxConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Box is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Box is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 

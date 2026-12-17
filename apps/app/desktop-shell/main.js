@@ -183,7 +183,7 @@ function createWindow() {
     // The field color of the appearance the OS asks for - System resolves a dark OS to Dark - so
     // the first frame before the page paints is not a white flash on a dark desktop. Matches
     // Dark's and Light's --field-base in proxyma-tokens.css.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#181818' : '#e9ecee',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f0f10' : '#e7e7e9',
     show: false,
     webPreferences: {
       contextIsolation: true,
@@ -243,6 +243,7 @@ function createWindow() {
   keepToOrigin(win)
   wireWindowControls(win)
   wireShortcuts(win)
+  wireEditMenu(win)
   recoverFromCrashes(win)
   followBuild(win)
   loadWhenReady(win)
@@ -413,6 +414,44 @@ function keepToOrigin(win) {
     if (sameOrigin(target)) return
     event.preventDefault()
     openOutside(target)
+  })
+}
+
+// THE RIGHT-CLICK MENU OF A TEXT FIELD (the maintainer, 2026-12-07: "it seem not possible to paste into proxyma's text
+// fields e.g song name singer name"): a browser has one of its own, a window with no menu has none - so a field took a
+// paste by Ctrl+V alone. Undo to Select all over a field, Copy over a selection, in the page's language; nothing over
+// anything else, and nothing where the page shows a menu of its own (a song card, a word), which cancels the event first.
+// No Edit menu is set instead: its Ctrl+Z and Ctrl+C/V would be taken from the editors, whose own keys they are.
+const EDIT_WORDS = {
+  en: { undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all' },
+  vi: { undo: 'Ho\u00e0n t\u00e1c', redo: 'L\u00e0m l\u1ea1i', cut: 'C\u1eaft', copy: 'Sao ch\u00e9p', paste: 'D\u00e1n', selectAll: 'Ch\u1ecdn t\u1ea5t c\u1ea3' },
+}
+
+function wireEditMenu(win) {
+  win.webContents.on('context-menu', async (_event, params) => {
+    const selected = typeof params.selectionText === 'string' && params.selectionText.trim() !== ''
+    if (!params.isEditable && !selected) return
+    let lang = 'en'
+    try {
+      lang = String(await win.webContents.executeJavaScript('document.documentElement.lang', true)).slice(0, 2)
+    } catch {
+      // The page is going: English, as it opens.
+    }
+    const w = EDIT_WORDS[lang] || EDIT_WORDS.en
+    const f = params.editFlags || {}
+    const items = params.isEditable
+      ? [
+          { role: 'undo', label: w.undo, enabled: f.canUndo },
+          { role: 'redo', label: w.redo, enabled: f.canRedo },
+          { type: 'separator' },
+          { role: 'cut', label: w.cut, enabled: f.canCut },
+          { role: 'copy', label: w.copy, enabled: f.canCopy },
+          { role: 'paste', label: w.paste, enabled: f.canPaste },
+          { type: 'separator' },
+          { role: 'selectAll', label: w.selectAll, enabled: f.canSelectAll },
+        ]
+      : [{ role: 'copy', label: w.copy, enabled: f.canCopy }]
+    if (!win.isDestroyed()) Menu.buildFromTemplate(items).popup({ window: win })
   })
 }
 

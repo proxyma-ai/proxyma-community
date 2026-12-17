@@ -62,6 +62,28 @@ class PendingResetTest {
         assertThat(PendingReset.applyIfRequested(data, NOW)).as("done once").isFalse();
     }
 
+    // The dialog promises it (ResetPage): the add-ons' songs are the person's own work, kept by a reset.
+    @Test
+    void karaokeVideoAndFluteStudioSongsAreKept(@TempDir Path tmp) throws Exception {
+        Path data = tmp.resolve("proxyma");
+        file(data, "chat_history.mv.db");
+        file(data.resolve("temp"), "upload.part");
+        List<Path> kept = List.of(
+                file(data.resolve("karaoke/jobs/song-1"), "song.json"),
+                file(data.resolve("karaoke/jobs/song-1"), "original.mp3"),
+                file(data.resolve("karaoke/brands/brand-1"), "brand.json"),
+                file(data.resolve("karaoke"), "upload-rights.json"),
+                file(data.resolve("studio/songs/song-1/takes"), "take-1.wav"),
+                file(data.resolve("studio/songs/song-1"), "song.json"));
+
+        PendingReset.request(data, List.of(tmp.resolve("home/.proxyma/conversations")), NOW);
+        assertThat(PendingReset.applyIfRequested(data, NOW)).isTrue();
+
+        assertThat(data.resolve("chat_history.mv.db")).as("the reset ran").doesNotExist();
+        assertThat(data.resolve("temp")).doesNotExist();
+        assertThat(kept).allSatisfy(f -> assertThat(f).hasContent("x"));
+    }
+
     @Test
     void anOldRequestIsCancelledNotCarriedOut(@TempDir Path data) throws Exception {
         file(data, "chat_history.mv.db");

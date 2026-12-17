@@ -65,10 +65,12 @@ interface SelectProps<T extends string = string> {
   ariaLabel?: string
   /**
    * `chip`: a button as wide as its words - a filter in a row of them, as a shop's "Brand v" (2026-11-09, the maintainer,
-   * pointing at one) - its border the brand's while `active`, and its panel wider than it when it needs to be. `field`,
+   * pointing at one) - its border the brand's while `active`, and its panel wider than it when it needs to be. `plain`: a
+   * chip a line of text tall with no fill and no border, its words and its chevron alone - a choice read as part of a line,
+   * a track's input beside its name (the maintainer, 2026-12-05: "Use dropdown without bacground and border"). `field`,
    * the default: a form field filling its box.
    */
-  look?: 'field' | 'chip'
+  look?: 'field' | 'chip' | 'plain'
   /** A chip's words, in place of the chosen option's - the filter's name, or its name and choice. */
   chipLabel?: ReactNode
   /** A chip with a choice in force. */
@@ -135,7 +137,8 @@ export function Select<T extends string = string>({
 }: SelectProps<T>) {
   const multi = chosen !== undefined
   const isChosen = (v: T) => (multi ? (chosen.length === 0 ? v === value : chosen.includes(v)) : v === value)
-  const chip = look === 'chip'
+  const plain = look === 'plain'
+  const chip = look === 'chip' || plain
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const [pos, setPos] = useState<PanelPosition | null>(null)
@@ -255,21 +258,25 @@ export function Select<T extends string = string>({
         onClick={() => toggle(!open)}
         onKeyDown={list.onKeyDown}
         className={chip ? cn(
-          'inline-flex max-w-full items-center gap-1.5 h-9 touch:h-tap pl-3 pr-2 rounded-md border bg-field text-sm font-ui whitespace-nowrap',
+          'inline-flex max-w-full items-center gap-1.5 rounded-md font-ui whitespace-nowrap',
+          plain ? 'h-7 px-1 text-xs border-0 bg-transparent' : 'h-7 touch:h-tap pl-3 pr-2 text-xs border bg-field',
           'outline-none focus-ring transition-colors duration-fast ease-out disabled:opacity-40',
           active ? 'border-brand-solid/60 text-brand-legible font-medium'
-            : 'border-line text-ink-secondary mouse:hover:border-ink-disabled mouse:hover:text-ink-primary',
+            : 'border-edge text-ink-secondary mouse:hover:border-ink-caption/60 mouse:hover:text-ink-primary',
           open && 'border-brand-solid',
         ) : cn(
           FIELD_BASE,
+          // A dropdown is a control laid ON its surface, a step above it (the maintainer, 2026-12-05: "The dropdowns are
+          // higher layer, hence their background should be brighter"): the field's fill, which since 2026-12-06 (the
+          // glass kit's) is the lightest plane in Light and a step over the card in Dark, for every field.
           'flex items-center justify-between gap-1 pl-3 pr-2 text-left',
           fieldBorder(undefined),
-          open && 'border-brand-solid',
+          open && 'border-brand-accent',
         )}
       >
         <span className={cn('flex items-center min-w-0', chip ? 'gap-1.5' : 'gap-2')}>
           {chip && chipIcon !== undefined ? chipIcon : selectedOption?.icon}
-          <span className={cn('truncate', !chip && !selectedOption && 'text-ink-disabled')}>
+          <span className={cn('truncate', !chip && !selectedOption && 'text-ink-caption')}>
             {chip && chipLabel !== undefined ? chipLabel : selectedOption?.label ?? placeholder ?? ''}
           </span>
         </span>
@@ -328,9 +335,9 @@ export function Select<T extends string = string>({
                 onMouseDown={e => e.preventDefault()}
                 onClick={() => choose(o.value)}
                 className={cn(
-                  // 14/20 on `py-2`: a 36px option, the field's own size and text (44px on glass).
+                  // 12/16 on `py-2`: a 32px option in the field's own text, as the glass kit's (44px on glass).
                   // Rounded and inset 4px, as a menu's rows (2026-10-30); the text stays 12px in.
-                  'flex items-center justify-between gap-2 w-[calc(100%-0.5rem)] mx-1 rounded-md text-left px-2 py-2 touch:min-h-tap text-sm cursor-pointer transition-colors',
+                  'flex items-center justify-between gap-2 w-[calc(100%-0.5rem)] mx-1 rounded-md text-left px-2 py-2 touch:min-h-tap text-xs cursor-pointer transition-colors',
                   'data-[active]:bg-ink-caption/10',
                   isChosen(o.value) ? 'text-brand-legible font-medium' : 'text-ink-secondary data-[active]:text-ink-primary',
                 )}

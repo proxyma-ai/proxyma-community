@@ -41,18 +41,17 @@ final class YouTubeRefusals {
         int status = response.status();
         String path = plain.path();
         if (reasons.stream().anyMatch(SCOPE::contains)) {
-            return new ConnectorHttpException("The YouTube connection's sign-in does not include every permission it "
-                    + "needs. Sign in again on the YouTube connection in Settings > Connections and tick every permission "
-                    + "Google lists. YouTube said: " + why, status, path);
+            return new ConnectorHttpException("The YouTube connection's sign-in is missing permissions the connection needs; sign in again on the "
+                    + "YouTube connection in Settings > Connections and tick every permission Google lists. YouTube said: " + why, status, path);
         }
         if (reasons.stream().anyMatch(DISABLED::contains)) {
-            return new ConnectorHttpException("The YouTube Data API v3 is not enabled in the connection's Google Cloud "
-                    + "project. Enable it in Google Cloud > APIs & Services > Library, then sync again. YouTube said: "
+            return new ConnectorHttpException("The YouTube Data API v3 is not enabled in the connection's Google Cloud project; enable the API in "
+                    + "Google Cloud > APIs & Services > Library, then sync again. YouTube said: "
                     + why, status, path);
         }
         if (reasons.contains(COMMENTS_DISABLED)) {
-            return new ConnectorHttpException("Comments are turned off for this channel or its videos (videos made for "
-                    + "kids have none), so there are no comments to read. YouTube said: " + why, status, path);
+            return new ConnectorHttpException("Comments are turned off for this channel or the channel's videos (videos made for kids have none), "
+                    + "so there are no comments to read. YouTube said: " + why, status, path);
         }
         return plain;
     }

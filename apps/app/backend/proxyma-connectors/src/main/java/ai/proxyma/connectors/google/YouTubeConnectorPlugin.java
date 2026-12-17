@@ -55,7 +55,7 @@ public class YouTubeConnectorPlugin implements ConnectorPlugin {
             .noun("YouTube channel", "YouTube channels")
             .addTitle("Add your YouTube channel")
             .order(45)
-            .category(Category.CHAT)
+            .category(Category.SOCIAL)
             .mark("youtube")
             .fields(
                     FieldSpec.number(MAX_VIDEOS, "Newest videos").defaultValue(String.valueOf(DEFAULT_MAX_VIDEOS)).range(0, 1000)

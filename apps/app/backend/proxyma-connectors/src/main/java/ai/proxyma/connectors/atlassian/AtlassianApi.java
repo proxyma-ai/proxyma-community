@@ -94,8 +94,8 @@ final class AtlassianApi {
                 String email = connection.username();
                 String token = connection.secret("token") != null ? connection.secret("token") : connection.soleSecret();
                 if (email == null || email.isBlank() || token == null || token.isBlank()) {
-                    throw new ConnectorAuthException("This connection has no email address or API token. "
-                            + "Add them in Settings > Connections.");
+                    throw new ConnectorAuthException("This connection has no email address or API token; add the email address and API token in Settings "
+                            + "> Connections.");
                 }
                 return basic(email.strip() + ":" + token.strip());
             });
@@ -135,15 +135,15 @@ final class AtlassianApi {
     static String certificateProblem(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
             if (t instanceof CertificateExpiredException) {
-                return "The server's certificate has expired. Its administrator has to renew it.";
+                return "The server's certificate has expired; the server's administrator has to renew the certificate.";
             }
             if (t instanceof CertificateNotYetValidException) {
                 return "The server's certificate is not valid yet. Check this computer's date and time.";
             }
             String m = t.getMessage();
             if (m != null && m.contains("PKIX path building failed")) {
-                return "This computer does not trust the server's certificate. If your company uses "
-                        + "its own certificate authority, add it in Settings > Network.";
+                return "This computer does not trust the server's certificate; if your company uses a private certificate "
+                        + "authority, add the certificate authority in Settings > Network.";
             }
         }
         return null;
@@ -156,9 +156,9 @@ final class AtlassianApi {
         if (e.status() == 200) {
             // A 200 that is not JSON is almost always a login page served by a proxy or single
             // sign-on gateway in front of the server - authenticated as nobody.
-            return "The server answered with a page instead of its API. Check the URL is the server's own address.";
+            return "The server answered with a web page instead of the API; check that the URL is the server's own address.";
         }
-        if (e.status() == 404) return "Nothing answered at that URL (404). Check it is the server's root address.";
+        if (e.status() == 404) return "No server found at the URL. Check that the URL is the server's root address.";
         return e.getMessage();
     }
 

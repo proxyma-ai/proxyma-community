@@ -191,7 +191,7 @@ public class SmartChatMemory implements ChatMemory {
                                                         List<String> stepTitles) {
         StringBuilder sb = new StringBuilder(WORKFLOW_MARKER_PREFIX)
                 .append(" STARTED] The user invoked the workflow \"").append(workflowName)
-                .append("\". It has ").append(stepTitles.size())
+                .append("\"; the Help Center's languages are ").append(stepTitles.size())
                 .append(" steps, which you will be given one at a time as separate messages. ")
                 .append("Answer ONLY the step you have just been given and then stop - do not run ")
                 .append("ahead, and do not summarize steps that have not been given to you yet. ")
@@ -1628,6 +1628,36 @@ public class SmartChatMemory implements ChatMemory {
     // of a conversation carries attachments uploaded under an id the client minted).
     public Optional<Path> resolveOwnAttachment(String conversationId, String userId, String fileName) {
         return fileIn(buildConversationDir(conversationId, userId).resolve("attachments"), fileName);
+    }
+
+    /** Whether anything was attached to this conversation by the user asking - the folder saveAttachment wrote for them. */
+    public boolean hasAttachments(String conversationId, String userId) {
+        try {
+            Path dir = buildConversationDir(conversationId, userId).resolve("attachments");
+            if (!Files.isDirectory(dir)) return false;
+            try (var files = Files.list(dir)) {
+                return files.anyMatch(Files::isRegularFile);
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            log.debug("[SmartMemory] could not list what is attached to {}: {}", conversationId, e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Whether a path the model named lies inside THIS conversation's own folder, as this user keeps it: what was
+     * attached to it and its own offloaded results. Anything that is no such path, or no path at all, does not.
+     */
+    public boolean inOwnFolder(String conversationId, String userId, String path) {
+        if (path == null || path.isBlank()) return false;
+        try {
+            Path dir = buildConversationDir(conversationId, userId);
+            Path target = Path.of(path).toAbsolutePath().normalize();
+            return target.startsWith(dir) && !target.equals(dir);
+        } catch (IllegalArgumentException e) {
+            // InvalidPathException is one too.
+            return false;
+        }
     }
 
     // One flat file directly inside `dir`, or nothing: no separator, not "." or "..", and the

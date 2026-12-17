@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, type ComponentType, type ReactNode, type Ref } from 'react'
+import { forwardRef, useId, type ComponentType, type ReactNode, type Ref } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { cn } from './cn'
 import { iconButton, type IconButtonSize, type IconButtonTone } from './iconButton'
@@ -22,6 +22,11 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
   side?: 'top' | 'bottom'
   /** An action in flight: the Spinner in place of the glyph, `aria-busy`, and no second press. */
   busy?: boolean
+  /**
+   * WHY it cannot be used now, translated (as Button's): with `disabled`, it stays focusable (`aria-disabled`, presses
+   * refused) and its tooltip says the reason after its name, which a screen reader reads as its description.
+   */
+  disabledReason?: string
 }
 
 /**
@@ -32,10 +37,12 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
  * `iconButton()` stays for a control that is not a plain button (a motion button, a link).
  */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon: Icon, label, size = 'md', tone = 'default', tooltip = true, side = 'top', busy, disabled, className, type = 'button', ...props },
+  { icon: Icon, label, size = 'md', tone = 'default', tooltip = true, side = 'top', busy, disabled, disabledReason, className, type = 'button', onClick, ...props },
   ref,
 ) {
   const glyph = size === 'sm' ? 14 : 16
+  const reasonId = useId()
+  const gated = !!disabled && !!disabledReason && !busy
   const button = (
     <button
       {...props}
@@ -43,12 +50,18 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       type={type}
       aria-label={label}
       aria-busy={busy || undefined}
-      disabled={disabled || busy}
-      className={cn(iconButton(size, tone), className)}
+      // A gated button keeps its focus (aria-disabled) so the reason can be reached; presses stop here.
+      disabled={gated ? undefined : disabled || busy}
+      aria-disabled={gated || undefined}
+      aria-describedby={gated ? reasonId : props['aria-describedby']}
+      onClick={gated ? e => e.preventDefault() : onClick}
+      className={cn(iconButton(size, tone), gated && 'cursor-not-allowed opacity-50', className)}
     >
       {busy ? <Spinner size={glyph} className="text-inherit" /> : <Icon size={glyph} aria-hidden="true" />}
+      {gated && <span id={reasonId} className="sr-only">{disabledReason}</span>}
     </button>
   )
+  if (gated) return <Tooltip label={`${typeof tooltip === 'string' ? tooltip : label}: ${disabledReason}`} side={side}>{button}</Tooltip>
   if (tooltip === false) return button
   return <Tooltip label={typeof tooltip === 'string' ? tooltip : label} side={side}>{button}</Tooltip>
 })
@@ -59,7 +72,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
  * icon-button rule), `aria-pressed`, and named by its tooltip, since a glyph alone names nothing.
  * The graph's options drew this by hand until the kit had it.
  */
-export function IconToggleButton({ icon: Icon, label, tooltip, pressed, onToggle, filled, size = 'md', side = 'top', disabled, className }: {
+export function IconToggleButton({ icon: Icon, label, tooltip, pressed, onToggle, filled, size = 'md', side = 'top', disabled, disabledReason, className }: {
   icon: Glyph
   /** The accessible name - and the tooltip, unless `tooltip` says it at more length. */
   label: string
@@ -72,19 +85,26 @@ export function IconToggleButton({ icon: Icon, label, tooltip, pressed, onToggle
   size?: IconButtonSize
   side?: 'top' | 'bottom'
   disabled?: boolean
+  /** WHY it cannot be used now, translated: it stays focusable and its tooltip says so (IconButton's). */
+  disabledReason?: string
   className?: string
 }) {
+  const reasonId = useId()
+  const gated = !!disabled && !!disabledReason
   return (
-    <Tooltip label={tooltip ?? label} side={side}>
+    <Tooltip label={gated ? `${tooltip ?? label}: ${disabledReason}` : tooltip ?? label} side={side}>
       <button
         type="button"
-        onClick={onToggle}
+        onClick={gated ? undefined : onToggle}
         aria-label={label}
         aria-pressed={pressed}
-        disabled={disabled}
-        className={cn(pressed ? cn(iconButton(size, null), 'text-brand-legible') : iconButton(size), className)}
+        disabled={gated ? undefined : disabled}
+        aria-disabled={gated || undefined}
+        aria-describedby={gated ? reasonId : undefined}
+        className={cn(pressed ? cn(iconButton(size, null), 'text-brand-legible') : iconButton(size), gated && 'cursor-not-allowed opacity-50', className)}
       >
         <Icon size={size === 'sm' ? 14 : 16} aria-hidden="true" className={cn(filled && pressed && 'fill-current')} />
+        {gated && <span id={reasonId} className="sr-only">{disabledReason}</span>}
       </button>
     </Tooltip>
   )

@@ -52,7 +52,7 @@ final class McpTransports {
     private static final Logger log = LoggerFactory.getLogger(McpTransports.class);
 
     /**
-     * What a local server inherits from Proxyma's environment - nothing else. It has to include the
+     * What a local server inherits from Proxyma's environment - nothing else; the Help Center's languages are to include the
      * SDK's own defaults (on Linux HOME, LOGNAME, PATH, SHELL, TERM and USER), because
      * {@link ServerParameters} merges those into every server's variables and the SDK applies them
      * AFTER {@link CleanEnvStdioTransport#getProcessBuilder()} has cleaned the environment.

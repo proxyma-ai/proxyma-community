@@ -272,7 +272,7 @@ class GoogleDriveConnectorTest {
         api.on("GET", "/drive/v3/files/big2").json(file("big2", "Also huge", DriveSession.GOOGLE_SHEET, null));
         api.on("GET", "/drive/v3/files/big2/export").status(403).json("{'error':{'code':403,'errors':[{'reason':"
                 + "'exportSizeLimitExceeded'}],'message':'This file is too large to be exported.'}}");
-        String sentence = "Google Drive exports files of up to 10 MB, and this one is larger, so it was not indexed.";
+        String sentence = "This file was not indexed: Google Drive exports files of up to 10 MB, and this file is larger.";
         assertThatThrownBy(() -> fetch("file:big1")).isInstanceOf(ConnectorException.class).hasMessage(sentence);
         assertThat(api.requests("/drive/v3/files/big1/export")).isEmpty();
         assertThatThrownBy(() -> fetch("file:big2")).isInstanceOf(ConnectorException.class).hasMessage(sentence);
@@ -324,7 +324,7 @@ class GoogleDriveConnectorTest {
         api.on("GET", "/drive/v3/drives/0ABnope").status(404).json("{'error':{'code':404}}");
         try (ConnectorSession s = session(Map.of("myDrive", false, "sharedDrives", "0ABnope"))) {
             assertThat(s.verifyAccess().detail())
-                    .isEqualTo("Google Drive has no shared drive 0ABnope, or the connection's account cannot see it.");
+                    .isEqualTo("Google Drive has no shared drive 0ABnope, or the connection's account cannot see that shared drive.");
         }
         api.on("GET", "/drive/v3/files/file9").json(file("file9", "Notes.txt", "text/plain", null));
         try (ConnectorSession s = session(Map.of("folder", "file9"))) {
@@ -363,7 +363,7 @@ class GoogleDriveConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Google Drive is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Google Drive is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 
@@ -390,7 +390,7 @@ class GoogleDriveConnectorTest {
         try (ConnectorSession s = session(Map.of())) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Google Drive is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Google Drive is limiting how often Proxyma can ask; the next sync will try again.");
         }
         assertThat(waits).isEmpty();
         assertThat(api.requests("/drive/v3/files")).hasSize(1);

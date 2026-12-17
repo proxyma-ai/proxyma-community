@@ -13,16 +13,16 @@ import type { Translate } from '@/i18n'
 // withdrawn, replaced (a newer draft took its place), expired (nobody decided in time).
 export function approvalOutcomeText(title: string | null | undefined, t: Translate): string {
   const m = /^\s*([a-z_]+)\s*:\s*(\S.*?)\s*$/i.exec(title ?? '')
-  if (!m) return t('A decision on a write')
+  if (!m) return t('Approval decision')
   const tool = toolDisplayName(m[2], t)
   switch (m[1].toLowerCase()) {
     case 'granted': return t('Approved: {tool}', { tool })
     case 'denied': return t('Denied: {tool}', { tool })
-    case 'held': return t('Approved, waiting to be sent: {tool}', { tool })
-    case 'failed': return t('Approved, but it failed: {tool}', { tool })
+    case 'held': return t('Approved, queued: {tool}', { tool })
+    case 'failed': return t('Approved, but could not run: {tool}', { tool })
     case 'withdrawn': return t('Withdrawn: {tool}', { tool })
     case 'replaced': return t('Replaced by a newer draft: {tool}', { tool })
-    case 'expired': return t('Nobody decided in time: {tool}', { tool })
+    case 'expired': return t('Expired: {tool}', { tool })
     default: return t('Decided: {tool}', { tool })
   }
 }

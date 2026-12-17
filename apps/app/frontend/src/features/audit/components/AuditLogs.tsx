@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
-  Caption, FadeSwap, Presence, SettingsSections, StatGrid, StatTile, SubNavTabs,
+  Caption, FadeSwap, Presence, SettingsIntro, SettingsSections, StatGrid, StatTile, SubNavTabs,
 } from '@/components/ui/kit'
 import { useTranslation } from '@/i18n'
 import { FEATURES } from '@/config/features'
@@ -26,13 +26,14 @@ export type AuditPageTab = 'llm' | 'tools' | 'guardrails' | 'diagnostics' | 'act
  * it has no Diagnostics tab - and whether "who" is worth a column.
  *
  * <p>`initialTab` is how another page links here - the About tab's "See what is sent" opens
- * Diagnostics.
+ * Diagnostics. `intro` is the page's caption where the page's title is the window's (Settings > Logs):
+ * pulled up under that title as SettingsSections' own intro is, above the tabs.
  */
-export function AuditLogs({ initialTab }: { initialTab?: string | null }) {
+export function AuditLogs({ initialTab, intro }: { initialTab?: string | null; intro?: ReactNode }) {
   const { t } = useTranslation()
   const multiUser = FEATURES.auth
   const tabs = [
-    { key: 'llm' as const, label: t('LLM calls') },
+    { key: 'llm' as const, label: t('AI model calls') },
     { key: 'tools' as const, label: t('Tool calls') },
     { key: 'guardrails' as const, label: t('Guardrails') },
     ...(multiUser ? [] : [{ key: 'diagnostics' as const, label: t('Diagnostics') }]),
@@ -50,6 +51,8 @@ export function AuditLogs({ initialTab }: { initialTab?: string | null }) {
 
   return (
     <div className="space-y-6">
+      {/* The tab's subtitle: under the window's title in Settings, on the page elsewhere (SettingsIntro). */}
+      {intro && <SettingsIntro>{intro}</SettingsIntro>}
       <SubNavTabs tabs={tabs} active={tab} onChange={setTab} ariaLabel={t('Logs')} />
       {/* Each tab's sections are ruled off as every Settings tab's are (SettingsSections), and the
           tab fades in where the last one was (FadeSwap). */}
@@ -87,7 +90,7 @@ function ToolCallsPanel({ multiUser }: { multiUser: boolean }) {
     <AuditTabBody
       tab="TOOL"
       title={t('Tool calls')}
-      caption={t('What each call was given and what it returned.')}
+      caption={t('The input and output of each call.')}
       multiUser={multiUser}
       logCaption={t('Every tool call, newest first.')}
       summary={d => {

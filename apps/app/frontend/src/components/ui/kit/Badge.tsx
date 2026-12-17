@@ -16,7 +16,7 @@ interface Props {
   variant?: 'brand' | 'featured' | 'electric' | 'success' | 'warning' | 'danger' | 'neutral' | 'outline'
   /** For `outline`: a fact that is bad news (a mood of "bad", a revoked key) takes `danger` ink. */
   tone?: 'neutral' | 'danger' | 'warning' | 'brand'
-  /** `sm` (20px) sits inside a 14px title line without four overrides; `md` is 24px. */
+  /** `sm` (16px) sits inside a 13px title line without four overrides; `md` is 20px. */
   size?: 'sm' | 'md'
   /** A count or figure: medium weight, digits in the readout face. */
   numeric?: boolean
@@ -36,10 +36,11 @@ interface Props {
  * person was in. A word the USER typed (a tag) is not a badge at all but a `Chip`.
  *
  * THE BUTTON'S SHAPE, SMALLER - never a pill (the maintainer, 2026-11-08: "The badges should not be
- * pill style, they should be similar to the primary buttons, but smaller"). A fixed height - 24px,
- * 20px for `sm` - and `rounded-sm` (6px): the button's corner in proportion, 8px on a 32-36px
- * button being a quarter of its height. These were `rounded-md` (8px) on 18-20px, which is all
- * but a full pill, and read as one. These carry WORDS - Admin, Enterprise, Revoked, Most popular.
+ * pill style, they should be similar to the primary buttons, but smaller"). A fixed height - 20px,
+ * 16px for `sm`, the glass kit's badge beside its 28px button (since 2026-12-06; 24 and 20 beside the
+ * 32-36px buttons before) - and `rounded-sm` (6px): the button's 8px corner in proportion. Words at
+ * 12px, the scale's floor, where the glass kit sets 10px. These carry WORDS - Admin, Enterprise,
+ * Revoked, Most popular.
  *
  * The three brand variants differ only in WEIGHT - the solid fill, then two on the NEUTRAL selected
  * fill with the brand's ink (the brand is never a tinted background, since 2026-10-28): `featured`
@@ -54,7 +55,7 @@ export function Badge({ label, variant = 'neutral', tone = 'neutral', size = 'md
     <span
       className={cn(
         'inline-flex items-center gap-1 rounded-sm whitespace-nowrap text-xs leading-none',
-        size === 'sm' ? 'h-5 px-1.5' : 'h-6 px-2',
+        size === 'sm' ? 'h-4 px-1.5' : 'h-5 px-2',
         variant === 'outline' || numeric ? 'font-medium' : 'font-semibold',
         numeric && 'data-readout',
         variant === 'brand' && 'bg-brand-solid text-brand-on-solid',

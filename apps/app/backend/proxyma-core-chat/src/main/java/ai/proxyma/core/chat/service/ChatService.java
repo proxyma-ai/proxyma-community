@@ -214,7 +214,7 @@ public class ChatService {
         if (conversationId == null || chatModules.isEmpty()) return null;
         Optional<AgentProfile> profile = AgentProfiles.of(chatModules, conversationId, userId);
         if (profile.isEmpty() || !profile.get().narrowsSkills()) return null;
-        return name -> agentMayRead(profile.get(), name);
+        return name -> agentMayRead(conversationId, profile.get(), name);
     }
 
     // The first module's own head for this conversation (ChatModule.basePrompt), or null for the
@@ -346,6 +346,104 @@ public class ChatService {
         chatMemory.setUnlockedSkillNames(conversationId, String.join("\n", unlocked));
     }
 
+    /** What a message brought that its conversation takes: the skills (and MCP servers), the "@" names, the files, whether a workflow may run. */
+    record Picks(List<String> skills, List<String> mentions, List<String> files, boolean workflows) {}
+
+    private static final String FILE_READER = "convertDocument";
+    /** The tools that read a file by its path, each in its `filePath` argument. */
+    private static final Set<String> FILE_TOOLS = Set.of(FILE_READER, "read", "grep");
+
+    /**
+     * The picks of a person's message, less what its conversation does not take. An ordinary chat's and a saved
+     * agent's come back as they were sent (their profiles narrow what is loaded). A conversation a module keeps to
+     * its agent's own tool sets ({@link ChatModule#ownToolSetsOnly}) keeps only those - the skills the page itself
+     * sends for the agent - and no source, project or workflow, and a file only where the module says the person may
+     * attach one ({@link ChatModule#takesFiles}) or one of those sets reads files: so nothing else the request names
+     * is switched on, and the message does not tell the model that it was.
+     */
+    Picks picksFor(String conversationId, String userId, List<String> skills, List<String> mentions, List<String> files) {
+        List<String> picked = skills == null ? List.of() : skills.stream().filter(java.util.Objects::nonNull).toList();
+        List<String> attached = files == null ? List.of() : files;
+        if (!ownToolSetsOnly(conversationId)) return new Picks(picked, mentions == null ? List.of() : mentions, attached, true);
+        Optional<AgentProfile> profile = AgentProfiles.of(chatModules, conversationId, userId);
+        List<String> own = profile.isEmpty() ? List.of() : picked.stream()
+                .filter(name -> agentMayRead(conversationId, profile.get(), name)).toList();
+        boolean readsFiles = takesFiles(conversationId, userId) || profile.isPresent() && toolSkillGating.skillsUnlocking(FILE_READER).stream()
+                .anyMatch(set -> agentMayRead(conversationId, profile.get(), set));
+        int dropped = picked.size() - own.size() + (mentions == null ? 0 : mentions.size()) + (readsFiles ? 0 : attached.size());
+        if (dropped > 0) log.info("[Chat] {} pick(s) dropped from a message to {}: its agent is not given them", dropped, conversationId);
+        return new Picks(own, List.of(), readsFiles ? attached : List.of(), false);
+    }
+
+    // Whether any module keeps this conversation to its agent's own tool sets. One that fails to answer is
+    // taken to have said yes: the picks are lost for a turn, never let in.
+    private boolean ownToolSetsOnly(String conversationId) {
+        if (conversationId == null) return false;
+        for (ChatModule module : chatModules) {
+            try {
+                if (module.ownToolSetsOnly(conversationId)) return true;
+            } catch (RuntimeException e) {
+                log.warn("[Chat] a chat module could not say what a message in {} may pick: {}", conversationId, e.getMessage());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Whether the person may attach a file in a conversation kept to its agent's own sets (ChatModule.takesFiles). A
+    // module that fails to answer says no.
+    private boolean takesFiles(String conversationId, String userId) {
+        if (conversationId == null) return false;
+        for (ChatModule module : chatModules) {
+            try {
+                if (module.takesFiles(conversationId, userId)) return true;
+            } catch (RuntimeException e) {
+                log.warn("[Chat] a chat module could not say whether {} takes files: {}", conversationId, e.getMessage());
+            }
+        }
+        return false;
+    }
+
+    // Whether this conversation's agent, given no tool set that reads a file, is lent the one that does: the person
+    // may attach here, and has.
+    private boolean readsItsAttachments(String conversationId) {
+        String userId = SearchContext.getUserId();
+        return takesFiles(conversationId, userId) && chatMemory.hasAttachments(conversationId, userId);
+    }
+
+    /**
+     * What is offered, and the reader of an attached file where the conversation needs it (ChatModule.takesFiles):
+     * convertDocument is in the Documents and Office groups, which such an agent is not given, so a file attached to
+     * its conversation reached it as a path nothing it had could open. Nothing is added before something is attached,
+     * so its other turns carry no more than they did.
+     */
+    List<ToolCallback> withAttachmentReader(String conversationId, List<ToolCallback> advertised) {
+        if (chatModules.isEmpty() || !toolSkillGating.isLicensed(FILE_READER)
+                || advertised.stream().anyMatch(cb -> FILE_READER.equals(cb.getToolDefinition().name()))
+                || !readsItsAttachments(conversationId)) return advertised;
+        Optional<ToolCallback> reader = toolCallbacks.stream()
+                .filter(cb -> FILE_READER.equals(cb.getToolDefinition().name())).findFirst();
+        if (reader.isEmpty()) return advertised;
+        List<ToolCallback> out = new ArrayList<>(advertised);
+        out.add(reader.get());
+        return out;
+    }
+
+    /**
+     * Null, or why a file tool may not open what it names. In a conversation kept to its agent's own sets a file is
+     * one of THIS conversation's: the tools' own sandbox (OffloadFileAccess) is every conversation of the person's,
+     * which is the main chat's to read and not such an assistant's.
+     */
+    private String fileNotHere(String conversationId, String toolName, String arguments) {
+        if (!FILE_TOOLS.contains(toolName) || chatModules.isEmpty() || !ownToolSetsOnly(conversationId)) return null;
+        String path = textArgument(arguments, "filePath");
+        // No path: the tool's own argument check says so.
+        if (path == null || chatMemory.inOwnFolder(conversationId, SearchContext.getUserId(), path)) return null;
+        log.warn("[Chat] '{}' refused in {}: the file is not this conversation's", toolName, conversationId);
+        return failure("That file is not part of this conversation. Only a file attached to this conversation, or a "
+                + "result saved in it, can be read here - use the exact path you were given.");
+    }
+
     // Loads a skill into the conversation by putting its full instructions into the history as a
     // message, once, at the point it was loaded - never into the system prompt, which stays exactly
     // as it was resolved on turn 1. This is the same shape a model-initiated readSkill already had:
@@ -399,10 +497,14 @@ public class ChatService {
     void applyPickedMcpServers(String conversationId, List<String> names, String userId) {
         if (externalTools == null || names == null || names.isEmpty()) return;
         Set<String> unlocked = unlockedSkillNames(conversationId);
+        // As applyPickedSkills: a saved agent's conversation loads only a server its profile lets it read.
+        // Its tools were refused at the call already; its instructions went into the history all the same.
+        java.util.function.Predicate<String> readable = skillsListedFor(conversationId, userId);
         List<String> picked = new ArrayList<>();
         List<Message> injected = new ArrayList<>();
         for (String name : names) {
             if (name == null || !externalTools.owns(name)) continue;
+            if (readable != null && !readable.test(name)) continue;
             boolean already = unlocked.stream().anyMatch(n -> n.equalsIgnoreCase(name));
             if (already) {
                 injected.addAll(SmartChatMemory.skillReminderMessages(name));
@@ -559,7 +661,7 @@ public class ChatService {
     // registered their abort flag yet, stamped with when they were started. Only such a turn can
     // be stopped "in advance", and only by a stop that came after it was started - see stop().
     private final ConcurrentHashMap<String, Long> turnsDispatched = new ConcurrentHashMap<>();
-    // How long an unconsumed stop request stays meaningful. It has to outlast the longest wait
+    // How long an unconsumed stop request stays meaningful; the Help Center's languages are to outlast the longest wait
     // that can happen BEFORE registration - lockMemory() behind a condensation, whose summarizer
     // call is minutes - while still expiring, because the marker is otherwise consumed by the next
     // turn to register on this conversation and a stray one would abort a turn nobody stopped.
@@ -935,10 +1037,13 @@ public class ChatService {
             // With the feature off a "/Name" chip resolves to a skill or to nothing, exactly as it
             // did before workflows existed. Gated HERE rather than inside resolveWorkflowMention so
             // the log line that class writes about ignored picks does not fire either.
-            WorkflowService.WorkflowDetail workflow = workflowsEnabled && !continuation
-                    ? resolveWorkflowMention(skillMentions, userId) : null;
-            List<String> plainSkillMentions = skillMentions == null ? List.of()
-                    : skillMentions.stream()
+            // Less what a module says this conversation never takes (ChatModule.ownToolSetsOnly): a
+            // channel's assistant is given no skill, source or workflow of the rest of the app.
+            Picks picks = continuation ? new Picks(List.of(), List.of(), List.of(), false)
+                    : picksFor(conversationId, userId, skillMentions, mentions, attachmentPaths);
+            WorkflowService.WorkflowDetail workflow = workflowsEnabled && picks.workflows()
+                    ? resolveWorkflowMention(picks.skills(), userId) : null;
+            List<String> plainSkillMentions = picks.skills().stream()
                             .filter(n -> workflow == null || !workflow.name().equalsIgnoreCase(n))
                             .toList();
             Set<String> requestedSkillIds = chatSkillService.resolveIdsForNames(plainSkillMentions, userId);
@@ -1029,9 +1134,8 @@ public class ChatService {
                 // reporting success. Says which workflow and which provider, because the fix is one
                 // edit in Settings > Workflows.
                 throw new IllegalStateException("Workflow '" + workflow.name()
-                        + "' is set to run on a provider that is no longer configured. Open it in "
-                        + "Settings > Workflows and pick another, or clear the choice to run it on "
-                        + "the main chat model.");
+                        + "' is set to run on a provider that is no longer configured; open the workflow in Settings > "
+                                + "Workflows and pick another provider, or clear the choice to run the workflow on the main chat model.");
             }
             // ONE session for the whole turn. Resolving per iteration would rebuild an overridden
             // model every time round the loop - it is deliberately uncached - and the tool list is
@@ -1080,9 +1184,9 @@ public class ChatService {
             // leader) is no source to prioritize: it leaves that list, and the module's note goes in
             // its place (ChatModule.claimMentions).
             ModuleMentions claimed = continuation ? ModuleMentions.NONE
-                    : claimModuleMentions(chatModules, conversationId, userId, mentions);
+                    : claimModuleMentions(chatModules, conversationId, userId, picks.mentions());
             String userTurn = continuation ? null : buildUserTurn(message, claimed.sourceMentions(), plainSkillMentions,
-                    workflow == null ? List.of() : List.of(workflow.name()), attachmentPaths) + claimed.block();
+                    workflow == null ? List.of() : List.of(workflow.name()), picks.files()) + claimed.block();
             Long lastBeforeTurn = chatMemory.lastMessageId(conversationId);
             turnFloors.put(conversationId, lastBeforeTurn == null ? 0L : lastBeforeTurn);
             // What opens the turn: what the user sent, or the reports nobody was there to receive.
@@ -2169,7 +2273,7 @@ public class ChatService {
      * work from the agent that deployed it; the person talks to that agent (the maintainer, 2026-11-04).
      */
     public static final String DEPLOYED_AGENT_REFUSAL =
-            notice("A deployed agent takes no messages. Ask the agent that deployed it instead.");
+            notice("Deployed agents take no messages; message the parent agent instead.");
 
     // Marks a sentence a person reads, for the list the page translates from (tools/i18n/server-messages.mjs).
     private static String notice(String sentence) {
@@ -2320,7 +2424,7 @@ public class ChatService {
         // truncation would invalidate. Rejected identically (the caller maps
         // IllegalStateException to 409) rather than waited on - the user can retry in a moment.
         if (chatMemory.isCondensing(conversationId)) {
-            throw new IllegalStateException("Cannot rewind conversationId=" + conversationId + " while it is being condensed");
+            throw new IllegalStateException("Cannot rewind conversationId=" + conversationId + " while the conversation is being condensed");
         }
         chatMemory.rewindTo(conversationId, messageId);
         log.info("[Chat] rewound conversationId={} to messageId={}", conversationId, messageId);
@@ -3152,10 +3256,10 @@ public class ChatService {
         // Less the skills a saved agent is not given (AgentProfile.withheldSkills): their tools are
         // never unlocked, however the skill came to be read.
         Set<String> unlocked = unlockedForAgent(conversationId, unlockedSkillNames(conversationId));
-        List<ToolCallback> advertised = withoutQuestionsWhereUnwatched(conversationId,
+        List<ToolCallback> advertised = withAttachmentReader(conversationId, withoutQuestionsWhereUnwatched(conversationId,
                 withExternalTools(toolSkillGating.resolveAdvertised(
                 toolCallbacks, coreToolCallbacks, unlocked, conversationId,
-                SearchContext.getUserId()), unlocked, SearchContext.getUserId()));
+                SearchContext.getUserId()), unlocked, SearchContext.getUserId())));
         // Advertised per CALL now - the session owns the options object that used to be mutated
         // here, which read as though the options were constant across a turn. They never were.
         log.debug("[Chat] iter={} advertising {} tool(s)", iteration, advertised.size());
@@ -3757,14 +3861,16 @@ public class ChatService {
         Optional<AgentProfile> profile = AgentProfiles.of(chatModules, conversationId, SearchContext.getUserId());
         if (profile.isEmpty() || !profile.get().narrowsSkills()) return unlocked;
         Set<String> out = new LinkedHashSet<>();
-        for (String name : unlocked) if (agentMayRead(profile.get(), name)) out.add(name);
+        for (String name : unlocked) if (agentMayRead(conversationId, profile.get(), name)) out.add(name);
         return out;
     }
 
     // Whether a saved agent's profile lets it read this skill: a tool set (a group, a module's skill, a
-    // connected MCP server) only as its allow-list and denials say, any other skill unless denied by name.
-    private boolean agentMayRead(AgentProfile profile, String skillName) {
-        return profile.allowsSkill(skillName, isToolSetSkill(skillName));
+    // connected MCP server) only as its allow-list and denials say; any other skill unless denied by name, and
+    // none where the conversation keeps to its agent's own sets (ChatModule.ownToolSetsOnly).
+    private boolean agentMayRead(String conversationId, AgentProfile profile, String skillName) {
+        boolean toolSet = isToolSetSkill(skillName);
+        return profile.allowsSkill(skillName, toolSet) && (toolSet || !ownToolSetsOnly(conversationId));
     }
 
     // A skill that offers tools of its own kind: one of the gate's groups, or a connected MCP server's.
@@ -3794,11 +3900,13 @@ public class ChatService {
             return failure("The tool " + toolName + " is not given to this agent. Its tools are set on the "
                     + "agent's Access tab; work with the tools you were offered.");
         }
+        // Read with the file it was attached for (withAttachmentReader); which file is fileNotHere's to say.
+        if (FILE_READER.equals(toolName) && readsItsAttachments(conversationId)) return null;
         Set<String> skills = profile.get().withheldSkills();
         if ((skills == null || skills.isEmpty()) && profile.get().allowedSkills() == null) return null;
         if (READ_SKILL.equals(toolName)) {
             String skill = skillNameOf(arguments);
-            if (skill != null && !agentMayRead(profile.get(), skill)) {
+            if (skill != null && !agentMayRead(conversationId, profile.get(), skill)) {
                 return failure("The skill " + skill + " is not given to this agent. Its tools are set on the "
                         + "agent's Access tab; work with the tools you were offered.");
             }
@@ -3829,9 +3937,13 @@ public class ChatService {
     private static final String READ_SKILL = "readSkill";
 
     private static String skillNameOf(String arguments) {
+        return textArgument(arguments, "skillName");
+    }
+
+    private static String textArgument(String arguments, String name) {
         if (arguments == null || arguments.isBlank()) return null;
         try {
-            com.fasterxml.jackson.databind.JsonNode node = JSON.readTree(arguments).path("skillName");
+            com.fasterxml.jackson.databind.JsonNode node = JSON.readTree(arguments).path(name);
             return node.isTextual() ? node.asText() : null;
         } catch (Exception e) {
             return null;
@@ -3876,6 +3988,7 @@ public class ChatService {
             // the same reasoning: the advertised list hides it, this is what stops it. Asked of the
             // conversation, so the agent's sub-agents are held to it as well.
             if (refusal == null) refusal = refusedToAgent(conversationId, toolCall.name(), toolCall.arguments());
+            if (refusal == null) refusal = fileNotHere(conversationId, toolCall.name(), toolCall.arguments());
             if (refusal != null) {
                 refusedCalls.add(trackingId);
                 publishToolResult(conversationId, trackingId, refusal);
@@ -4084,7 +4197,7 @@ public class ChatService {
             // (2026-11-05, the maintainer's auto-approve). It runs here, in the turn, as Auto always did.
             if (unwatched(conversationId)) {
                 return approveAutomatically(conversationId, userId, toolCall, trackingId,
-                        ai.proxyma.core.chat.agents.ApprovalInbox.AUTO_AGENT, "Approved automatically: Auto permission mode");
+                        ai.proxyma.core.chat.agents.ApprovalInbox.AUTO_AGENT, "Auto-approved: Auto permission mode");
             }
             noteApproval(trackingId, "Allowed: Auto permission mode", false);
             return null;
@@ -4094,7 +4207,7 @@ public class ChatService {
         if (unwatched(conversationId)) {
             if (autoApproves(conversationId)) {
                 return approveAutomatically(conversationId, userId, toolCall, trackingId,
-                        ai.proxyma.core.chat.agents.ApprovalInbox.AUTO_PROJECT, "Approved automatically by the project");
+                        ai.proxyma.core.chat.agents.ApprovalInbox.AUTO_PROJECT, "Auto-approved by the project");
             }
             noteApproval(trackingId, "Waiting in the approvals inbox", false);
             return approvalInbox.park(conversationId, userId, toolCall);

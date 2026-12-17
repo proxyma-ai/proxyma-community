@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import axios from 'axios'
 import { chatAttachmentApi } from '../services/chatAttachmentApi'
 import type { ChatAttachment } from '../types/chat.types'
+import { attachable } from '../utils/attachmentTypes'
 import { useTranslation } from '@/i18n'
 
 
@@ -44,17 +45,25 @@ export function useAttachmentUploader(
     const files = Array.from(fileList)
     if (files.length === 0) return
     const convId = ensureConversationId()
-    const newAttachments: ChatAttachment[] = files.map(file => ({
+    // A file of a type no message takes is refused HERE, on its chip, and never uploaded - a dropped
+    // file goes past the picker's own filter (utils/attachmentTypes.ts).
+    const newAttachments: ChatAttachment[] = files.map(file => attachable(file.name) ? {
       id: crypto.randomUUID(),
       file,
       status: 'uploading',
       progress: 0,
-    }))
+    } : {
+      id: crypto.randomUUID(),
+      file,
+      status: 'failed',
+      progress: 0,
+      error: t('This file type is not supported.'),
+    })
     const next = [...attachmentsRef.current, ...newAttachments]
     attachmentsRef.current = next
     onAttachmentsChange(next)
 
-    newAttachments.forEach(att => {
+    newAttachments.filter(att => att.status === 'uploading').forEach(att => {
       const controller = new AbortController()
       abortControllersRef.current.set(att.id, controller)
       chatAttachmentApi.uploadAttachment(

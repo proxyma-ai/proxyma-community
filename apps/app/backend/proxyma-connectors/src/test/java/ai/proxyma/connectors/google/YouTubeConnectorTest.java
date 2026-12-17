@@ -4,6 +4,7 @@ import ai.proxyma.core.connector.AccessCheck;
 import ai.proxyma.core.connector.ConnectorType;
 import ai.proxyma.core.connector.ItemGoneException;
 import ai.proxyma.core.connector.ItemMetadata;
+import ai.proxyma.core.connector.spi.AccountIdentity;
 import ai.proxyma.core.connector.spi.AuthKind;
 import ai.proxyma.core.connector.spi.ConfigValidator;
 import ai.proxyma.core.connector.spi.ConnectionTestResult;
@@ -114,6 +115,69 @@ class YouTubeConnectorTest {
 
     // -- the connection ------------------------------------------------------------------------
 
+    // YouTube's picture hosts answered by the loopback server: every https://yt3.ggpht.com/... request goes to it.
+    private ConnectorHttp picturesOnLoopback() {
+        java.net.URI loop = java.net.URI.create(api.baseUrl());
+        org.springframework.http.client.SimpleClientHttpRequestFactory direct =
+                new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        return new ConnectorHttp((uri, method) -> direct.createRequest("yt3.ggpht.com".equals(uri.getHost())
+                ? java.net.URI.create(loop.getScheme() + "://" + loop.getAuthority() + uri.getRawPath()) : uri, method),
+                null, null);
+    }
+
+    private void channelWithPicture(String pictureUrl) {
+        api.on("GET", "/youtube/v3/channels").json("{'items':[{'id':'UCowner','snippet':{'title':'Cam Am Tieu Dao',"
+                + "'customUrl':'@camamtieudao','thumbnails':{'default':{'url':'" + pictureUrl + "'},"
+                + "'medium':{'url':'https://yt3.ggpht.com/s240'}}}}]}");
+    }
+
+    @Test
+    @DisplayName("Test and the read after a sign-in say the channel - id, name, handle and its 88px picture, inline")
+    void channelIdentity() {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G'};
+        api.on("GET", "/s88").body(png, "image/png");
+        channelWithPicture("https://yt3.ggpht.com/s88");
+        AccountIdentity expected = new AccountIdentity("UCowner", "Cam Am Tieu Dao", "@camamtieudao",
+                "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(png));
+
+        ConnectionTestResult ok = new YouTubeConnectionPlugin().test(token(), picturesOnLoopback());
+        assertThat(ok.ok()).isTrue();
+        assertThat(ok.identity()).isEqualTo(expected);
+        assertThat(new YouTubeConnectionPlugin().identity(token(), picturesOnLoopback())).contains(expected);
+        // Downloaded without the connection's credential.
+        assertThat(api.requests("/s88").get(0).header("Authorization")).isNull();
+        // One channels.list for the identity: the 1-unit identity request, nothing more of the Data API.
+        api.reset();
+        channelWithPicture("https://yt3.ggpht.com/s88");
+        api.on("GET", "/s88").body(png, "image/png");
+        new YouTubeConnectionPlugin().identity(token(), picturesOnLoopback());
+        assertThat(api.requests().stream().filter(r -> r.path().startsWith("/youtube/v3/")).count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a channel's picture is taken only from YouTube's picture hosts, and only as an image a page draws safely")
+    void channelPictureOnlyFromYouTube() {
+        api.on("GET", "/s88").body(new byte[] {1, 2, 3}, "image/png");
+        // Anywhere else - here the loopback server's own address - is never asked.
+        channelWithPicture(api.url("/s88"));
+        AccountIdentity elsewhere = new YouTubeConnectionPlugin().identity(token(), picturesOnLoopback()).orElseThrow();
+        assertThat(elsewhere.picture()).isNull();
+        assertThat(elsewhere.title()).isEqualTo("Cam Am Tieu Dao");
+        assertThat(api.requests("/s88")).isEmpty();
+
+        // From YouTube's host, but a type that can carry script.
+        api.reset();
+        api.on("GET", "/svg").body("<svg/>".getBytes(StandardCharsets.UTF_8), "image/svg+xml");
+        channelWithPicture("https://yt3.ggpht.com/svg");
+        assertThat(new YouTubeConnectionPlugin().identity(token(), picturesOnLoopback()).orElseThrow().picture()).isNull();
+        assertThat(api.requests("/svg")).hasSize(1);
+
+        // A refusal is no identity, never an exception.
+        api.reset();
+        api.on("GET", "/youtube/v3/channels").status(401).json("{'error':{'code':401}}");
+        assertThat(new YouTubeConnectionPlugin().identity(token(), picturesOnLoopback())).isEmpty();
+    }
+
     @Test
     @DisplayName("Test names the channel the sign-in reads as")
     void signedInAs() {
@@ -157,7 +221,7 @@ class YouTubeConnectorTest {
         api.on("GET", "/v2/reports").status(403).json("{'error':{'code':403,'errors':[{'reason':'insufficientPermissions'}]}}");
         ConnectionTestResult scope = new YouTubeConnectionPlugin().test(token(), ConnectorHttp.direct());
         assertThat(scope.ok()).isTrue();
-        assertThat(scope.template()).isEqualTo("Signed in as {user}. YouTube Analytics is not allowed yet: sign in again to allow it.");
+        assertThat(scope.template()).isEqualTo("Signed in as {user}. YouTube Analytics is not allowed yet; sign in again to allow YouTube Analytics.");
 
         // A grant that names its scopes without Analytics is told so without asking Google.
         api.reset();
@@ -165,7 +229,7 @@ class YouTubeConnectorTest {
         ResolvedCredentials granted = new ResolvedCredentials(null, null, AuthKind.TOKEN, api.baseUrl(), null,
                 Map.of("token", "ya29.test"), Map.of(), null, Map.of("scope", "https://www.googleapis.com/auth/youtube.readonly"));
         assertThat(new YouTubeConnectionPlugin().test(granted, ConnectorHttp.direct()).template())
-                .isEqualTo("Signed in as {user}. YouTube Analytics is not allowed yet: sign in again to allow it.");
+                .isEqualTo("Signed in as {user}. YouTube Analytics is not allowed yet; sign in again to allow YouTube Analytics.");
         assertThat(api.requests("/v2/reports")).isEmpty();
 
         api.reset();
@@ -372,7 +436,7 @@ class YouTubeConnectorTest {
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).isEmpty();
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("YouTube is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("YouTube is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 
@@ -387,7 +451,7 @@ class YouTubeConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("YouTube is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("YouTube is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 
@@ -406,14 +470,11 @@ class YouTubeConnectorTest {
     @DisplayName("a refused comment listing says what to do and keeps YouTube's own reason")
     void refusalsSayWhy() {
         Map<String, String> expected = Map.of(
-                "insufficientPermissions", "The YouTube connection's sign-in does not include every permission it needs. "
-                        + "Sign in again on the YouTube connection in Settings > Connections and tick every permission "
-                        + "Google lists. YouTube said: insufficientPermissions (Request had insufficient authentication scopes.)",
-                "accessNotConfigured", "The YouTube Data API v3 is not enabled in the connection's Google Cloud project. "
-                        + "Enable it in Google Cloud > APIs & Services > Library, then sync again. YouTube said: "
+                "insufficientPermissions", "The YouTube connection's sign-in is missing permissions the connection needs; sign in again on the YouTube connection in Settings > Connections and tick every permission Google lists. YouTube said: insufficientPermissions (Request had insufficient authentication scopes.)",
+                "accessNotConfigured", "The YouTube Data API v3 is not enabled in the connection's Google Cloud project; "
+                        + "enable the API in Google Cloud > APIs & Services > Library, then sync again. YouTube said: "
                         + "accessNotConfigured (Request had insufficient authentication scopes.)",
-                "channelNotFound", "YouTube refused access with the connection's credential. Check that its account may read "
-                        + "this. YouTube said: channelNotFound (Request had insufficient authentication scopes.)");
+                "channelNotFound", "YouTube refused access with the connection's credential; check that the connection's account may read the content. YouTube said: channelNotFound (Request had insufficient authentication scopes.)");
         for (Map.Entry<String, String> e : expected.entrySet()) {
             api.reset();
             channel();
@@ -449,8 +510,7 @@ class YouTubeConnectorTest {
         assertThat(listing.hasErrored()).isFalse();
         assertThat(listing.isPartial()).as("only the newest videos were read").isTrue();
         assertThat(listing.getGoneItemIds()).isEmpty();
-        assertThat(listing.getPartialReason()).isEqualTo("YouTube does not list this channel's comments all at once, so its "
-                + "newest 3 videos were read one by one (1 with comments turned off).");
+        assertThat(listing.getPartialReason()).isEqualTo("YouTube does not list this channel's comments all at once, so the channel's newest 3 videos were read one by one (1 with comments turned off).");
         // One refused call, one page of uploads (the newest 20), then one call a video - one page each.
         assertThat(api.requests("/youtube/v3/playlistItems")).singleElement()
                 .satisfies(r -> assertThat(r.param("maxResults")).isEqualTo(String.valueOf(YouTubeSession.FALLBACK_VIDEOS)));
@@ -469,8 +529,8 @@ class YouTubeConnectorTest {
         assertThat(drain(listing)).isEmpty();
         assertThat(listing.hasErrored()).isFalse();
         assertThat(listing.isPartial()).isTrue();
-        assertThat(listing.getPartialReason()).isEqualTo("Comments are turned off for this channel or its videos (videos made "
-                + "for kids have none), so there are no comments to read.");
+        assertThat(listing.getPartialReason()).isEqualTo("Comments are turned off for this channel or the channel's videos (videos made for kids have none), "
+                + "so there are no comments to read.");
         assertThat(api.requests("/youtube/v3/commentThreads")).hasSize(3);
     }
 
@@ -486,8 +546,7 @@ class YouTubeConnectorTest {
         Listing listing = listThreadsOnly(Map.of("maxVideos", 0));
         drain(listing);
         assertThat(listing.hasErrored()).isTrue();
-        assertThat(listing.getErrorMessage()).isEqualTo("YouTube refused access with the connection's credential. Check that "
-                + "its account may read this. YouTube said: forbidden (The request is not properly authorized.)");
+        assertThat(listing.getErrorMessage()).isEqualTo("YouTube refused access with the connection's credential; check that the connection's account may read the content. YouTube said: forbidden (The request is not properly authorized.)");
     }
 
     // -- fetching ------------------------------------------------------------------------------
@@ -652,6 +711,13 @@ class YouTubeConnectorTest {
         assertThat(cost.apply(GET, "http://127.0.0.1:9/youtube/v3/playlistItems")).isEqualTo(1);
         assertThat(cost.apply(GET, "https://youtubeanalytics.googleapis.com/v2/reports")).isZero();
         assertThat(cost.apply(POST, "https://youtubereporting.googleapis.com/v1/jobs")).isZero();
+        // A video's upload is counted apart, in its own bucket (2026-12-07); its thumbnail is priced as a write.
+        assertThat(cost.apply(POST, "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status")).isZero();
+        assertThat(cost.apply(org.springframework.http.HttpMethod.PUT, "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=x")).isZero();
+        assertThat(cost.apply(POST, "https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=v")).isEqualTo(50);
+        assertThat(p.startsUpload(POST, java.net.URI.create("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable"))).isTrue();
+        assertThat(p.startsUpload(org.springframework.http.HttpMethod.PUT, java.net.URI.create("https://www.googleapis.com/upload/youtube/v3/videos?upload_id=x"))).isFalse();
+        assertThat(p.startsUpload(POST, java.net.URI.create("https://www.googleapis.com/upload/youtube/v3/thumbnails/set"))).isFalse();
     }
 
     @Test

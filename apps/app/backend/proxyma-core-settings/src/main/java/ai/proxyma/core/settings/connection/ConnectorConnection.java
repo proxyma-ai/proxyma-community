@@ -109,6 +109,21 @@ public class ConnectorConnection {
     @Column(length = 4000)
     private String accountJson;
 
+    /**
+     * WHO THE SIGN-IN READS AS, as the service shows them, where it shows one (2026-12-09: a YouTube connection's row is
+     * drawn as its channel) - its id at the service, its handle and its picture, an inline {@code data:image/...} the
+     * server downloaded from the service's own picture hosts; the name is {@link #accountLabel}. Written by a Test and
+     * after a sign-in (ConnectorConnectionService.recordIdentity), all nullable.
+     */
+    @Column(length = 100)
+    private String accountId;
+
+    @Column(length = 100)
+    private String accountHandle;
+
+    @Column(columnDefinition = "TEXT")
+    private String accountPicture;
+
     private Instant connectedAt;
 
     /**
@@ -182,6 +197,15 @@ public class ConnectorConnection {
 
     public String getAccountLabel() { return accountLabel; }
     public void setAccountLabel(String accountLabel) { this.accountLabel = accountLabel; }
+
+    public String getAccountId() { return accountId; }
+    public void setAccountId(String accountId) { this.accountId = accountId; }
+
+    public String getAccountHandle() { return accountHandle; }
+    public void setAccountHandle(String accountHandle) { this.accountHandle = accountHandle; }
+
+    public String getAccountPicture() { return accountPicture; }
+    public void setAccountPicture(String accountPicture) { this.accountPicture = accountPicture; }
 
     public String getAccountJson() { return accountJson; }
     public void setAccountJson(String accountJson) { this.accountJson = accountJson; }

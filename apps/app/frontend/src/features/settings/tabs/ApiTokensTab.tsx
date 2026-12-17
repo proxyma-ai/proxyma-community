@@ -46,7 +46,7 @@ export function ApiTokensTab() {
       setGenerateOpen(false)
       queryClient.invalidateQueries({ queryKey: keys.mcpTokens() })
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to generate token'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not generate token'), e), 'danger'),
   })
 
   const revoke = useMutation({
@@ -56,7 +56,7 @@ export function ApiTokensTab() {
       queryClient.invalidateQueries({ queryKey: keys.mcpTokens() })
       addToast(t('Token revoked'), 'success')
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to revoke token'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not revoke token'), e), 'danger'),
   })
 
   return (
@@ -78,7 +78,7 @@ export function ApiTokensTab() {
             refused - an http:// LAN address of a home server), and Done. */}
         <Presence show={!!newToken}>
           <OneTimeSecret
-            title={t("Copy this token now - it won't be shown again.")}
+            title={t("Copy this token now; the token is not shown again.")}
             value={newToken ?? ''}
             copyLabel={t('Copy token')}
             copiedLabel={t('Copied')}
@@ -112,7 +112,7 @@ export function ApiTokensTab() {
               </Presence>
             }
           >
-            {t('Make one per client, so each can be revoked alone.')}
+            {t('Create one token per client so each token can be revoked separately.')}
           </EmptyState>
         )}
         </FadeSwap>
@@ -133,7 +133,7 @@ export function ApiTokensTab() {
           verb={t('revoke')}
           confirmLabel={t('Revoke')}
           pendingLabel={t('Revoking...')}
-          consequences={[t('Anything using this token loses access now.')]}
+          consequences={[t('Anything using this token loses access immediately.')]}
           pending={revoke.isPending}
           onConfirm={() => revoke.mutate(revokeTarget.id)}
           onCancel={() => setRevokeTarget(null)}
@@ -167,10 +167,10 @@ function GenerateTokenModal({ isPending, onCancel, onGenerate }: {
       ariaLabel={t('Generate access token')}
     >
       {requestClose => (<>
-        <DialogHeader title={t('Generate access token')} />
+        <DialogHeader title={t('Generate access token')} subtitle={t('A key that lets another app use this account.')} />
         <DialogBody>
           <FormStack>
-            <Field label={t('Name')}>
+            <Field label={t('Name')} hint={t('So you can tell your tokens apart.')}>
               {id => (
                 <Input
                   id={id}
@@ -182,6 +182,7 @@ function GenerateTokenModal({ isPending, onCancel, onGenerate }: {
             </Field>
             <ChoiceField
               label={t('Expires in')}
+              hint={t('The token stops working after this period.')}
               value={String(expiresInDays)}
               onChange={v => setExpiresInDays(Number(v))}
               options={expiryOptions}

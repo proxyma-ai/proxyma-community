@@ -104,9 +104,10 @@ export function AppSidebar({ head, children, foot, folded, ariaLabel }: {
  */
 export function sidebarRow({ active = false, folded = false, quiet = false }: { active?: boolean; folded?: boolean; quiet?: boolean } = {}): string {
   return cn(
-    // Medium weight throughout: a sidebar of names, each the row's label (TEXT.label, 14/500).
-    'group relative flex items-center gap-2.5 rounded-lg text-sm font-medium transition-[background-color,color,box-shadow] duration-fast focus-ring',
-    folded ? 'w-10 h-10 justify-center' : 'w-full h-9 touch:h-11 px-2.5',
+    // Medium weight throughout: a sidebar of names, each the row's label (TEXT.label, 13/500). A CONTROL's shape - the
+    // glass kit's frame menu: 32px rows with the 8px control corner (36px at the 10px surface corner until 2026-12-06).
+    'group relative flex items-center gap-2.5 rounded-md text-sm font-medium transition-[background-color,color,box-shadow] duration-fast focus-ring',
+    folded ? 'w-10 h-10 justify-center' : 'w-full h-8 touch:h-11 px-2.5',
     active
       // LIFTED ONE STEP off the frame (bg-lift - the page's own gray), never two: a card-gray row on
       // the frame skipped the page between them (the maintainer, 2026-10-31).
@@ -117,11 +118,17 @@ export function sidebarRow({ active = false, folded = false, quiet = false }: { 
   )
 }
 
-/** A small heading over a group of the sidebar's rows ("Recent chats"), with an optional action at its right. */
-export function SidebarSection({ title, action, className }: { title: ReactNode; action?: ReactNode; className?: string }) {
+/**
+ * A small heading over a group of the sidebar's rows ("Recent chats"), its short caption under it - REQUIRED (the maintainer, 2026-12-06: every section title has a short subtitle, "menus too") - and an
+ * optional action at its right.
+ */
+export function SidebarSection({ title, caption, action, className }: { title: ReactNode; caption: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex items-center justify-between gap-2 px-2.5 pt-4 pb-1', className)}>
-      <span className="text-xs font-semibold text-ink-caption">{title}</span>
+    <div className={cn('flex items-start justify-between gap-2 px-2.5 pt-4 pb-1', className)}>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-ink-secondary">{title}</p>
+        <p className="mt-0.5 text-xs text-ink-caption truncate">{caption}</p>
+      </div>
       {action}
     </div>
   )

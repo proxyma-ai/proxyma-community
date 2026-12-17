@@ -30,6 +30,13 @@ export interface MenuFocusOptions {
   close: () => void
   /** False for a list the page drives itself from a text field. */
   enabled?: boolean
+  /**
+   * Into the menu on opening whatever holds focus - a context menu opened by Shift+F10 or the Menu key, whose
+   * anchor is a point, not a control the keyboard was on.
+   */
+  enter?: boolean
+  /** Where focus goes back to, and where an arrow key enters from, when that is not the trigger - a context menu's item. */
+  returnRef?: RefObject<HTMLElement | null>
 }
 
 const ITEM = '[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],a[href],button'
@@ -44,7 +51,8 @@ export function menuItems(panel: HTMLElement): HTMLElement[] {
     // A row inside a row (an action button inside a link row) is reached by Tab, not by arrows.
     const outer = el.parentElement?.closest(ITEM)
     if (outer && panel.contains(outer)) return false
-    if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') return false
+    // A row that cannot be chosen but says why (MenuRow's `disabledReason`, aria-describedby) takes the focus, for its reason.
+    if ((el as HTMLButtonElement).disabled || (el.getAttribute('aria-disabled') === 'true' && !el.hasAttribute('aria-describedby'))) return false
     if (el.closest('[inert]')) return false
     return el.getClientRects().length > 0
   })
@@ -76,7 +84,7 @@ export function focusTrigger(trigger: HTMLElement | null) {
 
 export function useMenuFocus(
   panelRef: RefObject<HTMLElement | null>,
-  { open, ready = true, triggerRef, close, enabled = true }: MenuFocusOptions,
+  { open, ready = true, triggerRef, close, enabled = true, enter = false, returnRef }: MenuFocusOptions,
 ): (e: ReactKeyboardEvent<HTMLElement>) => void {
   const typeahead = useRef(createTypeahead())
   const entered = useRef(false)
@@ -92,10 +100,11 @@ export function useMenuFocus(
     const panel = panelRef.current
     const trigger = triggerRef.current
     const active = document.activeElement
-    if (!panel || !trigger || !active || !trigger.contains(active) || !keyboardFocused(active)) return
+    if (!panel || !trigger) return
+    if (!enter && (!active || !trigger.contains(active) || !keyboardFocused(active))) return
     const rows = menuItems(panel)
     focusRow(rows.find(r => r.matches(CHOSEN)) ?? rows[0])
-  }, [open, ready, enabled, panelRef, triggerRef])
+  }, [open, ready, enabled, enter, panelRef, triggerRef])
 
   // Whether focus has been inside the panel while it was open - so a menu closed by a pick returns
   // focus to its trigger, and one closed by a press elsewhere (which put focus there) does not.
@@ -111,8 +120,8 @@ export function useMenuFocus(
     const trigger = triggerRef.current
     const active = document.activeElement
     const ours = !active || active === document.body || (panelRef.current?.contains(active) ?? false)
-    if (ours) focusTrigger(trigger)
-  }, [open, enabled, panelRef, triggerRef])
+    if (ours) focusTrigger(returnRef?.current ?? trigger)
+  }, [open, enabled, panelRef, triggerRef, returnRef])
 
   useEffect(() => {
     if (!open || !enabled) return
@@ -130,7 +139,7 @@ export function useMenuFocus(
     if (!open || !enabled) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !isNavKey(e.key) || e.key.startsWith('Page')) return
-      const trigger = triggerRef.current
+      const trigger = returnRef?.current ?? triggerRef.current
       const panel = panelRef.current
       const active = document.activeElement
       if (!trigger || !panel || !active || !trigger.contains(active) || panel.contains(active)) return
@@ -142,7 +151,7 @@ export function useMenuFocus(
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, enabled, panelRef, triggerRef])
+  }, [open, enabled, panelRef, triggerRef, returnRef])
 
   return useCallback((e: ReactKeyboardEvent<HTMLElement>) => {
     if (!enabled) return
@@ -162,7 +171,7 @@ export function useMenuFocus(
       e.preventDefault()
       e.stopPropagation()
       closeRef.current()
-      focusTrigger(triggerRef.current)
+      focusTrigger(returnRef?.current ?? triggerRef.current)
       return
     }
     if (e.key === ' ' && current >= 0 && rows[current].tagName === 'A') {

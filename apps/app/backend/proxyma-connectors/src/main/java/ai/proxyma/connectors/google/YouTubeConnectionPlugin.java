@@ -2,6 +2,7 @@ package ai.proxyma.connectors.google;
 
 import ai.proxyma.core.connector.ConnectionProtocol;
 import ai.proxyma.core.connector.ConnectorType;
+import ai.proxyma.core.connector.spi.AccountIdentity;
 import ai.proxyma.core.connector.spi.ApiAuth;
 import ai.proxyma.core.connector.spi.ApiClient;
 import ai.proxyma.core.connector.spi.ApiResponse;
@@ -17,6 +18,7 @@ import ai.proxyma.core.connector.spi.OAuth2Spec;
 import ai.proxyma.core.connector.spi.ProtocolDescriptor;
 import ai.proxyma.core.connector.spi.RefusalReason;
 import ai.proxyma.core.connector.spi.ResolvedCredentials;
+import ai.proxyma.core.connector.spi.YouTubePicture;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -182,6 +184,20 @@ public class YouTubeConnectionPlugin implements ConnectionPlugin {
      * update, delete and moderation 50, captions dearer; anything not under {@code /youtube/v3/} - the
      * Analytics and Reporting APIs, metered apart - 0.
      */
+    /** Where a video is uploaded (videos.insert, resumable): the session is started there and its bytes sent after. */
+    static final String UPLOAD_VIDEOS = "/upload/youtube/v3/videos";
+
+    /**
+     * A video's upload starts with the POST that opens its session; the PUTs that carry its bytes and ask how far it came
+     * are the same upload (developers.google.com/youtube/v3/docs/videos/insert, read 2026-12-07: "1 unit per call" from the
+     * Video Uploads bucket, "100 uploads per day" by default).
+     */
+    @Override
+    public boolean startsUpload(HttpMethod method, URI uri) {
+        String path = uri == null || uri.getRawPath() == null ? "" : uri.getRawPath();
+        return HttpMethod.POST.equals(method) && path.startsWith(UPLOAD_VIDEOS);
+    }
+
     /** The YouTube Data API's default daily quota for a Google Cloud project: 10,000 units. */
     public static final long DEFAULT_DAILY_UNITS = 10_000;
 
@@ -193,6 +209,8 @@ public class YouTubeConnectionPlugin implements ConnectionPlugin {
     @Override
     public int requestUnits(HttpMethod method, URI uri) {
         String path = uri == null || uri.getRawPath() == null ? "" : uri.getRawPath();
+        // A video's upload is counted apart (startsUpload): its own bucket, none of the 10,000 units. Its thumbnail is not.
+        if (path.startsWith(UPLOAD_VIDEOS)) return 0;
         int at = path.indexOf("/youtube/v3/");
         if (at < 0) return 0;
         String resource = path.substring(at + "/youtube/v3/".length()).split("/")[0];
@@ -232,7 +250,8 @@ public class YouTubeConnectionPlugin implements ConnectionPlugin {
                 return ConnectionTestResult.failed("This Google account has no YouTube channel. Sign in with the account "
                         + "that owns the channel.");
             }
-            return withAnalytics(connection, http, channel.path("snippet").path("title").asText(""));
+            return withAnalytics(connection, http, channel.path("snippet").path("title").asText(""))
+                    .withIdentity(identityOf(channel, http));
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
                 return ConnectionTestResult.failed("Google did not accept the connection's sign-in. Sign in again.");
@@ -256,11 +275,38 @@ public class YouTubeConnectionPlugin implements ConnectionPlugin {
         }
     }
 
+    /**
+     * The channel the sign-in reads as - its id, name, handle and 88px picture - from the same {@code channels.list mine}
+     * the Test reads (one unit; an identity request, ConnectionPlugin.identityRequest). Empty for an account with no
+     * channel, a refusal or a failure: the connection keeps what it had.
+     */
+    @Override
+    public Optional<AccountIdentity> identity(ResolvedCredentials connection, ConnectorHttp http) {
+        try {
+            JsonNode channel = YouTubeApi.myChannel(GoogleApi.client(http, connection, "YouTube"));
+            AccountIdentity who = channel == null ? null : identityOf(channel, http);
+            return who == null || who.isEmpty() ? Optional.empty() : Optional.of(who);
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * A channel as channels.list states it, its picture downloaded from YouTube's picture hosts alone (YouTubePicture) -
+     * the 88px one, drawn at 40px on a connection's row; none when the address is anywhere else or the download fails.
+     */
+    static AccountIdentity identityOf(JsonNode channel, ConnectorHttp http) {
+        JsonNode snippet = channel.path("snippet");
+        String picture = YouTubePicture.inline(http, YouTubePicture.url(snippet, "default", "medium"));
+        return new AccountIdentity(channel.path("id").asText(null), snippet.path("title").asText(null),
+                snippet.path("customUrl").asText(null), picture);
+    }
+
     private static ConnectionTestResult withAnalytics(ResolvedCredentials connection, ConnectorHttp http, String user) {
         String granted = connection.grant("scope");
         if (granted != null && !granted.isBlank() && !List.of(granted.strip().split("\\s+")).contains(ANALYTICS_SCOPE)) {
-            return ConnectionTestResult.ok("Signed in as {user}. YouTube Analytics is not allowed yet: sign in again to "
-                    + "allow it.", "user", user);
+            return ConnectionTestResult.ok("Signed in as {user}. YouTube Analytics is not allowed yet; sign in again to "
+                    + "allow YouTube Analytics.", "user", user);
         }
         try {
             ApiClient analytics = client(http, connection, ANALYTICS_URL, "YouTube Analytics");
@@ -269,8 +315,8 @@ public class YouTubeConnectionPlugin implements ConnectionPlugin {
                     "metrics", "views"));
             Set<String> reasons = reasons(probe);
             if (scopeMissing(reasons)) {
-                return ConnectionTestResult.ok("Signed in as {user}. YouTube Analytics is not allowed yet: sign in again to "
-                        + "allow it.", "user", user);
+                return ConnectionTestResult.ok("Signed in as {user}. YouTube Analytics is not allowed yet; sign in again to "
+                        + "allow YouTube Analytics.", "user", user);
             }
             if (disabled(reasons)) {
                 return ConnectionTestResult.ok("Signed in as {user}. Enable the YouTube Analytics API in the Google Cloud "

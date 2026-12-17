@@ -71,7 +71,7 @@ export function withheldSources(calls: readonly Pick<ToolCallInfo, 'done' | 'res
 
 // A message that draws a bubble - ChatWindow's `stepsOnly` turned round: a row of tool calls and
 // nothing else has no answer for a note to stand under.
-const drawsBubble = (m: ChatMessage): boolean =>
+export const drawsBubble = (m: ChatMessage): boolean =>
   m.role === 'assistant' && (!!m.content || !!m.error || !!m.guardrail || m.stepLimit !== undefined)
 
 /**

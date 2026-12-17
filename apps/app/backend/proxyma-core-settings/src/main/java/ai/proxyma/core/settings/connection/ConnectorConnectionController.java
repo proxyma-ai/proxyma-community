@@ -242,6 +242,9 @@ public class ConnectorConnectionController {
                     if (result.ok() && c.protocol() == ConnectionProtocol.YOUTUBE && result.params() != null) {
                         service.nameAfterAccount(id, ConnectionNaming.YOUTUBE_PLACEHOLDER, result.params().get("user"));
                     }
+                    // Who it signs in as, as the service shows them - its row is drawn as that account (a YouTube
+                    // channel's picture, name and handle, 2026-12-09).
+                    if (result.ok() && result.identity() != null) service.recordIdentity(id, result.identity());
                     // The template and its values are what the page translates (connectionTestMessage);
                     // the message is the English, for anything that does not know the template.
                     return ResponseEntity.ok(Map.of("ok", result.ok(), "message", result.message(),

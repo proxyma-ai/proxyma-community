@@ -235,7 +235,7 @@ export function SidebarAppearanceRow({ title, names, current, onChoose, folded, 
             {BACKDROP_PREFERENCES.map(b => (
               <button key={b} type="button" role="menuitemradio" aria-checked={b === look.backdrop}
                 onClick={() => look.onBackdrop(b)} className={menuRow()}>
-                <span aria-hidden="true" className="h-[15px] w-[15px] shrink-0 rounded-[4px] border border-line"
+                <span aria-hidden="true" className="size-4 shrink-0 rounded-sm border border-line"
                   style={{ background: b === 'gradient'
                     ? 'linear-gradient(to top right, rgb(7 8 9), rgb(var(--brand-accent)))'
                     : 'rgb(var(--surface-alt))' }} />

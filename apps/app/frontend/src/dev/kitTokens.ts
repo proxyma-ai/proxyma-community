@@ -11,7 +11,7 @@ export type Appearance = 'light' | 'dark'
 /** The three appearances a person picks; System resolves to Light or Dark (since 2026-10-28). */
 export const APPEARANCES: { id: Appearance | 'system'; name: string; note: string }[] = [
   { id: 'system', name: 'System', note: 'Follows the operating system: Light on a light OS, Dark on a dark one.' },
-  { id: 'light', name: 'Light', note: 'White canvas, neutral greys; the brand only where it acts. The bare :root block - what paints before any script.' },
+  { id: 'light', name: 'Light', note: 'A quiet neutral grey page with cards a shade lighter (the glass kit\'s); the brand only where it acts. The bare :root block - what paints before any script.' },
   { id: 'dark', name: 'Dark', note: 'Neutral dark greys, no teal or blue tint; :root[data-mode="dark"]. A stored gray or black (older builds) reads as Dark.' },
 ]
 
@@ -35,11 +35,11 @@ export const RAMPS: { title: string; note: string; steps: ColorToken[] }[] = [
       { name: 'p100', swatch: 'bg-proxima-100', classes: 'proxima-100', role: '' },
       { name: 'p200', swatch: 'bg-proxima-200', classes: 'proxima-200', role: '' },
       { name: 'p300', swatch: 'bg-proxima-300', classes: 'proxima-300', role: 'Dark brand-legible.' },
-      { name: 'p400', swatch: 'bg-proxima-400', classes: 'proxima-400', role: 'Dark brand-accent and focus line; the mark\'s disc.' },
-      { name: 'p500', swatch: 'bg-proxima-500', classes: 'proxima-500', role: 'The mark\'s spokes.' },
-      { name: 'p600', swatch: 'bg-proxima-600', classes: 'proxima-600', role: 'The mark\'s gap arcs.' },
-      { name: 'p700', swatch: 'bg-proxima-700', classes: 'proxima-700', role: 'Dark brand-solid (its ONLY fill step); Light accent and focus line; the mark\'s outer arcs.' },
-      { name: 'p800', swatch: 'bg-proxima-800', classes: 'proxima-800', role: 'Light brand-legible.' },
+      { name: 'p400', swatch: 'bg-proxima-400', classes: 'proxima-400', role: 'Dark brand-accent and focus line; the mark\'s disc in Dark.' },
+      { name: 'p500', swatch: 'bg-proxima-500', classes: 'proxima-500', role: 'The mark\'s spokes in Dark, its disc in Light.' },
+      { name: 'p600', swatch: 'bg-proxima-600', classes: 'proxima-600', role: 'The mark\'s gap arcs in Dark, its spokes in Light.' },
+      { name: 'p700', swatch: 'bg-proxima-700', classes: 'proxima-700', role: 'Dark brand-solid (its ONLY fill step); Light accent and focus line; the mark\'s outer arcs in Dark, its gap arcs in Light.' },
+      { name: 'p800', swatch: 'bg-proxima-800', classes: 'proxima-800', role: 'Light brand-legible; the mark\'s outer arcs in Light.' },
       { name: 'p900', swatch: 'bg-proxima-900', classes: 'proxima-900', role: 'The primary. Light brand-solid (its ONLY fill step).' },
       { name: 'p950', swatch: 'bg-proxima-950', classes: 'proxima-950', role: '' },
     ],
@@ -68,25 +68,26 @@ export const SEMANTIC: { title: string; tokens: ColorToken[] }[] = [
   {
     title: 'Planes and lines',
     tokens: [
-      { name: 'canvas', swatch: 'bg-canvas', classes: 'bg-canvas', role: 'The page, behind everything: a cool gray in Light, near black in Dark. In an app shell (the glass) the solid color the glass sheet composites to - for what must hide what is under it, like the pinned question\'s fade.' },
-      { name: 'surface', swatch: 'bg-surface', classes: 'bg-surface shadow-card', role: 'The card plane: white in Light, a step up in Dark. In an app shell a card is GLASS (.surface-card) and this is its solid equivalent - a sticky row or bar inside a card.' },
-      { name: 'surface-alt', swatch: 'bg-surface-alt', classes: 'bg-surface-alt shadow-well', role: 'A SUNKEN well: a rail, a segmented control\'s track, a code block; a SELECTED row fill (with a teal indicator or ink), a neutral badge. A RELATIVE shade: one step down from whatever it sits on, so a neighbor is never two steps away.' },
+      { name: 'canvas', swatch: 'bg-canvas', classes: 'bg-canvas', role: 'The page, behind everything: a quiet neutral gray in Light, near black in Dark. In an app shell (the glass) the solid color the glass sheet composites to - for what must hide what is under it, like the pinned question\'s fade.' },
+      { name: 'surface', swatch: 'bg-surface', classes: 'bg-surface shadow-card', role: 'The card plane: a shade lighter than the page in Light, a step up in Dark. In an app shell a card is GLASS (.surface-card) and this is its solid equivalent - a sticky row or bar inside a card.' },
+      { name: 'surface-alt', swatch: 'bg-surface-alt', classes: 'bg-surface-alt shadow-well', role: 'A SUNKEN well: a rail, a segmented control\'s track, a code block, a table\'s head row; a SELECTED row fill (with teal ink or medium weight - never a bar on an edge), a neutral badge. A RELATIVE shade: one step down from whatever it sits on, so a neighbor is never two steps away.' },
       { name: 'lift', swatch: 'bg-lift', classes: 'bg-lift shadow-card', role: 'LIFTED one step up from whatever it sits on, a relative light: the pill lifted out of a well, the sidebar\'s current row. bg-lift/60 for a hover.' },
-      { name: 'surface-float', swatch: 'bg-surface-float', classes: '.surface-float shadow-float', role: 'What floats: menus, popovers, dialogs, toasts, tooltips, the composer - one step over the page. White in Light, the card\'s gray in Dark, told apart by its border and shadow.' },
-      { name: 'field', swatch: 'bg-field', classes: 'bg-field (FIELD_BASE)', role: 'A text control\'s fill: white in Light, so a field on a white card is drawn by its line; a well in Dark.' },
+      { name: 'surface-float', swatch: 'bg-surface-float', classes: '.surface-float shadow-float', role: 'What floats: menus, popovers, dialogs, toasts, tooltips, the composer - the lightest plane in both appearances, told apart by its hairline and shadow.' },
+      { name: 'field', swatch: 'bg-field', classes: 'bg-field (FIELD_BASE)', role: 'A text control\'s fill: the lightest plane in Light, so a field on a card is drawn by its edge; raised a step over its card in Dark (the glass kit\'s).' },
+      { name: 'edge', swatch: 'bg-edge', classes: 'border-edge', role: 'A CONTROL\'s edge - an outlined button, a field, a segmented track: a step stronger than a card\'s hairline, so it reads as something to press or type in. Darker under the pointer (--hover-line).' },
       { name: 'line', swatch: 'bg-line', classes: 'border-line, border-line/40', role: 'Hairlines and borders - a card\'s at full strength, rules usually at an opacity. Decorative - not held to 3:1.' },
     ],
   },
   {
     title: 'Glass (an app shell)',
     tokens: [
-      { name: 'field-base', swatch: 'app-field', classes: '.app-field (the shell\'s body; ProxymaBackground)', role: 'THE FIELD behind the glass: one flat cool color - airy in Light, #181818 in Dark (the VS Code side bar). The only light is the sheet light, in its bottom-right corner. No text sits on it.' },
-      { name: 'glass', swatch: 'app-glass', classes: '.app-glass', role: 'The FRAME from `lg` holding the sidebar: --glass at --glass-alpha (0.64 Light, 0.6 Dark), a 24px blur, the --glass-edge and --shadow-frame.' },
-      { name: 'sheet', swatch: 'app-sheet', classes: '.app-sheet', role: 'The PAGE: --sheet at --sheet-alpha (white 0.85 Light, near black 0.85 Dark), a 16px blur, and --sheet-accent light in its bottom-right corner (6.5% / 5%).' },
-      { name: 'card', swatch: 'surface-card', classes: '.surface-card shadow-card (Card, cardClass)', role: 'A card on the sheet: --card at --card-alpha (white 0.62 Light, white 0.025 Dark), the --card-edge and the card shadow\'s top highlight. NO blur. In a card it is a well (--well).' },
-      { name: 'float', swatch: 'surface-float', classes: '.surface-float border rounded-lg shadow-float', role: 'What floats - menus, popovers, lists, tooltips, toasts, dialogs, the composer: --float at 0.86, a 20px blur, the --float-edge. Never give it a border color; the class decides.' },
+      { name: 'field-base', swatch: 'app-field', classes: '.app-field (the shell\'s body; ProxymaBackground)', role: 'THE FIELD behind the glass: one flat neutral color, the frame\'s own - #e7e7e9 in Light, #0f0f10 in Dark. No light anywhere since 2026-12-06. No text sits on it.' },
+      { name: 'glass', swatch: 'app-glass', classes: '.app-glass', role: 'The FRAME from `lg` holding the sidebar: --glass at --glass-alpha (0.6), a 24px blur, the --glass-edge and --shadow-frame.' },
+      { name: 'sheet', swatch: 'app-sheet', classes: '.app-sheet', role: 'The PAGE: --sheet at --sheet-alpha (0.85, compositing to #ededef in Light and #141415 in Dark), a 16px blur. Its corner light (--sheet-accent) is off since 2026-12-06.' },
+      { name: 'card', swatch: 'surface-card', classes: '.surface-card shadow-card (Card, cardClass)', role: 'A card on the sheet: --card at --card-alpha (0.92, compositing to #fafafa in Light and #222223 in Dark), the --card-edge hairline and the barely-there card shadow. NO blur. A card in a card is a step lighter (bg-lift).' },
+      { name: 'float', swatch: 'surface-float', classes: '.surface-float border rounded-lg shadow-float', role: 'What floats - menus, popovers, lists, tooltips, toasts, the composer: --float at 0.74 with a 28px blur (the glass kit\'s), a dialog at 0.94 (.float-dialog), the --float-edge. Never give it a border color; the class decides.' },
       { name: 'bar', swatch: 'header-bar', classes: '.header-bar (AppHeader)', role: 'The header below `lg`, both consoles\' header: --bar at 0.72, a 16px blur.' },
-      { name: 'scrim', swatch: 'modal-scrim', classes: '.modal-scrim (MODAL_SCRIM)', role: 'Behind a dialog: a cool shade at 0.32 in Light, black at 0.5 in Dark, a 6px blur.' },
+      { name: 'scrim', swatch: 'modal-scrim', classes: '.modal-scrim (MODAL_SCRIM)', role: 'Behind a dialog: black at 0.4 in both appearances, a 4px blur.' },
     ],
   },
   {
@@ -94,8 +95,8 @@ export const SEMANTIC: { title: string; tokens: ColorToken[] }[] = [
     tokens: [
       { name: 'ink-primary', swatch: 'bg-ink-primary', classes: 'text-ink-primary', role: 'Headings, names, values.' },
       { name: 'ink-secondary', swatch: 'bg-ink-secondary', classes: 'text-ink-secondary', role: 'Body text (the default).' },
-      { name: 'ink-caption', swatch: 'bg-ink-caption', classes: 'text-ink-caption', role: 'Captions, labels of facts, icon buttons at rest. 4.5:1 on all four planes.' },
-      { name: 'ink-disabled', swatch: 'bg-ink-disabled', classes: 'text-ink-disabled', role: 'UI only, 3:1: placeholders, disabled controls, a switch\'s off track, the dot between facts. Never text that must be read.' },
+      { name: 'ink-caption', swatch: 'bg-ink-caption', classes: 'text-ink-caption', role: 'Captions, labels of facts, a placeholder (italic), icon buttons at rest. 5:1 or more on all four planes.' },
+      { name: 'ink-disabled', swatch: 'bg-ink-disabled', classes: 'text-ink-disabled', role: 'UI only, 3:1 on the page and a card: disabled controls, a switch\'s off track, the dot between facts. Never text that must be read.' },
     ],
   },
   {
@@ -136,13 +137,14 @@ export const SEMANTIC: { title: string; tokens: ColorToken[] }[] = [
 
 /** The type roles (typeScale.ts `TEXT`), largest first, with the component that draws each. */
 export const TYPE_ROLES: { role: string; spec: string; component: string; use: string }[] = [
-  { role: 'pageTitle', spec: '16/22, 600, ink-primary', component: 'PageHeader, PageTitle', use: 'A page\'s own name.' },
-  { role: 'title', spec: '14/20, 600, ink-primary', component: 'Title, DialogTitle, PageTitle level="tab"', use: 'A dialog\'s or a Settings tab\'s name; a card\'s heading.' },
+  { role: 'pageTitle', spec: '22/28, 600, ink-primary (H1)', component: 'PageHeader, PageTitle', use: 'A page\'s own name - the largest text in the app.' },
+  { role: 'heading', spec: '18/24, 600, ink-primary (H2)', component: 'DialogTitle, PageTitle level="tab"', use: 'A dialog\'s, a Settings tab\'s or a sign-in card\'s name.' },
+  { role: 'section', spec: '16/22, 600, ink-primary (H3)', component: 'SectionHeading', use: 'A section of a page, a group of a dialog.' },
+  { role: 'title', spec: '14/20, 600, ink-primary (H4)', component: 'Title, SectionHeading level={4}, CardHeader', use: 'A group inside one of those; a card\'s, a panel\'s, a popover\'s or a bar\'s title.' },
   { role: 'lead', spec: '14/20, 400, ink-secondary', component: 'Paragraph size="lead"', use: 'The paragraph that opens a page or a site section.' },
-  { role: 'section', spec: '13/18, 600, ink-primary', component: 'SectionHeading', use: 'A sub-section of a page, tab or dialog.' },
   { role: 'body', spec: '13/20, 400, ink-secondary', component: 'Paragraph, DialogDescription, PROSE_CHAT, .prose-doc', use: 'Reading text: a chat answer, a manual, a paragraph read rather than scanned. At most about 70ch a line.' },
   { role: 'label', spec: '13/18, 500, ink-primary', component: 'FieldLabel, ListRow', use: 'The name of a field, a switch row, a list item.' },
-  { role: 'option', spec: '13/18, 400, ink-secondary', component: 'RadioGroup, Checkbox, field text', use: 'UI text: a choice, a field\'s value, the quieter line of a row. Buttons are 13/18 600.' },
+  { role: 'option', spec: '13/18, 400, ink-secondary', component: 'RadioGroup, Checkbox', use: 'UI text: a choice, the quieter line of a row. A button\'s and a field\'s words are 12/16 (600, 400) in their 28px box.' },
   { role: 'caption', spec: '12/16, 400, ink-caption', component: 'Caption', use: 'Everything that explains.' },
   { role: 'eyebrow', spec: '12/16, 500, ink-caption, sentence case', component: 'Eyebrow', use: 'The label inside a card naming what it shows.' },
   { role: 'code', spec: '12/18, 400, the mono face', component: 'CodeBlock, InlineCode (0.9em)', use: 'Code only - a block, a command, a key.' },
@@ -173,22 +175,24 @@ export const SPACING: { cls: string; px: number; use: string }[] = [
   { cls: '8', px: 32, use: 'A large card\'s padding; between a site page\'s sections.' },
   { cls: '12', px: 48, use: 'A site page\'s larger gaps. (Settings sections are cards 24px apart since 2026-10-29.)' },
   { cls: '16', px: 64, use: 'A site section\'s vertical rhythm.' },
-  { cls: 'h-8', px: 32, use: 'A small button (sm).' },
-  { cls: 'tap-sm', px: 36, use: 'A field and a default button (h-9) under a mouse.' },
+  { cls: 'h-6', px: 24, use: 'A small button (sm); an option in a segmented track; a dense row\'s icon button.' },
+  { cls: 'h-7', px: 28, use: 'A field and a default button under a mouse - the glass kit\'s control.' },
+  { cls: 'tap-sm', px: 36, use: 'A touch target for what sits in a track or a row.' },
   { cls: 'tap', px: 44, use: 'Every control on glass (touch:).' },
 ]
 
 export const RADII: { cls: string; px: string; use: string }[] = [
   { cls: 'rounded-sm', px: '6px', use: 'A small box: a badge and a chip (the corner of a button in proportion, never a pill, since 2026-11-08), a kbd, a checkbox square, a skeleton bar; a pill inside an 8px track (concentric).' },
-  { cls: 'rounded-md', px: '8px', use: 'THE control radius (bare rounded is the same): buttons, fields, menu rows, code.' },
-  { cls: 'rounded-lg', px: '12px', use: 'THE surface radius: cards, panels, dialogs, popovers, menus, the composer.' },
+  { cls: 'rounded-md', px: '8px', use: 'THE control radius (bare rounded is the same): buttons, fields, menu rows, a segmented track, code.' },
+  { cls: 'rounded-lg', px: '10px', use: 'THE surface radius (the glass kit\'s, since 2026-12-06): cards, panels, dialogs, popovers, menus.' },
+  { cls: 'rounded-xl', px: '16px', use: 'The composer and the app\'s page sheet; 2xl (20px) and 3xl (24px) for the few large frames that name them.' },
   { cls: 'rounded-full', px: '9999px', use: 'Only what is round by nature: dots, switches, avatars. Never a badge, a chip or a button.' },
 ]
 
 export const SHADOWS: { cls: string; use: string }[] = [
-  { cls: 'shadow-card', use: 'A card, a panel, a bar on the canvas; a pill lifted out of its well. Dark adds a 5% highlight along the top - and in an app shell both appearances do, the glass\'s light edge. A card inside a card drops it.' },
+  { cls: 'shadow-card', use: 'A card, a panel, a bar on the canvas; a pill lifted out of its well. Barely there - the glass kit\'s: a card is told from the page by its shade and its hairline. A card inside a card drops it.' },
   { cls: 'shadow-float', use: 'What floats: menus, popovers, lists, tooltips, dialogs, toasts. In an app shell with a highlight along the top.' },
-  { cls: 'shadow-well', use: 'INSET: a sunken well - a rail, a segmented control\'s track, a code block.' },
+  { cls: 'shadow-well', use: 'INSET: a sunken well - the Settings rail, a code block, a key cap.' },
 ]
 
 export const MOTION: { token: string; cls: string; value: string; use: string }[] = [
@@ -238,14 +242,14 @@ export const BREAKPOINTS: { cls: string; query: string; use: string }[] = [
   { cls: 'short', query: 'max-height: 500px', use: 'A phone on its side, or a window dragged short: collapse vertical padding; never show two sticky bars.' },
   { cls: 'tall', query: 'min-height: 700px', use: 'Height worth spending on breathing room.' },
   { cls: 'touch', query: 'pointer: coarse', use: '44px targets, and no affordance that only appears on hover.' },
-  { cls: 'mouse', query: 'pointer: fine and hover: hover', use: 'Hover states, 36px targets.' },
+  { cls: 'mouse', query: 'pointer: fine and hover: hover', use: 'Hover states, 28px targets.' },
   { cls: 'stylus', query: 'pointer: fine and hover: none', use: 'A tablet with a pen: sizes like touch, hovers like nothing.' },
 ]
 
 /** The layout constants (layout.ts and friends). */
 export const LAYOUT: { name: string; value: string; use: string }[] = [
   { name: 'PAGE_COLUMN', value: 'max-w-5xl 2xl:max-w-7xl mx-auto', use: 'The header\'s width - every page.' },
-  { name: 'PAGE_GUTTER', value: 'px-4 sm:px-6', use: '12px on a phone, 24px from sm.' },
+  { name: 'PAGE_GUTTER', value: 'px-4 sm:px-6', use: '16px on a phone, 24px from sm.' },
   { name: 'PROSE_MEASURE', value: 'max-w-[70ch] lg:max-w-[min(70ch,calc(66.6667%-1rem))]', use: 'Marketing prose - at most about 70 characters a line.' },
   { name: 'THREAD_COLUMN', value: 'max-w-3xl 2xl:max-w-4xl mx-auto w-full', use: 'The chat thread.' },
   { name: 'LIST_PAGE_SIZE', value: '20', use: 'Every list of records pages at twenty (ListPager).' },

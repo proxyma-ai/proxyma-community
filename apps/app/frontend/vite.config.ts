@@ -280,7 +280,8 @@ export default defineConfig(({ mode }) => {
     server: {
       // The dev server serves the Enterprise pages from outside this directory in server and addons mode.
       // With them the karaoke engine's note arithmetic, which its editor shares with it (ee/karaoke-engine/EDITOR.md).
-      ...(readsEe ? { fs: { allow: [__dirname, EE_SRC, path.resolve(EE_SRC, '../../karaoke-engine/converter')] } } : {}),
+      // The karaoke editor's piano plays Flute studio's piano recordings (ee/studio-engine/assets/piano, pianoVoice.ts).
+      ...(readsEe ? { fs: { allow: [__dirname, EE_SRC, path.resolve(EE_SRC, '../../karaoke-engine/converter'), path.resolve(EE_SRC, '../../studio-engine/assets/piano')] } } : {}),
       // THE ORIGIN IS REWRITTEN TO THE BACKEND'S OWN, as well as the Host. The backend lets in a
       // CORS origin only when it is its own page (WebConfig.isOwnOrigin, swx-03 - it used to allow
       // every localhost port), and through this proxy the page's origin is the dev server's.

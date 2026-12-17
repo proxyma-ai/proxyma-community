@@ -193,11 +193,42 @@ public final class Failures {
     public static final String NO_CREDIT = notice("The AI provider refused the request: the account has no credit left. "
             + "Add credit with the provider, then try again.");
 
-    // A provider refusing the ACCOUNT for its balance: Anthropic's "credit balance is too low", OpenAI's insufficient_quota.
+    // A provider refusing the ACCOUNT for its balance: Anthropic's "credit balance is too low", OpenAI's insufficient_quota,
+    // and OpenRouter's 402 "This request requires more credits, or fewer max_tokens" - which reaches here only once
+    // OpenRouterCreditCeiling has found the balance covers fewer than its floor of output tokens, so it is spent too. A
+    // Vietnamese reader's failed run said "402 Payment Required from POST https://openrouter.ai/..." in English (the UI
+    // review, 2026-12-06).
     static boolean noCredit(String said) {
         String m = said.toLowerCase(java.util.Locale.ROOT);
         return m.contains("credit balance is too low") || m.contains("insufficient_quota")
-                || m.contains("exceeded your current quota");
+                || m.contains("exceeded your current quota") || m.contains("requires more credits");
+    }
+
+    /** What an item says when it could not be indexed because ChromaDB, the search index, is not running. */
+    public static final String INDEX_NOT_RUNNING = notice("The search index is not running; restart Proxyma to start the search index.");
+
+    /** What an item says when it could not be written to the search index, with the reason after. */
+    public static String indexWriteFailed(String reason) {
+        return notice("Could not add this item to the search index: " + reason);
+    }
+
+    // What ChromaStoreService threw before 2026-12-06: the operation and the collection's id, then the cause.
+    private static final java.util.regex.Pattern OLD_INDEX_WRITE =
+            java.util.regex.Pattern.compile("^ChromaDB upsert failed for collection [0-9A-Za-z_-]+(?:: )?");
+
+    /**
+     * A failure STORED before its sentence existed - a run's note, a source item's reason - said as it would be now, or
+     * the text as it was. Applied where such a text is read for a person; what is written now already reads this way.
+     * Only shapes this class knows: a spent credit, and the search index's two older messages ("ChromaDB upsert failed
+     * for collection 357cbd...: ChromaApi must not be null" - an id and a library's internal check, in English).
+     */
+    public static String reword(String stored) {
+        if (stored == null || stored.isBlank()) return stored;
+        if (noCredit(stored)) return NO_CREDIT;
+        if (stored.contains("ChromaApi must not be null")) return INDEX_NOT_RUNNING;
+        java.util.regex.Matcher old = OLD_INDEX_WRITE.matcher(stored);
+        if (old.lookingAt() && old.end() < stored.length()) return indexWriteFailed(stored.substring(old.end()));
+        return stored;
     }
 
     // A sentence the page translates (tools/i18n/server-messages.mjs reads notice("...")).

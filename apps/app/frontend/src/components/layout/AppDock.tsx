@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useWorkingAgents } from '@/hooks/useWorkingAgents'
 import { useTranslation } from '@/i18n'
 import { INSIDE_PAGE, useNavItems } from './navItems'
-import { PhoneMenuRows } from './PhoneMenuRows'
+import { AppMenuRows } from './AppMenuRows'
 
 /**
  * THREE PAGES AND MORE, four equal entries (the maintainer: "Dock items should have the same width"): five equal shares
@@ -55,7 +55,7 @@ function useKeyboardUp(): boolean {
 /**
  * THE APP'S PAGES AS A DOCK AT THE FOOT OF A PHONE (2026-11-16, the maintainer: "remove the hamburger menu and use the
  * bottom dock as the landing site", then "redesign the layout ... for mobile"): the first three of Chat, Sources and the
- * add-ons' pages as tabs, and MORE opening the rest of what the hamburger held (PhoneMenuRows):
+ * add-ons' pages as tabs, and MORE opening the rest of what the hamburger held (AppMenuRows):
  * the pages without a tab, Settings, Send feedback, the appearance and the language, Sign out or Quit. A page where an
  * agent works while the reader is elsewhere carries the blinking dot, and the tab goes straight back to it.
  *
@@ -83,7 +83,7 @@ export function AppDock() {
   return (
     <DockTabs
       ariaLabel={t('Pages')}
-      workingLabel={t('An agent is still working - go back to it')}
+      workingLabel={t('An agent is still working - go back to the agent')}
       value={value}
       away={keyboard}
       tabs={tabs.map(i => ({ value: i.to, label: i.short, icon: i.icon, working: !!workingFor(i.to) && !i.isActive }))}
@@ -98,12 +98,12 @@ export function AppDock() {
           ariaLabel={t('More')}
           trigger={({ open, toggle, ref }) => (
             <DockButton ref={ref} icon={MoreHorizontal} label={t('More')} on={value === MORE || open} menu={{ open }}
-              working={rest.some(i => !!workingFor(i.to) && !i.isActive)} workingLabel={t('An agent is still working - go back to it')}
+              working={rest.some(i => !!workingFor(i.to) && !i.isActive)} workingLabel={t('An agent is still working - go back to the agent')}
               onClick={toggle} />
           )}
         >
           {close => (
-            <PhoneMenuRows
+            <AppMenuRows
               close={close}
               account={user ? { email: user.email } : undefined}
               items={rest.map(i => ({ to: i.to, label: i.label, icon: i.icon, isActive: i.isActive, workingPath: workingFor(i.to)?.path }))}

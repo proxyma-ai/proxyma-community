@@ -193,11 +193,11 @@ public class ProviderInstanceService {
         // OpenRouter) or is self-hosted, where a blank URL fails loudly on first use.
         if (input.protocol() == ProviderProtocol.AZURE_OPENAI
                 && (input.baseUrl() == null || input.baseUrl().isBlank())) {
-            throw new InvalidProviderException("Azure OpenAI needs a base URL - it has no default host.");
+            throw new InvalidProviderException("Azure OpenAI needs a base URL because Azure OpenAI has no default host.");
         }
         if (input.protocol() == ProviderProtocol.LITELLM
                 && (input.baseUrl() == null || input.baseUrl().isBlank())) {
-            throw new InvalidProviderException("LiteLLM needs the address of its proxy - it has no default host.");
+            throw new InvalidProviderException("LiteLLM needs the proxy address because LiteLLM has no default host.");
         }
         if (input.headers() != null && input.headers().size() > MAX_HEADERS) {
             throw new InvalidProviderException("At most " + MAX_HEADERS + " custom headers.");

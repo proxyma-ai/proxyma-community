@@ -5,11 +5,11 @@ import {
   Button, Caption, DialogBody, DialogHeader, Divider, Field, FormColumns, FormStack, InlineNotice,
   MetaList, Presence, ProgressRow, StaticValue, SwitchRow, TEXT, cn,
 } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { quietly } from '@/components/ui/AutosaveFields'
-import { combinedSaveWord, sameSet } from '@/components/ui/autosave'
+import { combinedSaveWord, sameSet } from '@/components/ui/kit'
 import { useAutosave } from '@/components/ui/useAutosave'
-import { SaveStatus } from '@/components/ui/SaveStatus'
+import { SaveStatus } from '@/components/ui/kit'
 import { useTranslation } from '@/i18n'
 import { serverText } from '@/i18n/serverText'
 import { formatDate } from '@/utils/formatters'
@@ -171,16 +171,16 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
     qc.invalidateQueries({ queryKey: keys.connectorSummary() })
     qc.invalidateQueries({ queryKey: keys.connectorsByType() })
     setError('')
-    addToast(t('Configuration saved - re-syncing this connector'), 'success')
+    addToast(t('Configuration saved - re-syncing the source'), 'success')
     // A secret is sent once, with the change that typed it; a later change keeps what is stored.
     const native = { ...next.native }
     for (const f of nativeFields) if (f.type === 'SECRET') native[f.key] = ''
     return { ...next, native, path: null }
   }, {
-    failure: t('Failed to save configuration'),
+    failure: t('Could not save configuration'),
     // The server's sentence - a precise "Crawl depth must be between 0 and 50" from a ProblemDetail's
     // `detail` - and never a machine code or axios's "Request failed with status code 400".
-    onError: e => setError(apiErrorText(e) ?? t('Failed to save configuration')),
+    onError: e => setError(apiErrorText(e) ?? t('Could not save configuration')),
   })
   const shown = scope.value ?? base
   const saveScope = (patch: Partial<Scope>) => scope.save(patch)
@@ -236,8 +236,8 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
     setError('')
     return next
   }, {
-    failure: t('Failed to change the knowledge-graph setting'),
-    onError: e => setError(apiErrorText(e) ?? t('Failed to change the knowledge-graph setting')),
+    failure: t('Could not change the knowledge-graph setting'),
+    onError: e => setError(apiErrorText(e) ?? t('Could not change the knowledge-graph setting')),
   })
   const graphEnabled = graph.value?.graphEnabled ?? graphBase.graphEnabled
   // Whether the graph was on when the dialog opened - switching it on here starts spending at once.
@@ -274,12 +274,13 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
       // No scrolling inside the dialog (maintainer's rule, 2026-09-27): wider rather than taller.
       // A folder's file-type picker and a website's crawl scope are each most of a screen tall, so
       // for those the body below is two columns - the scope on the left, the rest on the right.
-      size={connector.type === 'files' ? 'wide' : hasScope ? 'form' : 'lg'}
+      size={connector.type === 'files' ? 'wide' : hasScope ? 'form' : 'md'}
     >
       {() => (<>
         <DialogHeader
           icon={<SourceTypeMark type={connector.type} size={20} className="text-brand-legible" />}
           title={title}
+          subtitle={t('What this source reads, and how the content is indexed.')}
           actions={<SaveStatus word={combinedSaveWord(scope.status, graph.status)} />}
         />
 
@@ -289,7 +290,7 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
               <Field
                 className="md:col-start-2"
                 label={t('Folder')}
-                hint={t('Moved the folder? Choose where it is now.')}
+                hint={t("Moved the folder? Choose the folder's new location.")}
               >
                 {/* Not edited here - the button under it is how it changes, and choosing relinks. */}
                 <StaticValue className="break-all">{folderPath ?? connector.name}</StaticValue>
@@ -321,7 +322,7 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
 
             <Presence show={!!hasScope}>
               <InlineNotice tone="info" size="md" className="md:col-start-2">
-                {t('Each change syncs it again and removes what is no longer included.')}
+                {t('Each change re-syncs the source and removes items no longer included.')}
               </InlineNotice>
             </Presence>
 
@@ -405,7 +406,7 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
                     onChange={on => quietly(graph.save({ graphEnabled: on }))}
                   />
                   <Caption className="max-w-[60ch]">
-                    {t('Maps people, systems and their links. Indexing costs 2 to 3 times more.')}
+                    {t('Maps the links between people and systems. Indexing costs 2 to 3 times more.')}
                   </Caption>
                 </div>
                 {/* Extraction runs on its own over what is already indexed, so switching it on is
@@ -418,7 +419,7 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
                 </Presence>
                 <Presence show={!!(graphEnabled && !graphSettings.isLoading && !graphGloballyOn)}>
                   <InlineNotice tone="warning">
-                    {t('The knowledge graph is off. Turn it on in Settings > Search.')}
+                    {t('The knowledge graph is off; turn on the graph in Settings > Search.')}
                   </InlineNotice>
                 </Presence>
                 <Presence show={!!(graphEnabled && !graphSettings.isLoading && graphGloballyOn && !graphModelSet)}>
@@ -456,10 +457,10 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
                           <InlineNotice tone="warning" icon={AlertTriangle}>
                             <span className="block">
                               {outage.host
-                                ? t('The graph model at {host} is not answering. Retrying at {time}.', {
+                                ? t('The graph model at {host} is not responding. Retrying at {time}.', {
                                     host: outage.host, time: formatDate(outage.retryAt, locale),
                                   })
-                                : t('The graph model is not answering. Retrying at {time}.', {
+                                : t('The graph model is not responding. Retrying at {time}.', {
                                     time: formatDate(outage.retryAt, locale),
                                   })}
                             </span>
@@ -468,7 +469,7 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
                             )}
                             {outage.throughProxy && (
                               <span className="block">
-                                {t('This went through the proxy. Add the host to No proxy if it is local.')}
+                                {t('The request went through the proxy; if the host is local, add the host to No proxy.')}
                               </span>
                             )}
                           </InlineNotice>
@@ -481,7 +482,7 @@ export function ConnectorSettingsModal({ connector, onClose }: Props) {
                       />
                       <Presence show={chunksTotal > 0}>
                         <ProgressRow
-                          label={t('Passages in the item being read')}
+                          label={t('Passages in the current item')}
                           figures={t('{done} of {total}', { done: chunksDone.toLocaleString(locale), total: chunksTotal.toLocaleString(locale) })}
                           value={percent(chunksDone, chunksTotal)}
                         />

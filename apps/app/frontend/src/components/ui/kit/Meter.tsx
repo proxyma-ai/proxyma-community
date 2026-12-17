@@ -154,7 +154,8 @@ export function LegendSwatch({ swatchClass, label, value }: { swatchClass: strin
     <span className="inline-flex items-center gap-2 text-xs text-ink-caption">
       <span className={cn('w-2.5 h-2.5 rounded-sm shrink-0', swatchClass)} aria-hidden="true" />
       <span>{label}</span>
-      {value !== undefined && <span className="data-readout text-ink-secondary">{value}</span>}
+      {/* One piece: "1.09 GB" broke into "1.09 / GB" in a narrow legend cell (the UI review, 2026-12-06). */}
+      {value !== undefined && <span className="data-readout text-ink-secondary whitespace-nowrap">{value}</span>}
     </span>
   )
 }

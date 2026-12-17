@@ -40,7 +40,7 @@ export function IngestApiPanel({ sourceId }: { sourceId: string }) {
       setLabel('')
       qc.invalidateQueries({ queryKey: keys.ingest(sourceId) })
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to create the token'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not create token'), e), 'danger'),
   })
 
   const revoke = useMutation({
@@ -50,7 +50,7 @@ export function IngestApiPanel({ sourceId }: { sourceId: string }) {
       qc.invalidateQueries({ queryKey: keys.ingest(sourceId) })
       addToast(t('Token revoked'), 'success')
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to revoke token'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not revoke token'), e), 'danger'),
   })
 
   // The address as this page reached the app - what a script on the same network uses too.
@@ -73,7 +73,7 @@ export function IngestApiPanel({ sourceId }: { sourceId: string }) {
       {/* Shown once - the kit's one-time secret, gone when its Done is pressed. */}
       <Presence show={!!created}>
         <OneTimeSecret
-          title={t("Copy this token now - it won't be shown again.")}
+          title={t("Copy this token now; the token is not shown again.")}
           value={created ?? ''}
           copyLabel={t('Copy token')}
           copiedLabel={t('Copied')}
@@ -92,7 +92,7 @@ export function IngestApiPanel({ sourceId }: { sourceId: string }) {
             ))}
           </List>
         ) : (
-          <Caption className="animate-fade-in">{t('No tokens yet. Make one per script.')}</Caption>
+          <Caption className="animate-fade-in">{t('No tokens yet. Create one token per script.')}</Caption>
         )}
       </div>
 
@@ -119,7 +119,7 @@ export function IngestApiPanel({ sourceId }: { sourceId: string }) {
         </Button>
       </form>
       <Presence show={full}>
-        <Caption tone="warning">{t('Token limit reached. Revoke one to create another.')}</Caption>
+        <Caption tone="warning">{t('Token limit reached. Revoke a token to create a new token.')}</Caption>
       </Presence>
       {revokingToken && (
         <RemoveConfirm
@@ -128,7 +128,7 @@ export function IngestApiPanel({ sourceId }: { sourceId: string }) {
           verb={t('revoke')}
           confirmLabel={t('Revoke')}
           pendingLabel={t('Revoking...')}
-          consequences={[t('Anything using this token loses access now.')]}
+          consequences={[t('Anything using this token loses access immediately.')]}
           pending={revoke.isPending}
           onConfirm={() => revoke.mutate(revokingToken.id)}
           onCancel={() => setRevoking(null)}

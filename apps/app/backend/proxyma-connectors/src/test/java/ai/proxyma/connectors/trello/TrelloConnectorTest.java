@@ -209,7 +209,7 @@ class TrelloConnectorTest {
         }
         api.on("GET", "/boards/Gone1234").status(404).text("The requested resource was not found.");
         try (ConnectorSession s = session(Map.of("boards", "AbCd1234, Gone1234"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Trello has no board Gone1234, or the connection cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Trello has no board Gone1234, or the connection cannot see that board.");
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).isEmpty();
             assertThat(listing.hasErrored()).isTrue();
@@ -217,7 +217,7 @@ class TrelloConnectorTest {
         api.on("GET", "/members/me").status(401).text("invalid token");
         try (ConnectorSession s = session(Map.of())) {
             assertThat(s.verifyAccess().detail())
-                    .isEqualTo("Trello did not accept the API key and token. Replace them in Settings > Connections.");
+                    .isEqualTo("Trello did not accept the API key and token; replace the API key and token in Settings > Connections.");
         }
     }
 
@@ -241,7 +241,7 @@ class TrelloConnectorTest {
         try (ConnectorSession s = session(Map.of("boards", BOARD_B))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Trello is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Trello is limiting how often Proxyma can ask; the next sync will try again.");
         }
         api.reset();
         boards();
@@ -249,8 +249,7 @@ class TrelloConnectorTest {
         try (ConnectorSession s = session(Map.of("boards", BOARD_B))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Trello refused the connection's credential. "
-                    + "Replace it, or sign in again, in Settings > Connections.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Trello refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
         }
     }
 
@@ -270,7 +269,7 @@ class TrelloConnectorTest {
                 .isEqualTo("Trello did not accept the API key and token.");
         ConnectionTestResult noKey = connection.test(ResolvedCredentials.token(api.baseUrl(), TOKEN), ConnectorHttp.direct());
         assertThat(noKey.ok()).isFalse();
-        assertThat(noKey.message()).isEqualTo("This connection has no Trello API key. Add it in Settings > Connections.");
+        assertThat(noKey.message()).isEqualTo("This connection has no Trello API key; add the Trello API key in Settings > Connections.");
     }
 
     @Test

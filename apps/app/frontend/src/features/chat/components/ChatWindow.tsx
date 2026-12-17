@@ -9,10 +9,11 @@ import { AgentMailNotice, AgentPrompts } from './AgentPrompts'
 import { QUIET_MS, waitFace } from '../utils/waitState'
 import { settledLength } from '../utils/threadOps'
 import { withheldByAnswer } from '../utils/guardrailNotes'
+import { foundInByAnswer } from '../utils/foundIn'
 import { personView } from '../utils/personView'
 import { revealScrollTop } from '../utils/threadReveal'
 import { threadAffordances } from '../utils/agentTranscript'
-import { catchUpIn, followsChange, holdAfterScroll, keyPushesDown, promptScrollTop, pushesPastEnd } from '../utils/threadFollow'
+import { catchUpIn, followsChange, followsResize, holdAfterScroll, keyPushesDown, keyPushesUp, promptScrollTop, pushesPastEnd, stuckAfterScroll } from '../utils/threadFollow'
 import { useChatStore } from '../instance/ChatInstanceContext'
 import { ToolCallList } from './ToolCallList'
 import { WorkflowStepTable } from './WorkflowStepTable'
@@ -71,6 +72,11 @@ interface Props {
   // Draws what the person and the agent said and did, without its teammates' mail (utils/personView.ts):
   // the agent's tool calls stay, finished and running. A Constellations project's lead chat.
   personOnly?: boolean
+  /**
+   * Sends the person's answers to questions the agent told them (toldQuestions.ts) as their next message. Without it
+   * those questions are drawn as a list.
+   */
+  onAnswerTold?: (text: string) => Promise<void> | void
   /** With `personOnly`: tools whose calls are not drawn (personView's `hidden`). */
   hiddenTools?: readonly string[]
   // A DEPLOYED AGENT'S TRANSCRIPT (AgentTranscriptDialog, since 2026-11-04): read-only to the person -
@@ -85,7 +91,7 @@ const NO_APPROVALS: PendingApproval[] = []
 const NO_ENABLE_REQUESTS: PendingEnableRequest[] = []
 const NO_QUESTIONS: PendingQuestion[] = []
 
-export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], loading = false, onRetry, conversationId, pendingApprovals = [], pendingEnableRequests = [], condensing = false, onRewind, attachedToolCallCount = 0, readOnly = false, workflowRuns = {}, compact = false, mailText = false, personOnly = false, hiddenTools, transcript = false }: Props) {
+export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], loading = false, onRetry, conversationId, pendingApprovals = [], pendingEnableRequests = [], condensing = false, onRewind, attachedToolCallCount = 0, readOnly = false, workflowRuns = {}, compact = false, mailText = false, personOnly = false, hiddenTools, transcript = false, onAnswerTold }: Props) {
   const { t } = useTranslation()
   // What the reader may do here, by how the thread is drawn.
   const can = threadAffordances(transcript ? 'transcript' : readOnly ? 'shared' : 'chat')
@@ -127,6 +133,13 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
   const heldUntil = useRef(0)
   const lastTop = useRef(0)
   const missed = useRef(false)
+  // Stuck to the end while following (threadFollow.ts, stuckAfterScroll): every change of the thread's
+  // size then puts it back at the very end (the ResizeObserver below).
+  const stuck = useRef(true)
+  const toEnd = (scroller: HTMLElement | null) => {
+    stuck.current = true
+    scrollToEnd(scroller)
+  }
   const catchUpTimer = useRef(0)
   const catchUp = () => {
     window.clearTimeout(catchUpTimer.current)
@@ -136,7 +149,7 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
       // A scroll since pushed the hold on; wait for the new end of it.
       if (heldUntil.current > Date.now()) { catchUp(); return }
       missed.current = false
-      scrollToEnd(scrollerRef.current)
+      toEnd(scrollerRef.current)
     }, wait + 20)
   }
   useEffect(() => () => window.clearTimeout(catchUpTimer.current), [])
@@ -163,11 +176,18 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streaming, promptCount])
   const lastLength = useRef(messages.length)
+  // Stops following a prompt's growth - set while one is followed (the effect below).
+  const settlePrompt = useRef<(() => void) | null>(null)
+  const cardsSeen = useRef(0)
+  useEffect(() => () => settlePrompt.current?.(), [])
   useEffect(() => {
     const promptAppeared = promptCount > lastPromptCount.current
     const userSent = messages.length > lastLength.current && messages[messages.length - 1]?.role === 'user'
     lastPromptCount.current = promptCount
     lastLength.current = messages.length
+    // How many prompt cards stood in the thread at the last change, and now.
+    const cardsBefore = cardsSeen.current
+    cardsSeen.current = scrollerRef.current?.querySelectorAll('[data-turn-prompt]').length ?? 0
     if (condensing) { wasCondensing.current = true; return }
     if (wasCondensing.current) { wasCondensing.current = false; return }
     if (!followsChange({ now: Date.now(), heldUntil: heldUntil.current, promptAppeared, userSent })) {
@@ -178,17 +198,63 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
     heldUntil.current = 0
     missed.current = false
     const scroller = scrollerRef.current
-    const prompts = promptAppeared ? scroller?.querySelectorAll<HTMLElement>('[data-turn-prompt]') : undefined
-    const prompt = prompts?.[prompts.length - 1]
-    if (scroller && prompt) {
-      const top = promptScrollTop({
-        top: scroller.scrollTop + prompt.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
-        endTop: scroller.scrollHeight - scroller.clientHeight,
-        clearTop: PIN_BAR_PX + 12,
-      })
-      if (top !== null) { scroller.scrollTo({ top, behavior: scrollBehavior() }); return }
+    if (scroller && promptAppeared) {
+      // Whole when it fits, its first line when it is taller than the room (promptScrollTop).
+      const show = (prompt: HTMLElement) => {
+        const top = promptScrollTop({
+          top: scroller.scrollTop + prompt.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
+          endTop: scroller.scrollHeight - scroller.clientHeight,
+          clearTop: PIN_BAR_PX + 12,
+        })
+        // Read from its first line: no longer stuck to the end, which would scroll that line away.
+        if (top !== null) {
+          stuck.current = false
+          scroller.scrollTo({ top, behavior: scrollBehavior() })
+        } else toEnd(scroller)
+      }
+      // THE CARD IS NOT AT ITS HEIGHT YET (the 2026-12-09 UX audit). A prompt eases in (Presence), so
+      // measured here the thread is exactly as tall as before: it went to an end that did not hold
+      // the card, and nothing ran again once the card stood. On a phone a question's Skip and Send
+      // answer were 120px under the composer, with nothing saying there was more below. The thread is
+      // followed while the card takes its height - a moment and a half, and never for a reader who
+      // has scrolled since. A card not drawn yet is waited for, a few frames.
+      settlePrompt.current?.()
+      let frames = 0
+      let frame = 0
+      let observer: ResizeObserver | undefined
+      const attach = () => {
+        const prompts = scroller.querySelectorAll<HTMLElement>('[data-turn-prompt]')
+        const prompt = prompts[prompts.length - 1]
+        // An approval's card stands at once; a question's arrives a render later. Waited for while
+        // there are no more cards than before - a quarter of a second at most, then the last one.
+        if (prompts.length <= cardsBefore && ++frames < 15) {
+          frame = requestAnimationFrame(attach)
+          return
+        }
+        cardsSeen.current = prompts.length
+        if (!prompt) return
+        show(prompt)
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(() => { if (!heldUntil.current) show(prompt) })
+          // The card keeps its own height while the wrapper that eases it in grows around it
+          // (Presence), so what is watched is the thread's content the card stands in.
+          let grows: HTMLElement = prompt
+          while (grows.parentElement && grows.parentElement !== scroller) grows = grows.parentElement
+          observer.observe(grows)
+        }
+      }
+      const timer = window.setTimeout(() => settlePrompt.current?.(), 1500)
+      settlePrompt.current = () => {
+        cancelAnimationFrame(frame)
+        observer?.disconnect()
+        window.clearTimeout(timer)
+        settlePrompt.current = null
+      }
+      attach()
+      if (!observer) toEnd(scroller)
+      return
     }
-    scrollToEnd(scrollerRef.current)
+    toEnd(scrollerRef.current)
   }, [messages, streaming, toolCalls, condensing, pendingApprovals, pendingEnableRequests, pendingQuestions])
 
   // A LOADED CONVERSATION OPENS AT ITS LATEST MESSAGE. The effect above cannot do it: the history
@@ -203,14 +269,15 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
     const opened = wasLoading.current && !loading
     wasLoading.current = loading
     if (!opened) return
-    const toEnd = () => {
+    const atEnd = () => {
       const scroller = scrollerRef.current
+      stuck.current = true
       if (scroller) scroller.scrollTop = scroller.scrollHeight
     }
-    toEnd()
+    atEnd()
     // Once more after the next paint: the composer and the model label below settle a frame late
     // and shorten the scroller, which left the last lines of the answer under it.
-    const frame = requestAnimationFrame(toEnd)
+    const frame = requestAnimationFrame(atEnd)
     return () => cancelAnimationFrame(frame)
   }, [loading])
 
@@ -258,6 +325,8 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
   // the sticky-header rule - a question holds the bar until the next one takes it - computed on
   // scroll rather than with a sticky element, because the bar is no longer inside the thread.
   const scrollerRef = useRef<HTMLDivElement>(null)
+  // The thread's content, whose growth the thread follows while stuck to its end.
+  const contentRef = useRef<HTMLDivElement>(null)
   const questionNodes = useRef(new Map<number, HTMLDivElement>())
   const [pinnedIndex, setPinnedIndex] = useState<number | null>(null)
   // What was last set, so the state is set only when the pinned question CHANGES. The recompute runs
@@ -295,6 +364,7 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
     let frame = 0
     // A conversation just opened starts out followed.
     heldUntil.current = 0
+    stuck.current = true
     lastTop.current = scroller.scrollTop
     const fromEnd = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
     // Following again: anything that arrived during the hold is brought into view at once, rather
@@ -304,7 +374,7 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
       heldUntil.current = 0
       if (wasHeld && missed.current) {
         missed.current = false
-        scrollToEnd(scrollerRef.current)
+        toEnd(scrollerRef.current)
       }
       missed.current = false
     }
@@ -313,6 +383,7 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
       const next = holdAfterScroll({
         top, lastTop: lastTop.current, fromEnd: fromEnd(), now: Date.now(), heldUntil: heldUntil.current,
       })
+      stuck.current = stuckAfterScroll({ top, lastTop: lastTop.current, fromEnd: fromEnd(), stuck: stuck.current })
       if (next === 0) resume()
       else heldUntil.current = next
       lastTop.current = top
@@ -321,12 +392,26 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
     }
     // A push towards the end while already there moves nothing, so no scroll event says so - see
     // pushesPastEnd. The wheel and the scrolling keys say it instead.
+    // And a push UP unsticks it at once, before its scroll event: content growing in between would
+    // otherwise put the thread back at the end under the reader's wheel.
     const onWheel = (e: WheelEvent) => {
-      if (pushesPastEnd({ delta: e.deltaY, fromEnd: fromEnd() })) resume()
+      if (e.deltaY < 0) stuck.current = false
+      else if (pushesPastEnd({ delta: e.deltaY, fromEnd: fromEnd() })) resume()
     }
     const onKey = (e: KeyboardEvent) => {
-      if (keyPushesDown(e.key, e.shiftKey) && pushesPastEnd({ delta: 1, fromEnd: fromEnd() })) resume()
+      if (keyPushesUp(e.key, e.shiftKey)) stuck.current = false
+      else if (keyPushesDown(e.key, e.shiftKey) && pushesPastEnd({ delta: 1, fromEnd: fromEnd() })) resume()
     }
+    // EVERY CHANGE OF SIZE, while stuck: the thread's content (the thinking row's text, a row easing in,
+    // a block laid out late) and the scroller itself (the composer growing under it, the panel resized).
+    // Instant: the end is where the thread already is, and a smooth scroll aimed at an end that moves
+    // stopped short of it.
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => {
+      if (!followsResize({ stuck: stuck.current, now: Date.now(), heldUntil: heldUntil.current })) return
+      scroller.scrollTop = scroller.scrollHeight
+    })
+    observer?.observe(scroller)
+    if (contentRef.current) observer?.observe(contentRef.current)
     scroller.addEventListener('scroll', onScroll, { passive: true })
     scroller.addEventListener('wheel', onWheel, { passive: true })
     scroller.addEventListener('keydown', onKey)
@@ -334,6 +419,7 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
       scroller.removeEventListener('scroll', onScroll)
       scroller.removeEventListener('wheel', onWheel)
       scroller.removeEventListener('keydown', onKey)
+      observer?.disconnect()
       if (frame) cancelAnimationFrame(frame)
     }
   }, [loading])
@@ -416,6 +502,12 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
 
   // Each finished turn's withheld sources, on its final answer only (guardrailNotes).
   const withheld = withheldByAnswer(messages, settled, streaming)
+  // And where its facts were found, on the same answer (foundIn).
+  const found = foundInByAnswer(messages, settled, streaming)
+
+  // The person's latest message: what the agent asked before it is answered (AgentMailNotice).
+  let lastUser = -1
+  messages.forEach((m, i) => { if (m.role === 'user') lastUser = i })
 
   const renderMessage = (i: number, stickyQuestion: boolean) => {
     const m = messages[i]
@@ -438,11 +530,20 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
         {ownToolCalls && ownToolCalls.length > 0 && (
           <ToolCallList toolCalls={ownToolCalls} conversationId={can.agentControls ? conversationId : undefined} />
         )}
-        {m.agentMail && m.agentMail.length > 0 && <AgentMailNotice entries={m.agentMail} withText={mailText || personOnly} />}
+        {m.agentMail && m.agentMail.length > 0 && (
+          <AgentMailNotice
+            entries={m.agentMail}
+            withText={mailText || personOnly}
+            conversationId={conversationId}
+            // Answered once the person has written since: their next message is the answer, or what they chose instead.
+            answered={i < lastUser}
+            onAnswer={can.messageActions ? onAnswerTold : undefined}
+          />
+        )}
         {!stepsOnly && <MessageBubble message={m} onRetry={onRetry} isLast={i === messages.length - 1}
           latest={i === latestAnswer}
           endsTurn={i < messages.length - 1 ? messages[i + 1].role === 'user' : !streaming} conversationId={conversationId} allMessages={messages} messageIndex={i} streaming={streaming} onRewind={onRewind} readOnly={!can.messageActions}
-          withheld={withheld.get(i)} />}
+          withheld={withheld.get(i)} found={found.get(i)} />}
         {/* Below the message that invoked it, and therefore above the reply the run produces
             - the position the design asks for, reached by anchoring to the one message that
             is certain to exist. A run that fails in its first step never writes an assistant
@@ -547,7 +648,7 @@ export function ChatWindow({ messages: allMessages, streaming, toolCalls = [], l
           the thread's whole height overflowed the chat page's own box - which a scroll to the end
           then scrolled (see scrollToEnd). */}
       <div ref={scrollerRef} className={cn('relative flex-1 min-h-0 overflow-y-auto py-6 short:py-3', gutter, !compact && 'sm:[scrollbar-gutter:stable_both-edges]')}>
-        <div className={THREAD_COLUMN}>
+        <div ref={contentRef} className={THREAD_COLUMN}>
           {sections.map((section, si) => (
             // One section per question: the user's message and every reply under it.
             <section key={section[0]} data-turn="">

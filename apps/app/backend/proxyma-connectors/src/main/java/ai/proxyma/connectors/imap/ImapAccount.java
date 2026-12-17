@@ -90,7 +90,7 @@ final class ImapAccount {
         String host = connection.setting(HOST);
         host = host == null ? "" : host.strip().toLowerCase(Locale.ROOT);
         while (host.endsWith(".")) host = host.substring(0, host.length() - 1);
-        if (host.isEmpty()) throw new ConnectorAuthException("This connection has no mail server. Add it in Settings > Connections.");
+        if (host.isEmpty()) throw new ConnectorAuthException("This connection has no mail server; add the mail server in Settings > Connections.");
         if (!HOST_NAME.matcher(host).matches()) {
             throw new ConnectorAuthException("The mail server must be a host name such as imap.example.com, "
                     + "without imap:// or a port.");
@@ -109,7 +109,7 @@ final class ImapAccount {
         String username = connection.username();
         String password = connection.secret(PASSWORD) != null ? connection.secret(PASSWORD) : connection.soleSecret();
         if (username == null || username.isBlank() || password == null || password.isEmpty()) {
-            throw new ConnectorAuthException("This connection has no user name or password. Add them in Settings > Connections.");
+            throw new ConnectorAuthException("This connection has no user name or password; add the user name and password in Settings > Connections.");
         }
         return new Settings(host, port, security, username.strip(), password);
     }

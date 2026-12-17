@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import ai.proxyma.core.system.util.Failures;
 
 /** Implements [PROXYMA-AD 087]. */
 @RestController
@@ -557,7 +558,8 @@ public class ConnectorController {
         m.put("totalChunks", d.getTotalChunks());
         m.put("contentSize", d.getContentSize());
         m.put("sourceSizeBytes", d.getSourceSizeBytes());
-        m.put("failureMessage", SensitivePaths.scrub(d.getFailureMessage()));
+        // Reworded: an item that failed before its sentence existed still reads as one the page translates.
+        m.put("failureMessage", SensitivePaths.scrub(Failures.reword(d.getFailureMessage())));
         m.put("lastIndexedAt", d.getLastIndexedAt() != null ? d.getLastIndexedAt().toString() : null);
         // What the last run cost and when this row last moved. indexMs is null while a run is in
         // flight (see SyncService.processItem), which is how a client tells "still going" from

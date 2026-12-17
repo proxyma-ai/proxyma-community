@@ -431,7 +431,7 @@ public class ConfigTransferService {
                 if (chosen) {
                     report.add(SECTION_PROVIDERS, TransferGroups.PROVIDERS, p.name(),
                             ConfigImportReport.Outcome.SKIPPED,
-                            notice("A provider with this name is already configured; kept as it is."));
+                            notice("A provider with this name is already configured; the existing provider was kept."));
                 }
                 continue;
             }
@@ -443,7 +443,7 @@ public class ConfigTransferService {
             ProviderProtocol protocol = parseProtocol(p.protocol());
             if (protocol == null) {
                 report.add(SECTION_PROVIDERS, TransferGroups.PROVIDERS, p.name(), ConfigImportReport.Outcome.SKIPPED,
-                        notice("Unknown protocol '" + p.protocol() + "' - this build cannot speak it."));
+                        notice("Unknown protocol '" + p.protocol() + "': this build does not support the protocol."));
                 continue;
             }
             if (!apply) {
@@ -464,7 +464,7 @@ public class ConfigTransferService {
                                 headers, null, GatewayApi.fromValue(p.api()), p.blockingCalls()));
                 if (p.sourceId() != null) remap.put(p.sourceId(), created.id().toString());
                 report.add(SECTION_PROVIDERS, TransferGroups.PROVIDERS, p.name(), ConfigImportReport.Outcome.CREATED,
-                        credentialMissing ? notice("Created without a credential - add one before use.") : notice("It was created."));
+                        credentialMissing ? notice("Created without a credential - add one before use.") : notice("Created on import."));
             } catch (RuntimeException e) {
                 // Provider validation is real (Azure and self-hosted runtimes are rejected without
                 // a base URL, names must be unique) and its messages are written to be shown.
@@ -493,14 +493,14 @@ public class ConfigTransferService {
             if (c.name() == null || c.name().isBlank()) continue;
             if (existing.contains(c.name().toLowerCase(Locale.ROOT))) {
                 report.add(SECTION_CONNECTIONS, TransferGroups.CONNECTORS, c.name(), ConfigImportReport.Outcome.SKIPPED,
-                        notice("You already have a connection with this name; kept as it is."));
+                        notice("You already have a connection with this name; the existing connection was kept."));
                 continue;
             }
             ConnectionProtocol protocol = ConnectionProtocol.fromValue(c.protocol());
             if (protocol == ConnectionProtocol.MCP_SERVER) {
                 // See exportConnections: never written to a file, and never read from one.
                 report.add(SECTION_CONNECTIONS, TransferGroups.CONNECTORS, c.name(), ConfigImportReport.Outcome.SKIPPED,
-                        notice("MCP server connections are not imported. Add them in Settings > Connections."));
+                        notice("MCP server connections are not imported; add each MCP server in Settings > Connections."));
                 continue;
             }
             if (protocol == null || !connectionService.offeredProtocols().contains(protocol)) {
@@ -516,9 +516,9 @@ public class ConfigTransferService {
             boolean token = !signIn && secret == null && kind != ConnectionAuthKind.BASIC;
             if (!apply) {
                 report.add(SECTION_CONNECTIONS, TransferGroups.CONNECTORS, c.name(), ConfigImportReport.Outcome.CREATED,
-                        signIn ? notice("Will be created. Sign in to it before use.")
-                                : password ? notice("Will be created. Add its password before use.")
-                                : token ? notice("Will be created. Add its token before use.")
+                        signIn ? notice("Will be created. Sign in to the connection before use.")
+                                : password ? notice("Will be created. Add the connection's password before use.")
+                                : token ? notice("Will be created. Add the connection's token before use.")
                                 : notice("Will be created."));
                 continue;
             }
@@ -528,10 +528,10 @@ public class ConfigTransferService {
                         null, null));
                 existing.add(c.name().toLowerCase(Locale.ROOT));
                 report.add(SECTION_CONNECTIONS, TransferGroups.CONNECTORS, c.name(), ConfigImportReport.Outcome.CREATED,
-                        signIn ? notice("Created. Sign in to it before use.")
-                                : password ? notice("Created. Add its password before use.")
-                                : token ? notice("Created. Add its token before use.")
-                                : notice("It was created."));
+                        signIn ? notice("Created. Sign in to the connection before use.")
+                                : password ? notice("Created. Add the connection's password before use.")
+                                : token ? notice("Created. Add the connection's token before use.")
+                                : notice("Created on import."));
             } catch (RuntimeException e) {
                 // The service's validation messages are written to be shown - a missing URL, a tier
                 // that does not include the service.
@@ -604,7 +604,7 @@ public class ConfigTransferService {
                     incoming = remapped;
                 } else if (fileProviderIds.contains(incoming)) {
                     report.add(SECTION_SETTINGS, transferGroup, label, ConfigImportReport.Outcome.SKIPPED,
-                            notice("Its provider is not on this deployment - import AI Providers too, or choose one here."));
+                            notice("The provider this setting uses is not on this deployment; import AI Providers too, or choose a provider here."));
                     continue;
                 }
 
@@ -642,7 +642,7 @@ public class ConfigTransferService {
             String lower = s.name().toLowerCase(Locale.ROOT);
             if (taken.contains(lower)) {
                 report.add(SECTION_SKILLS, TransferGroups.SKILLS, s.name(), ConfigImportReport.Outcome.SKIPPED,
-                        notice("A skill with this name already exists here; it was left alone."));
+                        notice("A skill with this name already exists; the existing skill was kept."));
                 continue;
             }
             if (workflowNames.contains(lower)) {
@@ -684,7 +684,7 @@ public class ConfigTransferService {
             String lower = w.name().toLowerCase(Locale.ROOT);
             if (taken.contains(lower)) {
                 report.add(SECTION_WORKFLOWS, TransferGroups.WORKFLOWS, w.name(), ConfigImportReport.Outcome.SKIPPED,
-                        notice("A workflow with this name already exists here; it was left alone."));
+                        notice("A workflow with this name already exists; the existing workflow was kept."));
                 continue;
             }
             if (skillNames.contains(lower)) {
@@ -747,11 +747,11 @@ public class ConfigTransferService {
         boolean one = steps == 1;
         if (modelDropped) {
             if (shared) {
-                return one ? notice("A workflow of 1 step, shared with everyone. The provider it runs on is not in this file - it will use the main chat model.")
-                        : notice("A workflow of " + steps + " steps, shared with everyone. The provider it runs on is not in this file - it will use the main chat model.");
+                return one ? notice("A workflow of 1 step, shared with everyone. The workflow's provider is not in this file, so the workflow will use the main chat model.")
+                        : notice("A workflow of " + steps + " steps, shared with everyone. The workflow's provider is not in this file, so the workflow will use the main chat model.");
             }
-            return one ? notice("A workflow of 1 step. The provider it runs on is not in this file - it will use the main chat model.")
-                    : notice("A workflow of " + steps + " steps. The provider it runs on is not in this file - it will use the main chat model.");
+            return one ? notice("A workflow of 1 step. The workflow's provider is not in this file, so the workflow will use the main chat model.")
+                    : notice("A workflow of " + steps + " steps. The workflow's provider is not in this file, so the workflow will use the main chat model.");
         }
         if (shared) {
             return one ? notice("A workflow of 1 step, shared with everyone.")
@@ -849,7 +849,7 @@ public class ConfigTransferService {
             String key = kind.name() + "\n" + f.name().toLowerCase(Locale.ROOT);
             if (taken.contains(key)) {
                 report.add(SECTION_POLICIES, TransferGroups.GUARDRAILS, f.name(), ConfigImportReport.Outcome.SKIPPED,
-                        notice("A policy document with this name is already here; it was left alone."));
+                        notice("A policy document with this name already exists; the existing document was kept."));
                 continue;
             }
             byte[] content;

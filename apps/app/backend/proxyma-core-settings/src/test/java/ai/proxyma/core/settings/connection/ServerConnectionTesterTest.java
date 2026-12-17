@@ -33,10 +33,10 @@ class ServerConnectionTesterTest {
                 new CertificateExpiredException("NotAfter: Sun Sep 27 18:45:53 ICT 2026")));
 
         ConnectionTester.Result result = ServerConnectionTester.certificateProblem(new RuntimeException("I/O error", wrapped));
-        assertEquals("The server's certificate expired on Sun Sep 27 18:45:53 ICT 2026. "
-                + "Its administrator has to renew it.", result.message());
+        assertEquals("The server's certificate expired on Sun Sep 27 18:45:53 ICT 2026; "
+                + "the server's administrator has to renew the certificate.", result.message());
         // The frontend translates the template and fills the date in itself.
-        assertEquals("The server's certificate expired on {date}. Its administrator has to renew it.", result.template());
+        assertEquals("The server's certificate expired on {date}; the server's administrator has to renew the certificate.", result.template());
         assertEquals("Sun Sep 27 18:45:53 ICT 2026", result.params().get("date"));
     }
 
@@ -158,7 +158,7 @@ class ServerConnectionTesterTest {
             api.on("OPTIONS", "/svn/locked").status(401);
             assertEquals("SVN did not accept the username or password.",
                     test(ConnectionProtocol.SVN, api.baseUrl() + "/svn/locked").message());
-            assertEquals("Nothing answered at that URL (404). Check it is the server's root address.",
+            assertEquals("No server found at the URL. Check that the URL is the server's root address.",
                     test(ConnectionProtocol.SVN, api.baseUrl() + "/svn/missing").message());
         }
     }

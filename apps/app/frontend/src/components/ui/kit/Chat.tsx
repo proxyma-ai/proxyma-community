@@ -8,8 +8,8 @@
  * a change that only one surface wants does not belong in the shared kit at all.
  * ===================================================================================== */
 
-import { useState, type ComponentType, type ReactNode, type UIEvent } from 'react'
-import { ChevronDown, Square } from 'lucide-react'
+import { useEffect, useState, type ComponentType, type ReactNode, type UIEvent } from 'react'
+import { Square } from 'lucide-react'
 import { cardClass } from './Card'
 import { cn } from './cn'
 import { Collapse, DisclosureChevron } from './Disclosure'
@@ -20,6 +20,7 @@ import { ProxymaIcon } from './ProxymaIcon'
 import { ChoiceMark } from './RadioGroup'
 import { Skeleton } from './Skeleton'
 import { StateMark, type WorkState } from './StateMark'
+import { toolFold } from './toolFold'
 import { PageHero } from './Text'
 import { Tooltip } from './Tooltip'
 import { TEXT, textLink } from './typeScale'
@@ -209,48 +210,36 @@ export function ActivityFeed({ children, boxRef, onScroll, className }: {
 }
 
 /**
- * A RUN OF TOOL CALLS (maintainer's request, 2026-10-13). Each row says whether it is drawn
- * (`shown`, from toolFold): folded, the calls still running - all of them, however many run in
- * parallel - and, once none is, the last call alone; opened, every call. A row comes and goes by
- * folding (Collapse), so the list closes up call by call as the calls finish.
- *
- * The chevron sits beside the last row drawn, pointing down to open and up to fold, and is drawn
- * only while folding hides something (`onToggle` absent otherwise). Nothing here scrolls: it was a
- * box five rows tall that did, and a burst of parallel calls showed three of them under a fade.
+ * A RUN OF TOOL CALLS, every call a row of its own in the order they were made: THE FIVE LATEST, and above them a
+ * "Show more" row that says how many it holds and opens the rest (the maintainer, 2026-12-14; toolFold.ts says which).
+ * A call still running is always drawn. `words` are that row's, translated; without them - a picture on the site -
+ * every row is drawn. As a sixth call starts the first folds away above it, each easing its height, so the run keeps
+ * its place in the thread; opened, the reader's choice stands for this run.
  *
  * Each row is a ToolCallRow, or the app's own row around it. Which calls are in the group at all
  * (a call waiting on an approval is drawn under it instead) is the caller's.
  */
-export function ToolCallGroup({ rows, open, onToggle, toggleLabels }: {
-  rows: { key: string; node: ReactNode; shown: boolean }[]
-  open: boolean
-  /** Absent while folding would hide nothing. */
-  onToggle?: () => void
-  toggleLabels?: { show: string; hide: string }
+export function ToolCallGroup({ rows, words }: {
+  rows: { key: string; node: ReactNode; running?: boolean }[]
+  words?: { more: (hidden: number) => string; less: string }
 }) {
-  let lastShown = -1
-  rows.forEach((r, i) => { if (r.shown) lastShown = i })
-  // The gap is each row's own bottom padding, inside its fold, so a folded row leaves no gap behind;
-  // the group takes the last one back.
+  const [open, setOpen] = useState(false)
+  const fold = toolFold(rows.map(r => !!r.running), open || !words)
+  const foldable = !!words && fold.hidden > 0
+  // The run fades in as one; a row arriving later, or let out by "Show more", opens its own height.
+  const [drawn, setDrawn] = useState(false)
+  useEffect(() => setDrawn(true), [])
+  // The gap is each row's own bottom padding; the group takes the last one back.
   return (
-    <div className="-mb-1">
+    <div className="-mb-1 animate-fade-in">
+      <Presence show={foldable} enterFirst={drawn}>
+        <ActivityLine className="pb-1" open={open} onToggle={() => setOpen(o => !o)}
+          label={<span key={String(open)} className="animate-fade-in">{open ? words?.less : words?.more(fold.hidden)}</span>} />
+      </Presence>
       {rows.map((r, i) => (
-        <Collapse key={r.key} open={r.shown} className="pb-1">
-          <div className="flex items-start gap-2 min-w-0">
-            <div className="min-w-0">{r.node}</div>
-            {onToggle && i === lastShown && (
-              <button
-                type="button"
-                onClick={onToggle}
-                aria-expanded={open}
-                aria-label={open ? toggleLabels?.hide : toggleLabels?.show}
-                className="shrink-0 h-4 flex items-center text-ink-caption mouse:hover:text-ink-primary transition-colors focus-ring rounded-sm animate-fade-in"
-              >
-                <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform duration-fast ease-in-out', open && 'rotate-180')} />
-              </button>
-            )}
-          </div>
-        </Collapse>
+        <Presence key={r.key} show={fold.shown[i]} enterFirst={drawn}>
+          <div className="pb-1 min-w-0">{r.node}</div>
+        </Presence>
       ))}
     </div>
   )
@@ -355,7 +344,9 @@ export function PromptCard({ icon: Icon, tone = 'brand', eyebrow, title, onTitle
     // THE CARD'S OWN WIDTH DECIDES ITS ACTIONS' LAYOUT (a container, 2026-11-17): on an iPad the row of three wrapped Deny onto
     // a line of its own (the maintainer: "This should be the same as mobile"), so under 44rem - a phone, a tablet, a
     // narrow panel - the actions are the phone's stack, and the row only where they all fit.
-    <div role="group" aria-label={ariaLabel} aria-busy={busy || undefined} className={cardClass({ padding: 'none', className: 'px-4 py-3 space-y-3 [container-type:inline-size]' })}>
+    // `w-full`: a size container takes no width from its content, so in a flex row it shrank to nothing and its words
+    // stood one letter a line.
+    <div role="group" aria-label={ariaLabel} aria-busy={busy || undefined} className={cardClass({ padding: 'none', className: 'w-full py-1 space-y-3 [container-type:inline-size]' })}>
       <div className="flex items-start gap-3">
         <Icon size={16} className={cn('shrink-0 mt-0.5', tone === 'warning' ? 'text-warning' : 'text-brand-legible')} aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -368,17 +359,18 @@ export function PromptCard({ icon: Icon, tone = 'brand', eyebrow, title, onTitle
           {caption && <p className="text-xs text-ink-caption mt-1 break-words">{caption}</p>}
         </div>
       </div>
-      {children && <div className="[@container(min-width:44rem)]:pl-7">{children}</div>}
+      {children && <div className="cq-lg:pl-7">{children}</div>}
       {(actions || status) && (
         // NARROW, ONE BUTTON A ROW, the card's width (2026-11-16, the mobile pass): three buttons wrapped onto two right-
-        // aligned lines, Deny alone on the second. The time left above them; wide enough, the row as before.
-        <div className="flex flex-col gap-2 [@container(min-width:44rem)]:flex-row [@container(min-width:44rem)]:flex-wrap [@container(min-width:44rem)]:items-center [@container(min-width:44rem)]:justify-end [@container(min-width:44rem)]:gap-x-3 [@container(min-width:44rem)]:gap-y-2">
-          {status && <span className="[@container(min-width:44rem)]:mr-auto flex items-center gap-2 text-xs text-ink-caption">{status}</span>}
+        // aligned lines, Deny alone on the second. The time left above them; wide enough, the row as before. Narrow is a
+        // phone's card, under 30rem: from 44rem, a desktop's chat column never got the row (the UI review, 2026-12-06).
+        <div className="flex flex-col gap-2 cq-xs:flex-row cq-xs:flex-wrap cq-xs:items-center cq-xs:justify-end cq-xs:gap-x-3 cq-xs:gap-y-2">
+          {status && <span className="cq-xs:mr-auto flex items-center gap-2 text-xs text-ink-caption">{status}</span>}
           {actions && (
             // NARROW, EVERY ACTION IS A ROW OF THE STACK, one size: its words centered, 44px tall and boxed - Deny too, which
             // as a text button hung left at a link's height under two full-width buttons (the maintainer, 2026-11-17: "Deny
             // button should have the same size"). Still last, still danger ink with no fill.
-            <div className="flex flex-col gap-2 [&>*]:w-full [@container(max-width:43.99rem)]:[&>*]:!ml-0 [@container(max-width:43.99rem)]:[&>*]:justify-center [@container(max-width:43.99rem)]:[&>*]:min-h-tap [@container(max-width:43.99rem)]:[&>*]:border [@container(max-width:43.99rem)]:[&>.border-none]:[border-style:solid] [@container(max-width:43.99rem)]:[&>.border-none]:border-line [@container(max-width:43.99rem)]:[&>*]:rounded-md [@container(min-width:44rem)]:contents [@container(min-width:44rem)]:[&>*]:w-auto">{actions}</div>
+            <div className="flex flex-col gap-2 [&>*]:w-full cq-below-xs:[&>*]:!ml-0 cq-below-xs:[&>*]:justify-center cq-below-xs:[&>*]:min-h-tap cq-below-xs:[&>*]:border cq-below-xs:[&>.border-none]:[border-style:solid] cq-below-xs:[&>.border-none]:border-line cq-below-xs:[&>*]:rounded-md cq-xs:contents cq-xs:[&>*]:w-auto">{actions}</div>
           )}
         </div>
       )}
@@ -487,16 +479,6 @@ export function NoticeCard({ icon: Icon, title, caption, children, inline }: {
   )
 }
 
-/**
- * The composer's light on a send - keyed by the send, so each runs from the start: one light charges at
- * the top-left corner and shoots along the top edge to the top-right one, fading as it goes. Nothing
- * before the first send.
- */
-function ComposerLights({ pulse }: { pulse: number }) {
-  if (pulse <= 0) return null
-  return <span key={`run-${pulse}`} className="composer-spot" />
-}
-
 /** A press on the frame outside any control puts the caret in the editor, at its end. */
 function focusEditor(e: React.MouseEvent<HTMLDivElement>) {
   const target = e.target as HTMLElement
@@ -518,38 +500,23 @@ function focusEditor(e: React.MouseEvent<HTMLDivElement>) {
 /**
  * THE PROMPT BOX's frame: attachments over the editor, the editor, and a toolbar of controls
  * at the start and the end. `rounded-lg`, the card radius. A raised card (the float shadow,
- * `.composer-sweep` in proxyma-primitives.css) with no border and no light at rest or focused; each
- * send charges a light at the top-left corner and shoots it along the top edge to the top-right - see `.composer-light`. A press anywhere on the frame that is not a control puts the caret in the
- * editor, so the whole box reads as one text field.
+ * `.composer-sweep` in proxyma-primitives.css) with no border and no light. Nothing plays on a send
+ * (the maintainer, 2026-12-13: "Remove the send effect on the chat input") - the message appearing in
+ * the thread says it was sent. A press anywhere on the frame that is not a control puts the caret in
+ * the editor, so the whole box reads as one text field.
  */
-export function ComposerShell({ attachments, editor, toolbarStart, toolbarEnd, working, lit = true, alwaysLit, pulse = 0, className, after }: {
+export function ComposerShell({ attachments, editor, toolbarStart, toolbarEnd, className, after }: {
   attachments?: ReactNode
   editor: ReactNode
   toolbarStart?: ReactNode
   toolbarEnd?: ReactNode
-  working?: boolean
-  /** Whether the light is wanted at all (a picture of the composer may not want it turning). */
-  lit?: boolean
-  /**
-   * Lit without focus. The app lights it on `:focus-within`; a picture of the composer has no
-   * focus, so the site's scenes say so here (`.is-lit` in proxyma-primitives.css).
-   */
-  alwaysLit?: boolean
-  /**
-   * A count of the messages sent: each new value runs the light once along the top edge, from the
-   * top-left corner to the top-right one (0, the default, runs nothing).
-   */
-  pulse?: number
   className?: string
-  /** Outside the frame, inside the light's box - a hidden file input. */
+  /** Outside the frame - a hidden file input. */
   after?: ReactNode
 }) {
   return (
-    <div className={cn('relative', lit && 'composer-light', lit && working && 'is-working', lit && alwaysLit && 'is-lit', className)}>
-      {/* The one light, drawn twice: blurred behind the frame (the halo) and sharp in a band on its edge. */}
-      {lit && <span aria-hidden="true" className="composer-halo"><ComposerLights pulse={pulse} /></span>}
-      {lit && <span aria-hidden="true" className="composer-band"><ComposerLights pulse={pulse} /></span>}
-      <div className="relative flex flex-col rounded-lg border surface-float focus-border composer-sweep" onMouseDown={focusEditor}>
+    <div className={cn('relative', className)}>
+      <div className="relative flex flex-col rounded-xl border surface-float focus-border composer-sweep" onMouseDown={focusEditor}>
         {attachments && <div className="flex flex-wrap gap-2 px-4 pt-3">{attachments}</div>}
         <div className="px-4 pt-3 pb-1 short:pt-2">{editor}</div>
         <div className="flex items-center justify-between gap-2 px-2 pb-2 short:pb-1">

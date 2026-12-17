@@ -242,7 +242,7 @@ public class ProxymaLauncher {
                 try { Runtime.getRuntime().removeShutdownHook(reaper); } catch (IllegalStateException ignored) {}
                 splash = SplashWindow.create();
                 Optional<PartsManifest> back = rollBack(active, store, splash,
-                        new IOException("it did not answer within " + APP_READY_TIMEOUT_MS / 60_000 + " minutes"));
+                        new IOException("Proxyma did not answer within " + APP_READY_TIMEOUT_MS / 60_000 + " minutes"));
                 if (back.isPresent()) {
                     active = back.get();
                     justSwitched = false;
@@ -395,9 +395,8 @@ public class ProxymaLauncher {
                                 all == 0 ? 1.0 : (double) done / all),
                         () -> false);
             } catch (IOException e) {
-                throw new IOException("Proxyma could not download its components (" + e.getMessage()
-                        + "). Check the internet connection, then start Proxyma again - it continues "
-                        + "where it stopped.", e);
+                throw new IOException("Proxyma could not download required components (" + e.getMessage()
+                        + "); check the internet connection, then start Proxyma again to continue the download.", e);
             }
         }
         if (active.isEmpty() || !active.get().equals(target)) store.activate(target);
@@ -429,8 +428,8 @@ public class ProxymaLauncher {
                         + "installer from proxyma.ai.", e2);
             }
         } catch (IOException e) {
-            throw new IOException("Proxyma could not reach its download location (" + e.getMessage()
-                    + "). Check the internet connection, then start Proxyma again.", e);
+            throw new IOException("Proxyma could not reach the download location (" + e.getMessage()
+                    + "); check the internet connection, then start Proxyma again.", e);
         }
     }
 
@@ -446,7 +445,7 @@ public class ProxymaLauncher {
         } catch (IOException ignored) {
             // Falls through to the failure below.
         }
-        throw new IllegalStateException("The launcher does not know its own version (no build-info in the jar)");
+        throw new IllegalStateException("The launcher version is unknown (no build-info in the jar)");
     }
 
     private static Path partDir(PartsManifest m, PartsStore store, String name) {
@@ -525,8 +524,7 @@ public class ProxymaLauncher {
         log.info("Building the Python runtime at {} from part {}", runtimeRoot, python.get().id());
         PartsStore.deleteRecursively(runtimeRoot);
         if (Files.exists(runtimeRoot)) {
-            throw new IOException("The old Python runtime at " + runtimeRoot + " is in use and cannot be "
-                    + "replaced. Close anything using it, then start Proxyma again.");
+            throw new IOException("Cannot replace the old Python runtime at " + runtimeRoot + " while the runtime is in use; close any program using the runtime, then start Proxyma again.");
         }
 
         splash.setInstallingPrereqs("the Python runtime");

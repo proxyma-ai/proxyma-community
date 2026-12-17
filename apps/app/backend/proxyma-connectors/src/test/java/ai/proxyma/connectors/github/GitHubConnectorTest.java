@@ -260,11 +260,11 @@ class GitHubConnectorTest {
         }
         api.on("GET", V3 + "/repos/acme/nope").status(404).json("{'message':'Not Found'}");
         try (ConnectorSession s = session(Map.of("repository", "acme/nope"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("GitHub has no repository acme/nope, or the token cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("GitHub has no repository acme/nope, or the token cannot see that repository.");
         }
         api.on("GET", V3 + "/repos/acme/locked").status(401).json("{'message':'Bad credentials'}");
         try (ConnectorSession s = session(Map.of("repository", "acme/locked"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("GitHub did not accept the token. Replace it in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("GitHub did not accept the token; replace the token in Settings > Connections.");
         }
     }
 
@@ -289,7 +289,7 @@ class GitHubConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("GitHub is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("GitHub is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 
@@ -315,7 +315,7 @@ class GitHubConnectorTest {
         ConnectionTestResult page = connection.test(ResolvedCredentials.token(api.baseUrl(), TOKEN), ConnectorHttp.direct());
         assertThat(page.ok()).isFalse();
         assertThat(page.message())
-                .isEqualTo("GitHub answered with a web page instead of its API. Check the connection's address.");
+                .isEqualTo("GitHub answered with a web page instead of an API response; check the connection's address.");
     }
 
     @Test

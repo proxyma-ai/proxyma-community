@@ -25,6 +25,10 @@ import { Caption, ChatStartHero, DropOverlay, ExternalLink, FadeSwap, PROSE_CHAT
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { FEATURES } from '@/config/features'
 import { useTranslation } from '@/i18n'
+import { useModelGap } from '../hooks/useModelGap'
+import { GeminiQuickStart } from '@/features/settings/components/GeminiQuickStart'
+import { useSettingsModalStore } from '@/store/settingsModalStore'
+import { useToastStore } from '@/store/toastStore'
 
 // The line under the hero's logo: one astronomy fact, with its own subject linked inside the
 // sentence.
@@ -184,7 +188,7 @@ export function ChatPage() {
   // (imagine.gsfc.nasa.gov), and the Latin is Wikipedia's "nearest [star] of Centaurus".
   const spaceFact = shownSpaceFact(
     { enabled: spaceFactOn, status: spaceFactQuery.status, data: spaceFactQuery.data },
-    t('Proxima Centauri, a small red dwarf about 4.25 light-years away, is the nearest star to the Sun. Its Latin name means the nearest star of Centaurus.'),
+    t("Proxima Centauri, a small red dwarf about 4.25 light-years away, is the nearest star to the Sun. The star's Latin name means the nearest star of Centaurus."),
   )
   // Server-mode-only (useUserQuota, which this wraps, is disabled outright in desktop mode -
   // see FEATURES.auth) - checked here rather than only inside the hook so the render gate below
@@ -353,9 +357,27 @@ export function ChatPage() {
     setConvSkillMentions([])
   }, [send])
 
+  // NO MODEL, NO SEND (the 2026-12-09 UX audit; utils/modelGap.ts): the message stays in the composer
+  // and the way to a model opens - the free-Gemini guide where there is no provider at all, the
+  // Agents tab where a provider has no model chosen. It was sent, and failed with the server's own
+  // exception text and a "Try again" that failed the same way.
+  const modelGap = useModelGap()
+  const [modelSetupOpen, setModelSetupOpen] = useState(false)
+  const heldForModel = () => {
+    if (!modelGap) return false
+    if (modelGap === 'provider') {
+      setModelSetupOpen(true)
+    } else {
+      useToastStore.getState().addToast(t('Choose a model first. Your message is kept.'), 'info')
+      useSettingsModalStore.getState().open('Agents')
+    }
+    return true
+  }
+
   const handleHeroSend = () => {
     const msg = inputValue.trim()
     if (!msg) return
+    if (heldForModel()) return
     handleSend(msg, heroMentions,
       heroAttachments.filter(a => a.status === 'done').map(a => a.fileName!),
       heroAttachments.filter(a => a.status === 'done').map(a => a.fileName!),
@@ -371,6 +393,7 @@ export function ChatPage() {
   const handleConvSend = () => {
     const msg = convInput.trim()
     if (!msg) return
+    if (heldForModel()) return
     handleSend(msg, convMentions,
       convAttachments.filter(a => a.status === 'done').map(a => a.fileName!),
       convAttachments.filter(a => a.status === 'done').map(a => a.fileName!),
@@ -570,6 +593,7 @@ export function ChatPage() {
         )}
       </FadeSwap>
 
+      {modelSetupOpen && <GeminiQuickStart onClose={() => setModelSetupOpen(false)} />}
       {historyOpen && (
         <ChatHistoryModal
           activeId={conversationId}

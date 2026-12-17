@@ -123,7 +123,7 @@ class CredentialKeyInjectionTest {
         IllegalStateException refused = assertThrows(IllegalStateException.class, () ->
                 CredentialEncryption.loadOrCreateKey(dir, LINUX, () -> null,
                         env(Map.of(CredentialEncryption.KEY_VARIABLE, b64(key(4))))));
-        assertTrue(refused.getMessage().contains("not the key already stored"));
+        assertTrue(refused.getMessage().contains("differs from the key stored"));
         assertArrayEquals(key(3), Files.readAllBytes(dir.resolve(".secret")));
     }
 

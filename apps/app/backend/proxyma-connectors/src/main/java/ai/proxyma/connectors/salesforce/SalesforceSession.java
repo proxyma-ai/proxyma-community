@@ -157,7 +157,7 @@ final class SalesforceSession implements ConnectorSession {
                 } catch (ConnectorHttpException e) {
                     if (e.isNotFound()) {
                         return AccessCheck.failed("Salesforce has no object " + object
-                                + ", or the connection's user cannot see it.");
+                                + ", or the connection's user cannot see that object.");
                     }
                     throw e;
                 }
@@ -165,8 +165,8 @@ final class SalesforceSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("Salesforce did not accept the connection's sign-in. Sign in again, or "
-                        + "check its keys, in Settings > Connections.");
+                return AccessCheck.failed("Salesforce did not accept the connection's sign-in; sign in again or check the connection's keys in "
+                        + "Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {

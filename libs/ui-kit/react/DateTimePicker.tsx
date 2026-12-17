@@ -310,12 +310,13 @@ export function DateTimePicker({ value, onChange, labels, locale, dateOnly, id, 
         onClick={() => setOpen(o => !o)}
         className={cn(
           FIELD_BASE, fieldBorder(undefined),
+          // The field's own fill, as a Select's trigger (the glass kit's, 2026-12-06).
           'flex items-center gap-2 pl-3 pr-3 text-left',
-          open && 'border-brand-solid',
+          open && 'border-brand-accent',
         )}
       >
         <Calendar size={14} className="shrink-0 text-ink-caption" aria-hidden="true" />
-        <span className={cn('truncate text-left flex-1', !displayText && 'text-ink-disabled')}>
+        <span className={cn('truncate text-left flex-1', !displayText && 'text-ink-caption')}>
           {displayText || labels.placeholder}
         </span>
       </button>

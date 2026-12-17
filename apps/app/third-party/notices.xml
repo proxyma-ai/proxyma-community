@@ -42,6 +42,9 @@
                    so the jar carries it and the web interface can fetch /THIRD-PARTY-NOTICES.txt.
       copy         a second copy beside the jar, target/THIRD-PARTY-NOTICES.txt, for the installers
                    and the .deb.
+      addons.notices  the notices of what a build's add-ons ship besides - an engine and the sounds
+                   in it - appended whole as section 7. Optional: a build with no add-ons has none.
+      addons.notices.more  a second add-on's notices, appended after the first. Optional.
 -->
 <project name="third-party-notices" default="assemble" xmlns:if="ant:if" xmlns:unless="ant:unless">
 
@@ -99,6 +102,17 @@
               message="&#10;----------------------------------------------------------------------&#10;&#10;"/>
         <concat destfile="${out}" append="true" encoding="UTF-8" outputencoding="UTF-8" fixlastline="yes">
             <filelist dir="${tesseract.dir}/licenses" files="LGPL-2.1.txt"/>
+        </concat>
+
+        <echo file="${out}" append="true" encoding="UTF-8" if:set="addons.notices"
+              message="&#10;7. ADD-ONS&#10;==========&#10;&#10;What the add-ons in this build ship besides, as they list it:&#10;&#10;"/>
+        <concat destfile="${out}" append="true" encoding="UTF-8" outputencoding="UTF-8" fixlastline="yes" if:set="addons.notices">
+            <file file="${addons.notices}"/>
+        </concat>
+        <echo file="${out}" append="true" encoding="UTF-8" if:set="addons.notices.more"
+              message="&#10;----------------------------------------------------------------------&#10;&#10;"/>
+        <concat destfile="${out}" append="true" encoding="UTF-8" outputencoding="UTF-8" fixlastline="yes" if:set="addons.notices.more">
+            <file file="${addons.notices.more}"/>
         </concat>
 
         <copy file="${out}" tofile="${copy}" if:set="copy" overwrite="true"/>

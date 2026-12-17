@@ -7,7 +7,9 @@ import { MaintenanceGate } from './MaintenanceGate'
 import { MaintenanceBanner } from './MaintenanceBanner'
 import { SandboxBanner } from './SandboxBanner'
 import { AccessGate } from './AccessGate'
-import { I18nProvider, catalogs } from '@/i18n'
+import type { ReactNode } from 'react'
+import { I18nProvider, catalogs, useTranslation } from '@/i18n'
+import { KitWordsProvider } from '@/components/ui/kit'
 import { ScreenErrorBoundary } from '@/components/ui/ErrorBoundaries'
 
 export function Providers() {
@@ -16,6 +18,7 @@ export function Providers() {
       {/* Outside ThemeProvider because a string can be needed by anything below this point,
           including MaintenanceGate's blocking overlay - and nothing above it renders text. */}
       <I18nProvider catalogs={catalogs}>
+      <AppKitWords>
       {/* The last net: a render error anywhere below is a screen with a Reload, not a blank page.
           Inside the I18nProvider so that screen is in the reader's language. */}
       <ScreenErrorBoundary>
@@ -58,7 +61,25 @@ export function Providers() {
       </ThemeProvider>
       </AccessGate>
       </ScreenErrorBoundary>
+      </AppKitWords>
       </I18nProvider>
     </QueryClientProvider>
+  )
+}
+
+/** The words the kit's own components say (a click-to-edit text's, a dialog's "Saving..."), in the reader's language. */
+function AppKitWords({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <KitWordsProvider words={{
+      cancel: t('Cancel'),
+      clickToEdit: t('Click to edit'),
+      clickToChange: (label, value) => t('{label}: {value}. Click to change the value.', { label, value }),
+      saving: t('Saving...'),
+      saved: t('Saved.'),
+      more: t('More'),
+    }}>
+      {children}
+    </KitWordsProvider>
   )
 }

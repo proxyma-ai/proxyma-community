@@ -25,17 +25,19 @@ import java.util.Locale;
  *   <li>FONT: Inter at the weights the app loads (400, 500, 600 - proxyma-fonts.css), each its own cut,
  *   never a weight Java2D synthesizes; the type scale of the kit's tailwind-preset (text-xs 12/16,
  *   text-sm 13/18, text-base 13/20, text-xl 16/22).</li>
- *   <li>COLOR: the Dark appearance's tokens (proxyma-tokens.css) with the default accent.</li>
+ *   <li>COLOR: the Dark appearance's tokens (proxyma-tokens.css) with the default accent - the glass kit's
+ *   planes since 2026-12-06: the frame #0f0f10, the page #141415, a card #222223, what floats #282829, a field
+ *   raised over its card, a control's edge #56565a; 8px controls, 10px cards, 28px buttons and fields.</li>
  *   <li>ICONS: {@link Icons} - lucide-react's own paths and the kit's BrandMark, at the place and size the
  *   app draws each one.</li>
  *   <li>LAYOUT: the app's components at their own sizes - GlassFrame's frame and sheet with the Sidebar
  *   (Sidebar.tsx, navItems.ts), the kit's Chat (thread, ToolCallRow, the sources fold, PromptCard) and
- *   ChatComposer, SourcesPage and the kit's Sources list, ProjectRail and the crew canvas's AgentCard,
+ *   ChatComposer, SourcesPage and the kit's Sources list, a YouTube channel's ProjectRail and its Approvals,
  *   and Settings' providers and model fields. A scene is a viewport 800x372: shorter than any real
  *   window, so the kit's {@code short:} variants (max-height 500px) apply, and what would sit below
  *   the fold is cut off as the app's own scrolling column cuts it.</li>
- *   <li>IMAGES: the agent picture is {@link AgentArt}'s, the app's own robot; the logo is
- *   {@link ProxymaMark}'s asset.</li>
+ *   <li>IMAGES: the logo is {@link ProxymaMark}'s asset; {@link AgentArt} keeps the app's robot, which no
+ *   scene draws since a channel shows one assistant (2026-11-26).</li>
  * </ul>
  * Change one of those components and the scene here no longer matches it.
  *
@@ -63,39 +65,38 @@ final class SplashSlides {
     static final float TITLE_SIZE = 19f;
     static final float LINE_SIZE = 13f;
 
-    // -- the app's Dark tokens (proxyma-tokens.css, proxyma-primitives.css) ------------------------
+    // -- the app's Dark tokens (proxyma-tokens.css, proxyma-primitives.css), the glass kit's since 2026-12-06 --
     /** --field-base: the frame (.app-glass composites to it) and the window. */
     private static final Color FRAME         = SplashWindow.FILL;
     /** --canvas: the page sheet (.app-sheet composites to it). */
-    private static final Color PAGE          = new Color(0x1F, 0x1F, 0x1F);
-    /** The sheet's edge, rgba(255,255,255,.07). */
-    private static final Color SHEET_EDGE    = new Color(255, 255, 255, 18);
-    /** .surface-card and .surface-float in the app shell. */
-    private static final Color CARD          = new Color(0x25, 0x25, 0x25);
-    /** A card's edge in the app shell, rgba(255,255,255,.08). */
-    private static final Color CARD_EDGE     = new Color(255, 255, 255, 20);
-    /** bg-lift (white at 3%) on the frame, on the page and on a card. */
-    private static final Color LIFT_ON_FRAME = new Color(0x1F, 0x1F, 0x1F);
-    private static final Color LIFT_ON_PAGE  = new Color(0x26, 0x26, 0x26);
-    /** --surface-alt: a sunken well (FilterChips' track) and a field (bg-field). */
-    private static final Color WELL          = new Color(0x18, 0x18, 0x18);
-    private static final Color LINE_40       = new Color(0x2E, 0x2E, 0x2E); // border-line/40 on a card
-    private static final Color LINE_50       = new Color(0x2E, 0x2E, 0x2E); // bg-line/50
-    private static final Color INK_SECONDARY = new Color(0xCF, 0xD0, 0xD2); // --ink-secondary
-    private static final Color INK_DISABLED  = new Color(0x7A, 0x7B, 0x7E); // --ink-disabled
+    private static final Color PAGE          = new Color(0x14, 0x14, 0x15);
+    /** The sheet's edge, rgba(255,255,255,.05). */
+    private static final Color SHEET_EDGE    = new Color(255, 255, 255, 13);
+    /** .surface-card in the app shell. */
+    private static final Color CARD          = new Color(0x22, 0x22, 0x23);
+    /** .surface-float (the composer) over the page: #282829 at 74%. */
+    private static final Color FLOAT         = new Color(0x24, 0x24, 0x25);
+    /** A card's edge in the app shell, --card-edge (the line). */
+    private static final Color CARD_EDGE     = new Color(0x36, 0x36, 0x38);
+    /** bg-lift (white at 3%) on the frame and on the page. */
+    private static final Color LIFT_ON_FRAME = new Color(0x16, 0x16, 0x17);
+    private static final Color LIFT_ON_PAGE  = new Color(0x1B, 0x1B, 0x1C);
+    /** bg-surface-alt (black at 20%) on the page: a sunken well (FilterChips' track). */
+    private static final Color WELL          = new Color(0x10, 0x10, 0x11);
+    /** bg-field: a text control's fill, RAISED a step over its card in the glass kit's Dark, and its --edge. */
+    private static final Color FIELD         = new Color(0x28, 0x28, 0x29);
+    private static final Color EDGE          = new Color(0x56, 0x56, 0x5A);
+    private static final Color LINE_40       = new Color(0x2A, 0x2A, 0x2B); // border-line/40 on a card
+    private static final Color LINE_50       = new Color(0x2A, 0x2A, 0x2B); // bg-line/50
+    private static final Color INK_SECONDARY = new Color(0xD6, 0xD6, 0xD6); // --ink-secondary
+    private static final Color INK_DISABLED  = new Color(0x76, 0x76, 0x78); // --ink-disabled
     private static final Color BRAND_SOLID   = new Color(0x20, 0x6F, 0x8D); // --brand-solid (p700)
     private static final Color SUCCESS       = new Color(0x34, 0xD3, 0x99); // --success
     private static final Color WARNING       = new Color(0xFB, 0xBF, 0x24); // --warning
     private static final Color DANGER        = new Color(0xF8, 0x71, 0x71); // --danger
-    // agentColor.ts, in the YouTube template's order of its team.
-    private static final Color AGENT_RED    = new Color(0xEF, 0x44, 0x44);
-    private static final Color AGENT_TEAL   = new Color(0x14, 0xB8, 0xA6);
-    private static final Color AGENT_VIOLET = new Color(0x8B, 0x5C, 0xF6);
 
     /** The middle dot the app separates a line's facts with (MetaList: a non-breaking space either side). */
     private static final String SEP = " " + (char) 0xB7 + " ";
-    /** The agent card's figures separator: a thin space either side. */
-    private static final String THIN_SEP = (char) 0x2009 + "" + (char) 0xB7 + (char) 0x2009;
 
     interface Scene { void paint(Stage s, long t); }
 
@@ -109,7 +110,7 @@ final class SplashSlides {
             new Slide("An assistant that gets things done",
                     "It searches, reads and writes. It asks before it changes anything.", SplashSlides::agent),
             new Slide("Hand off your YouTube comments",
-                    "A team drafts replies in your voice. Nothing is posted until you say so.", SplashSlides::team),
+                    "It drafts replies in your voice. Nothing is posted until you say so.", SplashSlides::team),
             new Slide("Yours, on your computer",
                     "Your index stays here. Use a free Gemini key, a local model or your own.", SplashSlides::local));
 
@@ -242,7 +243,7 @@ final class SplashSlides {
                 {"8", " sources"},
                 {String.format(Locale.US, "%.1fK", docs / 1_000.0), " documents"},
                 {String.format(Locale.US, "%.1f GB", 0.2 + 1.2 * easeOut(clamp(t / 4_000.0))), " on disk"}});
-        primaryButton(g, "Connect", "plus", 16, x + w, top, 36, 16);
+        primaryButton(g, "Connect", "plus", 14, x + w, top + 4, 28, 14);
 
         // FilterChips: the well, and a chip per type - the active one lifted.
         int cy = top + 42 + 12;
@@ -250,11 +251,11 @@ final class SplashSlides {
         int cw = 8;
         for (String[] c : CHIPS) cw += width(g, c[0], chip) + 8 + width(g, c[1], count) + 24 + 2;
         g.setColor(WELL);
-        g.fill(new RoundRectangle2D.Double(x, cy, cw - 2, 40, 24, 24));
+        g.fill(new RoundRectangle2D.Double(x, cy, cw - 2, 40, 16, 16));
         int chx = x + 4;
         for (int i = 0; i < CHIPS.length; i++) {
             int chw = width(g, CHIPS[i][0], chip) + 8 + width(g, CHIPS[i][1], count) + 24;
-            if (i == 0) lift(g, chx, cy + 4, chw, 32, 16, LIFT_ON_FRAME);
+            if (i == 0) lift(g, chx, cy + 4, chw, 32, 12, LIFT_ON_FRAME);
             put(g, CHIPS[i][0], chip, i == 0 ? SplashWindow.INK_PRIMARY : INK_SECONDARY, chx + 12, cy + 4, 32);
             put(g, CHIPS[i][1], count, SplashWindow.INK_CAPTION, chx + 12 + width(g, CHIPS[i][0], chip) + 8, cy + 4, 32);
             chx += chw + 2;
@@ -382,18 +383,20 @@ final class SplashSlides {
         for (int i = 0; i < nav.length; i++) {
             int top = headTop + 44 + 4 + i * 40;
             boolean open = i == 1;
-            if (open) lift(g, SIDE_X, top, SIDE_W, 36, 24, LIFT_ON_FRAME);
+            if (open) lift(g, SIDE_X, top, SIDE_W, 36, 16, LIFT_ON_FRAME);
             Icons.stroke(g, icons[i], SIDE_X + 10, top + 10, 16, open ? SplashWindow.BRAND_LEGIBLE : INK_SECONDARY);
             put(g, nav[i], row, open ? SplashWindow.INK_PRIMARY : INK_SECONDARY, SIDE_X + 36, top + 9, 18);
         }
 
-        // SidebarSection "Recent chats": px-2.5 pt-4 pb-1, the History button (24px, a 14px icon) at its right.
+        // SidebarSection "Recent chats": px-2.5 pt-4 pb-1, the heading in 12px semibold secondary ink over its
+        // caption (mt-0.5, 12px caption ink), the History button (24px, a 14px icon) at its right.
         int sec = headTop + 44 + 4 + 5 * 40;
-        put(g, "Recent chats", font(12, Weight.SEMIBOLD), SplashWindow.INK_CAPTION, SIDE_X + 10, sec + 16, 16);
+        put(g, "Recent chats", font(12, Weight.SEMIBOLD), INK_SECONDARY, SIDE_X + 10, sec + 16, 16);
+        put(g, "Your latest conversations.", font(12, Weight.REGULAR), SplashWindow.INK_CAPTION, SIDE_X + 10, sec + 34, 16);
         Icons.stroke(g, "history", SIDE_X + SIDE_W - 10 - 24 + 5, sec + 13, 14, SplashWindow.INK_CAPTION);
 
-        int top = sec + 16 + 16 + 4 + 4, maxW = SIDE_W - 20, busyW = maxW - 14;
-        lift(g, SIDE_X, top, SIDE_W, 32, 24, LIFT_ON_FRAME);
+        int top = sec + 16 + 16 + 2 + 16 + 4 + 4, maxW = SIDE_W - 20, busyW = maxW - 14;
+        lift(g, SIDE_X, top, SIDE_W, 32, 16, LIFT_ON_FRAME);
         double named = in(t, titledAt, 400);
         if (named < 1) {
             s.alpha(1 - named);
@@ -449,9 +452,9 @@ final class SplashSlides {
         s.alpha(1);
         int x = COL_X, y = COMPOSER_Y, w = COL_R - COL_X, h = COMPOSER_H;
         floatShadow(g, x, y, w, h);
-        g.setColor(CARD);
-        g.fill(new RoundRectangle2D.Double(x, y, w, h, 24, 24));
-        insetHighlight(g, x, y, w, 24, new Color(255, 255, 255, 20));
+        g.setColor(FLOAT);
+        g.fill(new RoundRectangle2D.Double(x, y, w, h, 20, 20));
+        insetHighlight(g, x, y, w, 20, new Color(255, 255, 255, 13));
         Font body = font(13, Weight.REGULAR);
         if (typed.isEmpty()) put(g, "Type @ to mention a source or / to use a skill", body, INK_DISABLED, x + 16, y + 12, 20);
         else put(g, typed, body, SplashWindow.INK_PRIMARY, x + 16, y + 12, 20);
@@ -479,7 +482,7 @@ final class SplashSlides {
         Font body = font(13, Weight.REGULAR);
         int qw = Math.min(width(g, q, body) + 24, (int) ((COL_R - COL_X) * 0.78));
         g.setColor(LIFT_ON_PAGE);
-        g.fill(new RoundRectangle2D.Double(COL_R - qw, top, qw, 36, 24, 24));
+        g.fill(new RoundRectangle2D.Double(COL_R - qw, top, qw, 36, 20, 20));
         put(g, fit(g, q, body, qw - 24), body, SplashWindow.INK_PRIMARY, COL_R - qw + 12, top + 8, 20);
     }
 
@@ -506,7 +509,7 @@ final class SplashSlides {
         fade.clip(new RoundRectangle2D.Double(SHEET_X + 1, SHEET_Y + 1, SHEET_W - 2, SHEET_H - 2, 30, 30));
         fade.setColor(PAGE);
         fade.fillRect(SHEET_X, SHEET_Y, SHEET_W, 40);
-        fade.setPaint(new GradientPaint(0, SHEET_Y + 40, PAGE, 0, SHEET_Y + 64, new Color(0x1F, 0x1F, 0x1F, 0)));
+        fade.setPaint(new GradientPaint(0, SHEET_Y + 40, PAGE, 0, SHEET_Y + 64, new Color(0x14, 0x14, 0x15, 0)));
         fade.fillRect(SHEET_X, SHEET_Y + 40, SHEET_W, 24);
         fade.dispose();
         Font f = font(13, Weight.MEDIUM);
@@ -741,35 +744,37 @@ final class SplashSlides {
                 if (item == 0) continue;
                 if (item == 3) {
                     int dw = width(g, "Deny", font(12, Weight.SEMIBOLD));
-                    put(g, "Deny", font(12, Weight.SEMIBOLD), DANGER, right - dw, ly + 8, 16);
+                    put(g, "Deny", font(12, Weight.SEMIBOLD), DANGER, right - dw, ly + 6, 16);
                     right -= dw + 8 + 12;
                 } else if (item == 2) {
                     int bw = buttonWidth(g, "Allow once");
                     boolean down = t >= press && t < press + 160;
                     g.setColor(down ? BRAND_SOLID.darker() : BRAND_SOLID);
-                    g.fill(new RoundRectangle2D.Double(right - bw, ly, bw, 32, 16, 16));
-                    centeredTop(g, "Allow once", font(13, Weight.SEMIBOLD), Color.WHITE, right - bw / 2, ly, 32);
+                    g.fill(new RoundRectangle2D.Double(right - bw, ly, bw, 28, 16, 16));
+                    centeredTop(g, "Allow once", font(12, Weight.SEMIBOLD), Color.WHITE, right - bw / 2, ly, 28);
                     right -= bw + 12;
                 } else {
                     int bw = buttonWidth(g, "Allow for this conversation");
-                    g.setColor(SplashWindow.LINE);
-                    g.draw(new RoundRectangle2D.Double(right - bw + 0.5, ly + 0.5, bw - 1, 31, 16, 16));
-                    centeredTop(g, "Allow for this conversation", font(13, Weight.SEMIBOLD), SplashWindow.INK_PRIMARY,
-                            right - bw / 2, ly, 32);
+                    g.setColor(CARD);
+                    g.fill(new RoundRectangle2D.Double(right - bw, ly, bw, 28, 16, 16));
+                    g.setColor(EDGE);
+                    g.draw(new RoundRectangle2D.Double(right - bw + 0.5, ly + 0.5, bw - 1, 27, 16, 16));
+                    centeredTop(g, "Allow for this conversation", font(12, Weight.SEMIBOLD), SplashWindow.INK_PRIMARY,
+                            right - bw / 2, ly, 28);
                     right -= bw + 12;
                 }
             }
             if (line[0] == 0) {
                 if (sending) {
-                    spinner(g, x + 16, ly + 9, 14, t);
-                    put(g, "Sending approval", small, SplashWindow.INK_CAPTION, x + 16 + 22, ly + 8, 16);
+                    spinner(g, x + 16, ly + 7, 14, t);
+                    put(g, "Sending approval", small, SplashWindow.INK_CAPTION, x + 16 + 22, ly + 6, 16);
                 } else {
                     long left5 = Math.max(0, 299_000 - Math.max(0, t - ask));
                     put(g, String.format(Locale.US, "Denied automatically in %dm %02ds", left5 / 60_000, left5 / 1_000 % 60),
-                            small, SplashWindow.INK_CAPTION, x + 16, ly + 8, 16);
+                            small, SplashWindow.INK_CAPTION, x + 16, ly + 6, 16);
                 }
             }
-            ly += 32 + 8;
+            ly += 28 + 8;
         }
     }
 
@@ -796,7 +801,7 @@ final class SplashSlides {
     }
 
     private static int approvalHeight(Graphics2D g, int w) {
-        return 12 + 18 + 12 + ARGS.length * 24 - 8 + 12 + actionLines(g, w - 32).size() * 40 - 8 + 12;
+        return 12 + 18 + 12 + ARGS.length * 24 - 8 + 12 + actionLines(g, w - 32).size() * 36 - 8 + 12;
     }
 
     /** Where Allow once sits on a card at (x, y), for the pointer. */
@@ -807,12 +812,12 @@ final class SplashSlides {
             int right = x + w - 16;
             for (int k = line.length - 1; k >= 0; k--) {
                 if (line[k] == 3) right -= width(g, "Deny", font(12, Weight.SEMIBOLD)) + 8 + 12;
-                else if (line[k] == 2) return new Rectangle(right - buttonWidth(g, "Allow once"), ly, buttonWidth(g, "Allow once"), 32);
+                else if (line[k] == 2) return new Rectangle(right - buttonWidth(g, "Allow once"), ly, buttonWidth(g, "Allow once"), 28);
                 else if (line[k] == 1) right -= buttonWidth(g, "Allow for this conversation") + 12;
             }
-            ly += 40;
+            ly += 36;
         }
-        return new Rectangle(x + w - 120, y + 60, 100, 32);
+        return new Rectangle(x + w - 120, y + 60, 100, 28);
     }
 
     /**
@@ -833,87 +838,126 @@ final class SplashSlides {
         }
     }
 
-    // -- scene 4: a YouTube channel's team - the channel's rail and its canvas ------------------------
+    // -- scene 4: a YouTube channel's assistant - the channel's rail and its Approvals ------------------
 
-    /** CARD_W and CARD_H (canvasGrid.ts), and the grid's column pitch. */
-    private static final int CARD_W = 288;
-    private static final int CARD_H = 120;
-    private static final int COLUMN_PITCH = 336;
     /** ProjectRail's width (w-72). */
     private static final int RAIL_W = 288;
 
-    private record Agent(String name, String role, boolean lead, Color color, int tokens, double cost, int seconds,
-                         long start, String[] marks) {}
+    /** A drafted reply waiting for the owner: the viewer, the comment, the video, when, and the draft. */
+    private record Draft(String initial, String comment, String viewer, String video, String when, String reply) {}
 
-    /** The YouTube assistant template's own names, roles and colors (youtube-assistant/template.json). */
-    private static final Agent[] TEAM = {
-            new Agent("Channel Lead", "Runs the team", true, AGENT_RED, 18_400, 0.06, 734, 0,
-                    new String[] {"brain", "bot-message-square"}),
-            new Agent("Reply Writer", "Writes replies", false, AGENT_TEAL, 41_200, 0.12, 1_290, 500,
-                    new String[] {"file-pen", "inbox"}),
-            new Agent("Learner", "Learns your voice", false, AGENT_VIOLET, 22_900, 0.04, 512, 700,
-                    new String[] {"brain", "file-pen"})};
+    /** The site's own sample channel (the landing site's YouTubeApprovalPart), so the two pictures agree. */
+    private static final Draft[] DRAFTS = {
+            new Draft("M", "Which key is the flute in this video? I would like to buy one like it.", "@minh.plays",
+                    "Bamboo flute lesson 3: long, steady notes", "2 minutes ago",
+                    "It is a D flute. For a first flute, D or C suits most of the songs in these lessons. Thanks for watching!"),
+            new Draft("A", "Thank you, teacher! I played the whole song today without a break.", "@an.learns.flute",
+                    "Bamboo flute lesson 5: your first song", "1 hour ago",
+                    "That is wonderful to hear! Keep your breath slow and steady, and lesson 6 will feel easy."),
+            new Draft("H", "Do these lessons have sheet music for the D flute? I would pay for it.", "@hoa.sao.truc",
+                    "Bamboo flute lesson 4: the D scale", "1 hour ago",
+                    "Yes - the sheet music for every lesson is in the shop, linked under each video.")};
+
+    /** When the owner approves the first draft, and how long its card takes to leave. */
+    private static final long APPROVE_AT = 3_600;
+    private static final long LEAVE_MS = 300;
 
     /**
-     * The channel's Team section: ProjectRail at its own width beside the crew canvas, panned the way a
-     * person would leave it - the lead over the two agents it leads at the template's own column pitch
-     * (Reply Writer and Learner, the template's columns 1 and 2 under the lead's 1.5), the last running
-     * on past the edge; the rows brought closer than the template's, as a dragged card may be.
+     * A channel's page as the YouTube assistant draws it since 2026-11-26 - ONE ASSISTANT, no team, no canvas
+     * (ConstellationPage's CHANNEL_TABS): ProjectRail beside the Approvals section, which a channel opens on -
+     * the Waiting and Decided tabs, then each drafted reply as a card: the viewer's initial, the comment linked in
+     * --brand-legible, the viewer, the video and when in caption ink, the draft under a CornerDownRight, and
+     * Approve and Deny at the card's top right. The owner approves the first; it leaves and the next moves up.
      */
     private static void team(Stage s, long t) {
         Graphics2D g = s.g;
         s.alpha(1);
         sheet(g, 0, 0, SCENE_W, SCENE_H);
 
-        // CrewCanvas: 1px dots in --line on a 24px grid.
-        g.setColor(SplashWindow.LINE);
-        for (int y = 12; y < SCENE_H; y += 24) {
-            for (int x = RAIL_W + 12; x < SCENE_W; x += 24) g.fillRect(x, y, 1, 1);
-        }
+        boolean approved = t >= APPROVE_AT + 160;
+        int waiting = approved ? 11 : 12;
+        int x = RAIL_W + 24, w = SCENE_W - x - 24;
 
-        int col1 = RAIL_W + 16, rowY = 216, leadY = 48;
-        int leadX = col1 + COLUMN_PITCH / 2;
-        int[][] at = {{leadX, leadY}, {col1, rowY}, {col1 + COLUMN_PITCH, rowY}};
-        int fromX = leadX + CARD_W / 2, midY = leadY + CARD_H + (rowY - leadY - CARD_H) / 2;
+        // SubNavTabs: Waiting (its count) lifted out of the well, then Decided.
+        Font tab = font(13, Weight.MEDIUM), count = font(12, Weight.REGULAR);
+        String n = String.valueOf(waiting);
+        int w1 = 12 + width(g, "Waiting", tab) + 6 + width(g, n, count) + 12, w2 = 12 + width(g, "Decided", tab) + 12;
+        g.setColor(WELL);
+        g.fill(new RoundRectangle2D.Double(x, 12, w1 + w2 + 8, 36, 16, 16));
+        lift(g, x + 4, 16, w1, 28, 12, LIFT_ON_PAGE);
+        put(g, "Waiting", tab, SplashWindow.INK_PRIMARY, x + 4 + 12, 16, 28);
+        put(g, n, count, SplashWindow.INK_CAPTION, x + 4 + 12 + width(g, "Waiting", tab) + 6, 16, 28);
+        put(g, "Decided", tab, INK_SECONDARY, x + 4 + w1 + 12, 16, 28);
 
-        // AgentLinkLayer: lead lines, right angles with 12px rounded bends, 2px ink-caption, a 5x5 arrow
-        // marker at the led agent; while two agents talk a short brand-accent dash runs along the line.
-        double lines = in(t, 300, 400);
-        if (lines > 0) {
-            s.alpha(lines);
-            g.setColor(SplashWindow.INK_CAPTION);
-            g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            for (int k = 1; k < at.length; k++) {
-                int tx = at[k][0] + CARD_W / 2;
-                double[] path = {fromX, leadY + CARD_H, fromX, midY, tx, midY, tx, rowY - 10};
-                g.draw(orth(path, 12));
-                arrowDown(g, tx, rowY);
-            }
-            g.setStroke(new BasicStroke(1f));
-            long talk = (t - 1_200) % 2_400;
-            if (t > 1_200 && talk < 1_200) {
-                int tx = at[1][0] + CARD_W / 2;
-                double[] path = {fromX, leadY + CARD_H, fromX, midY, tx, midY, tx, rowY - 10};
-                Point2D p = along(path, talk / 1_200.0), q = along(path, Math.max(0, talk / 1_200.0 - 0.12));
-                g.setColor(SplashWindow.BRAND_ACCENT);
-                g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.draw(new java.awt.geom.Line2D.Double(q, p));
-                g.setStroke(new BasicStroke(1f));
+        int y = 12 + 36 + 12;
+        double leave = in(t, APPROVE_AT + 160, LEAVE_MS);
+        for (int i = 0; i < DRAFTS.length; i++) {
+            double k = in(t, 300 + i * 250L, 350);
+            if (k <= 0) continue;
+            int h = draftHeight(g, DRAFTS[i], w);
+            if (i == 0) {
+                // The approved card fades and its place closes, eased, as Presence takes a row out.
+                if (leave >= 1) continue;
+                s.alpha(k * (1 - leave));
+                draftCard(g, s, t, x, y, w, DRAFTS[i], true);
+                y += (int) Math.round((h + 12) * (1 - easeOut(leave)));
+            } else {
+                s.alpha(k);
+                draftCard(g, s, t, x, y + (int) Math.round(8 * (1 - k)), w, DRAFTS[i], false);
+                y += h + 12;
             }
         }
-        for (int i = 0; i < TEAM.length; i++) agentCard(s, t, at[i][0], at[i][1], TEAM[i]);
+        s.alpha(1);
 
-        projectRail(s, t);
+        projectRail(s, t, waiting);
+    }
+
+    private static int draftHeight(Graphics2D g, Draft d, int w) {
+        int lines = Math.min(2, wrap(g, d.reply(), font(13, Weight.REGULAR), w - 16 - 32 - 12 - 22 - 16).length);
+        return 16 + 18 + 2 + 16 + 10 + lines * 20 + 16;
+    }
+
+    /** One drafted reply's card; the first one's Approve is pressed at APPROVE_AT. */
+    private static void draftCard(Graphics2D g, Stage s, long t, int x, int y, int w, Draft d, boolean first) {
+        int h = draftHeight(g, d, w);
+        card(g, x, y, w, h);
+        // The viewer's picture, here their initial on a well (the app shows their channel's picture).
+        g.setColor(new Color(0x1B, 0x1B, 0x1C));
+        g.fill(new Ellipse2D.Double(x + 16, y + 16, 32, 32));
+        centeredTop(g, d.initial(), font(12, Weight.SEMIBOLD), INK_SECONDARY, x + 32, y + 16, 32);
+
+        // Approve (the md primary at the kit's sm 24px) and Deny (the danger text button) at the top right.
+        Font bf = font(12, Weight.SEMIBOLD);
+        int denyW = width(g, "Deny", bf), right = x + w - 16;
+        put(g, "Deny", bf, DANGER, right - denyW, y + 14, 24);
+        int aw = buttonWidth(g, "Approve"), ax = right - denyW - 16 - aw;
+        boolean down = first && t >= APPROVE_AT && t < APPROVE_AT + 160;
+        g.setColor(down ? BRAND_SOLID.darker() : BRAND_SOLID);
+        g.fill(new RoundRectangle2D.Double(ax, y + 14, aw, 24, 16, 16));
+        centeredTop(g, "Approve", bf, Color.WHITE, ax + aw / 2, y + 14, 24);
+
+        int tx = x + 16 + 32 + 12, tw = ax - 12 - tx;
+        put(g, fit(g, d.comment(), font(13, Weight.MEDIUM), tw), font(13, Weight.MEDIUM), SplashWindow.BRAND_LEGIBLE, tx, y + 16, 18);
+        String meta = d.viewer() + SEP + d.video() + SEP + d.when();
+        put(g, fit(g, meta, font(12, Weight.REGULAR), tw), font(12, Weight.REGULAR), SplashWindow.INK_CAPTION, tx, y + 16 + 20, 16);
+
+        int ry = y + 16 + 18 + 2 + 16 + 10;
+        Icons.stroke(g, "corner-down-right", tx, ry + 3, 14, SplashWindow.INK_CAPTION);
+        Font body = font(13, Weight.REGULAR);
+        String[] lines = wrap(g, d.reply(), body, x + w - 16 - (tx + 22));
+        for (int i = 0; i < Math.min(2, lines.length); i++) {
+            put(g, lines[i], body, SplashWindow.INK_PRIMARY, tx + 22, ry + i * 20, 20);
+        }
     }
 
     /**
      * ProjectRail in a channel's place (border-r): the "YouTube assistant" back link (ArrowLeft, 12px caption);
      * ChannelHeading - the channel's picture (56px round; without one the YouTube BrandMark on --surface-alt),
      * its name (13 semibold), handle and "subscribers - videos" (12px caption); the channel's sections (h-9,
-     * px-3, a 16px icon, 13px) with Team open - lifted, medium, its icon in --brand-legible - and the counts
-     * waiting as plain caption text; the team below them is under the fold.
+     * px-3, a 16px icon, 13px) in CHANNEL_TABS' order with Approvals open - lifted, medium, its icon in
+     * --brand-legible - and the counts waiting as plain caption text.
      */
-    private static void projectRail(Stage s, long t) {
+    private static void projectRail(Stage s, long t, int waiting) {
         Graphics2D g = s.g;
         s.alpha(1);
         g.setColor(PAGE);
@@ -935,9 +979,9 @@ final class SplashSlides {
         put(g, "@flutelessons", font(12, Weight.REGULAR), SplashWindow.INK_CAPTION, tx, ty + 20, 16);
         metaLine(g, tx, ty + 38, new String[][] {{"6.8K", " subscribers"}, {"142", " videos"}});
 
-        String[] sections = {"Overview", "Team", "Approvals", "Questions", "Settings"};
-        String[] icons = {"layout-dashboard", "network", "inbox", "message-circle-question-mark", "settings"};
-        String[] counts = {null, null, "12", "3", null};
+        String[] sections = {"Overview", "Approvals", "Questions", "Knowledge", "Settings", "Logs"};
+        String[] icons = {"layout-dashboard", "inbox", "message-circle-question-mark", "book-open", "settings", "scroll-text"};
+        String[] counts = {null, String.valueOf(waiting), "3", null, null, null};
         int sy = hy + 56 + 16;
         for (int i = 0; i < sections.length; i++) {
             int top = sy + i * 38;
@@ -950,88 +994,6 @@ final class SplashSlides {
                 rightTop(g, counts[i], font(12, Weight.REGULAR), SplashWindow.INK_CAPTION, RAIL_W - 24, top + 10, 16);
             }
         }
-
-        // The team under its border ("Pause all" and the agents) is below this view's fold; a button cut in half by
-        // the sheet's edge read as a fault, so the rail ends at its sections.
-    }
-
-    /**
-     * AgentCard (w-72 h-[120px], p-4, gap-3): the picture (64x88) at the left; at the right, spread top to
-     * bottom, the name (13px medium) with the leader's Crown and the working dot (8px, pulsing), the role
-     * (12px caption), then the model and the figures - context used, cost, time worked (12/16
-     * ink-secondary); the 3px context bar along the bottom. What the agent is doing is an icon over the
-     * card's top-right corner (AgentStatus's marks, h-5, 24px above): the activity, then the quiet marks.
-     */
-    private static void agentCard(Stage s, long t, int x, int y, Agent a) {
-        long start = a.start();
-        double k = in(t, start, 350);
-        if (k <= 0) return;
-        Graphics2D g = s.g;
-        int dy = (int) Math.round(8 * (1 - k));
-        y += dy;
-        s.alpha(k);
-        card(g, x, y, CARD_W, CARD_H);
-        AgentArt.paint(g, x + 16, y + 16, 64, 88, a.color());
-
-        int cx = x + 16 + 64 + 12;
-        Font name = font(13, Weight.MEDIUM);
-        put(g, a.name(), name, SplashWindow.INK_PRIMARY, cx, y + 16, 20);
-        int after = cx + width(g, a.name(), name) + 6;
-        if (a.lead()) {
-            Icons.stroke(g, "crown", after, y + 16 + 3, 14, INK_SECONDARY);
-            after += 14 + 6;
-        }
-        s.alpha(k * pulse(t));
-        g.setColor(SUCCESS);
-        g.fill(new Ellipse2D.Double(after, y + 16 + 6, 8, 8));
-        s.alpha(k);
-        put(g, a.role(), font(12, Weight.REGULAR), SplashWindow.INK_CAPTION, cx, y + 36, 20);
-
-        long since = Math.max(0, t - start);
-        double run = since / 1_000.0;
-        Font f12 = font(12, Weight.REGULAR);
-        put(g, "Gemini / gemini-2.5-flash", f12, INK_SECONDARY, cx, y + CARD_H - 16 - 36, 16);
-        String figures = String.format(Locale.US, "%.1fk/1M", (a.tokens() + run * 900) / 1_000.0)
-                + THIN_SEP + String.format(Locale.US, "$%.2f", a.cost() + run * 0.004)
-                + THIN_SEP + clock(a.seconds() + (long) run);
-        put(g, figures, f12, INK_SECONDARY, cx, y + CARD_H - 16 - 16, 16);
-
-        Graphics2D bar = (Graphics2D) g.create();
-        bar.clip(new RoundRectangle2D.Double(x + 1, y + 1, CARD_W - 2, CARD_H - 2, 22, 22));
-        bar.setColor(LINE_50);
-        bar.fillRect(x + 1, y + CARD_H - 4, CARD_W - 2, 3);
-        bar.setColor(BRAND_SOLID);
-        bar.fillRect(x + 1, y + CARD_H - 4, (int) Math.round((CARD_W - 2) * Math.min(0.6, 0.12 + run * 0.02)), 3);
-        bar.dispose();
-
-        // The marks: the activity changes every two seconds - a wait for the person in --warning, pulsing -
-        // and the lead's schedule, a quiet Clock.
-        String[] acts = a.marks();
-        int which = (int) ((since / 2_000) % acts.length);
-        double phase = (since % 2_000) / 2_000.0;
-        double fade = clamp(Math.min(phase * 8, (1 - phase) * 8));
-        boolean waiting = "inbox".equals(acts[which]);
-        int mx = x + CARD_W - 4 - 14;
-        if (a.lead()) {
-            Icons.stroke(g, "clock", mx, y - 24 + 3, 14, INK_SECONDARY);
-            mx -= 14 + 8 + 8;
-        }
-        s.alpha(k * fade * (waiting ? pulse(t) : 1));
-        Icons.stroke(g, acts[which], mx, y - 24 + 3, 14, waiting ? WARNING : SplashWindow.INK_PRIMARY);
-        s.alpha(k);
-    }
-
-    private static String clock(long seconds) {
-        return String.format(Locale.US, "%02d:%02d:%02d", seconds / 3_600, seconds / 60 % 60, seconds % 60);
-    }
-
-    private static void arrowDown(Graphics2D g, double x, double tipY) {
-        Path2D p = new Path2D.Double();
-        p.moveTo(x - 5, tipY - 10);
-        p.lineTo(x + 5, tipY - 10);
-        p.lineTo(x, tipY);
-        p.closePath();
-        g.fill(p);
     }
 
     // -- scene 5: the AI providers, and the models chosen from them -----------------------------------
@@ -1059,7 +1021,7 @@ final class SplashSlides {
         put(g, "AI Providers", font(14, Weight.SEMIBOLD), SplashWindow.INK_PRIMARY, x, 12, 20);
         put(g, "Add any service that speaks a supported protocol.", font(12, Weight.REGULAR), SplashWindow.INK_CAPTION,
                 x, 36, 16);
-        primaryButton(g, "Add provider", "plus", 14, x + w, 12, 36, 16);
+        primaryButton(g, "Add provider", "plus", 14, x + w, 16, 28, 14);
 
         long tested = 1_800, testAt = 700;
         int ly = 64, rowsH = 0;
@@ -1135,21 +1097,21 @@ final class SplashSlides {
         put(g, label, font(13, Weight.MEDIUM), SplashWindow.INK_PRIMARY, x + 20, y + 82, 18);
         int fy = y + 106, fw = w - 40;
         double picked = in(t, pickedAt, 300);
-        g.setColor(WELL);
-        g.fill(new RoundRectangle2D.Double(x + 20, fy, fw, 36, 16, 16));
+        g.setColor(FIELD);
+        g.fill(new RoundRectangle2D.Double(x + 20, fy, fw, 28, 16, 16));
         double ring = picked * (1 - in(t, pickedAt + 700, 400));
-        g.setColor(SplashWindow.LINE);
-        g.draw(new RoundRectangle2D.Double(x + 20.5, fy + 0.5, fw - 1, 35, 16, 16));
+        g.setColor(EDGE);
+        g.draw(new RoundRectangle2D.Double(x + 20.5, fy + 0.5, fw - 1, 27, 16, 16));
         if (ring > 0) {
             s.alpha(k * ring);
-            g.setColor(BRAND_SOLID);
-            g.draw(new RoundRectangle2D.Double(x + 20.5, fy + 0.5, fw - 1, 35, 16, 16));
+            g.setColor(SplashWindow.BRAND_ACCENT);
+            g.draw(new RoundRectangle2D.Double(x + 20.5, fy + 0.5, fw - 1, 27, 16, 16));
             s.alpha(k);
         }
-        Icons.stroke(g, "chevron-down", x + 20 + fw - 12 - 16, fy + 10, 16, SplashWindow.INK_CAPTION);
+        Icons.stroke(g, "chevron-down", x + 20 + fw - 12 - 16, fy + 6, 16, SplashWindow.INK_CAPTION);
         if (picked > 0) {
             s.alpha(k * picked);
-            put(g, model, font(13, Weight.REGULAR), SplashWindow.INK_PRIMARY, x + 20 + 12, fy + 9, 18);
+            put(g, model, font(12, Weight.REGULAR), SplashWindow.INK_PRIMARY, x + 20 + 12, fy + 6, 16);
         }
         s.alpha(k);
     }
@@ -1165,15 +1127,15 @@ final class SplashSlides {
         g.draw(new RoundRectangle2D.Double(x + 0.5, y + 0.5, w - 1, h - 1, 32, 32));
     }
 
-    /** .surface-card with shadow-card: rounded-lg (12px), #252525, its rgba(255,255,255,.08) edge. */
+    /** .surface-card with shadow-card: rounded-lg (10px since the glass kit), #222223, its --card-edge. */
     private static void card(Graphics2D g, int x, int y, int w, int h) {
-        cardShadow(g, x, y, w, h, 24);
+        cardShadow(g, x, y, w, h, 20);
         g.setColor(CARD);
-        g.fill(new RoundRectangle2D.Double(x, y, w, h, 24, 24));
+        g.fill(new RoundRectangle2D.Double(x, y, w, h, 20, 20));
         g.setColor(CARD_EDGE);
         g.setStroke(new BasicStroke(1f));
-        g.draw(new RoundRectangle2D.Double(x + 0.5, y + 0.5, w - 1, h - 1, 24, 24));
-        insetHighlight(g, x, y, w, 24, new Color(255, 255, 255, 15));
+        g.draw(new RoundRectangle2D.Double(x + 0.5, y + 0.5, w - 1, h - 1, 20, 20));
+        insetHighlight(g, x, y, w, 20, new Color(255, 255, 255, 13));
     }
 
     /** A selected row or chip: bg-lift with shadow-card. */
@@ -1196,7 +1158,7 @@ final class SplashSlides {
     private static void floatShadow(Graphics2D g, int x, int y, int w, int h) {
         for (int i = 8; i >= 1; i--) {
             g.setColor(new Color(0, 0, 0, 10));
-            g.fill(new RoundRectangle2D.Double(x - i + 4, y + 2 + i, w + 2 * i - 8, h, 24 + i, 24 + i));
+            g.fill(new RoundRectangle2D.Double(x - i + 4, y + 2 + i, w + 2 * i - 8, h, 20 + i, 20 + i));
         }
     }
 
@@ -1206,20 +1168,20 @@ final class SplashSlides {
         g.fillRect(x + arc / 2, y + 1, w - arc, 1);
     }
 
-    /** A primary button (bg-brand-solid, white, 13px semibold, rounded-md) with a leading icon, its right edge at {@code right}. */
+    /** A primary button (bg-brand-solid, white, 12px semibold, rounded-md - the glass kit's md) with a leading icon, its right edge at {@code right}. */
     private static void primaryButton(Graphics2D g, String label, String icon, int iconSize, int right, int top, int h, int px) {
-        Font f = font(13, Weight.SEMIBOLD);
-        int w = Math.max(100, width(g, label, f) + iconSize + 8 + 2 * px);
+        Font f = font(12, Weight.SEMIBOLD);
+        int w = Math.max(100, width(g, label, f) + iconSize + 6 + 2 * px);
         g.setColor(BRAND_SOLID);
         g.fill(new RoundRectangle2D.Double(right - w, top, w, h, 16, 16));
-        int cx = right - w + (w - (iconSize + 8 + width(g, label, f))) / 2;
+        int cx = right - w + (w - (iconSize + 6 + width(g, label, f))) / 2;
         Icons.stroke(g, icon, cx, top + (h - iconSize) / 2.0, iconSize, Color.WHITE);
-        put(g, label, f, Color.WHITE, cx + iconSize + 8, top, h);
+        put(g, label, f, Color.WHITE, cx + iconSize + 6, top, h);
     }
 
-    /** An sm button's width: px-3 either side of 13px semibold, at least 100px. */
+    /** An md button's width: px-3.5 either side of 12px semibold, at least 100px. */
     private static int buttonWidth(Graphics2D g, String label) {
-        return Math.max(100, width(g, label, font(13, Weight.SEMIBOLD)) + 24);
+        return Math.max(100, width(g, label, font(12, Weight.SEMIBOLD)) + 28);
     }
 
     /** A MetaList of figures: each number then its words, in caption ink, the middle dot in disabled ink. */

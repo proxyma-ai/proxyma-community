@@ -1079,8 +1079,8 @@ public class SyncService {
                     String type = meta.getContentType();
                     markFailed(doc, "This file converted to no text"
                             + (type != null && !type.isBlank() ? " (" + type + ")" : "")
-                            + ". It may be a scanned image, password-protected, or empty."
-                            + " Scanned documents are only read with OCR - see Settings > Conversion.");
+                            + "; the file may be a scanned image, password-protected or empty, and scanned documents are read only "
+                                    + "with OCR - see Settings > Conversion.");
                     return;
                 }
 

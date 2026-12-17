@@ -74,7 +74,7 @@ final class AsanaSession implements ConnectorSession {
         this.context = context;
         this.workspaceTyped = AsanaConnectorPlugin.workspace(context.config());
         this.projectsTyped = AsanaConnectorPlugin.projects(context.config());
-        if (workspaceTyped.isEmpty()) throw new ConnectorException("An Asana source needs its workspace.");
+        if (workspaceTyped.isEmpty()) throw new ConnectorException("An Asana source needs a workspace.");
         this.api = AsanaApi.client(context.http(), context.connection());
     }
 
@@ -92,7 +92,7 @@ final class AsanaSession implements ConnectorSession {
         } catch (ConnectorHttpException e) {
             if (e.isNotFound()) return AccessCheck.failed(noWorkspace());
             if (e.status() == 401) {
-                return AccessCheck.failed("Asana did not accept the token. Replace it in Settings > Connections.");
+                return AccessCheck.failed("Asana did not accept the token; replace the token in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {
@@ -325,11 +325,11 @@ final class AsanaSession implements ConnectorSession {
                 return workspaceGid = w.path("gid").asText();
             }
         }
-        throw new ConnectorException("Asana has no workspace " + workspaceTyped + ", or the connection cannot see it.");
+        throw new ConnectorException("Asana has no workspace " + workspaceTyped + ", or the connection cannot see that workspace.");
     }
 
     private String noWorkspace() {
-        return "Asana has no workspace " + workspaceTyped + ", or the connection cannot see it.";
+        return "Asana has no workspace " + workspaceTyped + ", or the connection cannot see that workspace.";
     }
 
     /** The projects the source reads: those it names, or every unarchived one of the workspace. */
@@ -353,7 +353,7 @@ final class AsanaSession implements ConnectorSession {
         }
         if (!missing.isEmpty()) {
             throw new ConnectorException("Asana has no project " + String.join(", ", missing) + " in the workspace "
-                    + workspaceTyped + ", or it is archived, or the connection cannot see it.");
+                    + workspaceTyped + ", or the project is archived or hidden from the connection.");
         }
         return projects = chosen;
     }

@@ -49,9 +49,9 @@ export interface ComboboxProps {
   ariaLabel?: string
 }
 
-// 14/20 on `py-2`: a 36px row, the field's own size and text (44px on glass).
+// 12/16 on `py-2`: a 32px row in the field's own text, as the glass kit's (44px on glass).
 // Rounded and inset 4px, as a menu's rows (2026-10-30); the text stays 12px in, under the field's.
-const ROW = 'flex items-center gap-2 w-[calc(100%-0.5rem)] mx-1 rounded-md text-left px-2 py-2 touch:min-h-tap text-sm transition-colors'
+const ROW = 'flex items-center gap-2 w-[calc(100%-0.5rem)] mx-1 rounded-md text-left px-2 py-2 touch:min-h-tap text-xs transition-colors'
 
 /**
  * FREE TEXT WITH A FETCHED LIST OF SUGGESTIONS - a model name, a folder. It moved into the kit
@@ -185,7 +185,7 @@ export function Combobox({
           {status === 'error' && (
             <div className={cn(ROW, 'text-danger')} role="presentation"><AlertCircle size={14} className="shrink-0" aria-hidden="true" />{errorText ?? labels.failed}</div>
           )}
-          {status === 'success' && filtered.length === 0 && !canCreate && (
+          {(status === 'success' || status === 'idle') && filtered.length === 0 && !canCreate && (
             <div className={cn(ROW, 'text-ink-caption')} role="presentation">{labels.empty}</div>
           )}
           {filtered.map((o, i) => (

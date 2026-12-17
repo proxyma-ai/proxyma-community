@@ -134,7 +134,7 @@ export function approvalContextRows(context: ApprovalContext | null | undefined,
     key: f.key,
     label: labelOf(f.key, t),
     // A video an older build could only name by its id ("8QFVNhzw5GE", 2026-11-05) is offered by what it is.
-    value: f.key === 'video' && labeledByItsId(f.value, f.href) ? t('Open video') : f.value,
+    value: f.key === 'video' && labeledByItsId(f.value, f.href) ? t('Open video') : valueOf(f.key, f.value, t),
     href: f.kind === 'LINK' || f.kind === 'QUOTE' ? safeHref(f.href) : null,
     kind: f.kind === 'LINK' && !safeHref(f.href) ? 'TEXT' : f.kind,
     argument: argumentOf(f.argument, f.kind),
@@ -285,6 +285,15 @@ export function commentCard(
   }
 }
 
+/**
+ * WHETHER APPROVING THIS UPLOADS TO YOUTUBE (2026-12-17): a card that says whether the videos are made for kids - which the
+ * server puts on every upload it describes, a Karaoke song assistant's export - carries YouTube's upload notice beside the
+ * button that approves it (YouTube API Services Terms of Service 9.1.1).
+ */
+export function uploadsToYouTube(context: ApprovalContext | null | undefined): boolean {
+  return !!context?.fields.some(f => f.key === 'madeForKids')
+}
+
 /** When a comment was written, in the reader's locale and as an age, or null when the value is not a time. */
 export function commentTime(iso: string, locale: string, now: number = Date.now(), timeZone?: string): CommentCard['written'] {
   const ago = timeAgo(iso, locale, now)
@@ -293,14 +302,42 @@ export function commentTime(iso: string, locale: string, now: number = Date.now(
   return { at, ago, iso }
 }
 
+/**
+ * A value the server sends as a code for this page to word (a Karaoke song assistant's export, 2026-12-10: where the videos
+ * go - an upload always private - and every tone); any other value as it is - the channel an upload goes to among them, its
+ * title and handle as YouTube has them.
+ */
+function valueOf(key: string, value: string, t: (s: string) => string): string {
+  if (key === 'exportTo') {
+    switch (value) {
+      case 'FOLDER': return t('Saved to your export folder')
+      case 'YOUTUBE_PRIVATE': return t('Uploaded to YouTube as private videos')
+      case 'FOLDER_AND_YOUTUBE_PRIVATE': return t('Saved to your export folder and uploaded to YouTube as private videos')
+    }
+  }
+  if (key === 'tones' && value === 'EVERY_TONE') return t('Every tone')
+  if (key === 'clip' && value === 'YES') return t('Includes the 60-second 9:16 clip')
+  // As the person declared it for YouTube before the upload (2026-12-17).
+  if (key === 'madeForKids') return value === 'YES' ? t('Yes, made for kids') : value === 'NO' ? t('No, not made for kids') : value
+  return value
+}
+
 function labelOf(key: string, t: (s: string) => string): string {
   switch (key) {
+    // A Karaoke song assistant's export (2026-12-10).
+    case 'songs': return t('Songs')
+    case 'tones': return t('Tones')
+    case 'exportTo': return t('Export to')
+    // The YouTube channel it uploads to, by its title and handle (2026-12-13).
+    case 'channel': return t('YouTube channel')
+    case 'clip': return t('Clip')
+    case 'madeForKids': return t('Made for kids')
     case 'video': return t('Video')
     case 'viewer': return t('Viewer')
     case 'comment': return t('Their comment')
     case 'commentedAt': return t('Commented')
     case 'replyAs': return t('Reply as')
-    case 'reply': return t('Reply to post')
+    case 'reply': return t('Reply to be posted')
     case 'threadStart': return t('Opening comment')
     case 'threadAuthor': return t('Opened by')
     default: return key

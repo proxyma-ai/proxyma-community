@@ -39,15 +39,18 @@ export const SOURCE_LIST_COLUMNS = 'sm:grid sm:grid-cols-[minmax(0,1fr)_4rem_6.5
  */
 // 4px over the first row on a phone, where the column headings are hidden: a row's fill (12px past the column, so 4px
 // from the box's sides) touched the box's top (2026-11-17: "incorrect padding in list").
-export const SOURCE_LIST_BOX = 'kit-card kit-list-card rounded-lg border surface-card shadow-card px-4 sm:px-6 pt-1 sm:pt-0 pb-2'
+export const SOURCE_LIST_BOX = 'kit-card kit-card-flat kit-list-card pb-2'
 
 /** A row's hover fill, 12px past the column on each side - the fill only; the row's text is on the column. */
 const ROW_FILL = 'before:absolute before:inset-y-0 before:-inset-x-3 before:rounded-md before:pointer-events-none before:transition-colors before:duration-fast'
 
-/** The column headings - sentence case, hidden on a phone. */
+/**
+ * The column headings - sentence case, hidden on a phone - on the box's top as a table's head row is (THEAD_TR): a step down
+ * from the card, its line under it, out to the box's sides and padded back to the column (the UI review, 2026-12-06).
+ */
 export function SourceListHeader({ columns }: { columns: [name: ReactNode, items: ReactNode, synced: ReactNode, status: ReactNode] }) {
   return (
-    <div className={cn('hidden py-2 border-b border-line/40 text-xs font-medium text-ink-caption whitespace-nowrap', SOURCE_LIST_COLUMNS)}>
+    <div className={cn('hidden py-2 border-b border-line text-xs font-medium text-ink-caption whitespace-nowrap', SOURCE_LIST_COLUMNS)}>
       <span>{columns[0]}</span>
       <span className="text-right">{columns[1]}</span>
       <span>{columns[2]}</span>
@@ -132,8 +135,9 @@ export function SourceRow({
           {!ariaLabel && <span className="sr-only">{name}</span>}
         </button>
       )}
-      <div className="flex items-center gap-3 min-w-0">
-        <span className="shrink-0 flex items-center text-brand-legible [&>svg]:w-4 [&>svg]:h-4">{mark}</span>
+      {/* The mark on the name's line (2026-12-09, "Top align these with the title"): on a phone the row is two lines. */}
+      <div className="flex items-start gap-3 min-w-0">
+        <span className="shrink-0 min-h-5 flex items-center text-brand-legible [&>svg]:w-4 [&>svg]:h-4">{mark}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             {drop?.active ? (

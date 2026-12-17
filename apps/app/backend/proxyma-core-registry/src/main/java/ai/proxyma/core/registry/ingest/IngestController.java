@@ -61,7 +61,7 @@ public class IngestController {
                                                             @RequestBody Mono<Map<String, Object>> body,
                                                             ServerWebExchange exchange) {
         return authorized(sourceId, exchange)
-                .flatMap(source -> body.switchIfEmpty(Mono.error(() -> new IngestRefusedException("The request has no document in it.")))
+                .flatMap(source -> body.switchIfEmpty(Mono.error(() -> new IngestRefusedException("The request has no document.")))
                         .publishOn(Schedulers.boundedElastic()).map(b -> {
                     IngestService.Saved saved = ingest.upsertText(source, IngestDraft.fromJson(b));
                     return ResponseEntity.ok(saved(saved));
@@ -128,7 +128,7 @@ public class IngestController {
                                                            @RequestBody Mono<Map<String, Object>> body,
                                                            ServerWebExchange exchange) {
         return authorized(sourceId, exchange)
-                .flatMap(source -> body.switchIfEmpty(Mono.error(() -> new IngestRefusedException("The request has no document in it.")))
+                .flatMap(source -> body.switchIfEmpty(Mono.error(() -> new IngestRefusedException("The request has no document.")))
                         .publishOn(Schedulers.boundedElastic()).map(b -> {
                     Object raw = b.get("documents");
                     if (!(raw instanceof List<?> list)) {

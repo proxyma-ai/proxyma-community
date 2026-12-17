@@ -59,7 +59,7 @@ public final class PartsRelease {
         if (expectedVersion == null) return;
         if (!Versions.stripV(manifest.version()).equals(Versions.stripV(expectedVersion))) {
             throw new IOException("The release published as " + expectedVersion + " is version "
-                    + manifest.version() + " - refusing it");
+                    + manifest.version() + ", so the release was refused");
         }
     }
 
@@ -72,7 +72,7 @@ public final class PartsRelease {
         String expected = expectedDigest(new String(sums, StandardCharsets.UTF_8), manifestName);
         if (expected == null) throw new IOException(ReleaseSignatures.CHECKSUMS_ASSET + " does not list " + manifestName);
         if (!expected.equalsIgnoreCase(PartsFetcher.sha256(manifestBytes))) {
-            throw new IOException(manifestName + " failed its SHA-256 check");
+            throw new IOException(manifestName + " failed the SHA-256 check");
         }
         PartsManifest manifest = PartsManifest.parse(new String(manifestBytes, StandardCharsets.UTF_8));
         if (!platform.equals(manifest.platform())) {

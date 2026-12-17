@@ -148,7 +148,7 @@ export function AccountDeletionModal(props: Props) {
               text={t('Your account is scheduled for deletion in {days}.')}
               parts={{ days: <span className="font-semibold text-ink-primary">{t('{count} day|{count} days', { count: remaining })}</span> }}
             />{' '}
-            {t('Locked until you recover the account or it is deleted.')}
+            {t('Locked until you recover the account or the account is deleted.')}
           </>,
         )}
 
@@ -168,8 +168,8 @@ export function AccountDeletionModal(props: Props) {
       {confirmingDeleteNow && (
         <ConfirmDialog
           title={t('Delete now')}
-          description={t('Deleting now is immediate and cannot be undone. Are you sure?')}
-          confirmLabel={t('Yes, delete now')}
+          description={t('Your account and data are deleted immediately. This cannot be undone.')}
+          confirmLabel={t('Delete account now')}
           cancelLabel={t('Back')}
           pendingLabel={t('Deleting...')}
           pending={isSubmitting}

@@ -53,7 +53,7 @@ export function outcomeLabel(outcome: string, t: Translate): string {
     case 'BLOCKED': return t('Blocked')
     case 'OBSERVED': return t('Observed only')
     case 'PENDING': return t('Waiting for approval')
-    case 'NOT_MADE': return t('Not made')
+    case 'NOT_MADE': return t('Not performed')
     default: return readable(outcome)
   }
 }
@@ -85,9 +85,9 @@ export function actionLabel(action: string, t: Translate): string {
     // Diagnostics
     case 'diagnostics.sent': return t('Diagnostics sent')
     case 'diagnostics.send-failed': return t('Send failed')
-    case 'diagnostics.expired': return t('Unsent days deleted')
-    case 'diagnostics.switched-on': return t('Switched on')
-    case 'diagnostics.switched-off': return t('Switched off')
+    case 'diagnostics.expired': return t('Unsent diagnostics deleted')
+    case 'diagnostics.switched-on': return t('Turned on')
+    case 'diagnostics.switched-off': return t('Turned off')
     case 'diagnostics.deleted': return t('Collected data deleted')
     // Configuration
     case 'setting.saved': return t('Setting changed')
@@ -125,7 +125,7 @@ export function actionLabel(action: string, t: Translate): string {
     case 'user.deletion-requested': return t('Deletion requested')
     case 'user.deletion-canceled': return t('Deletion canceled')
     case 'user.data-deleted': return t('User data deleted')
-    case 'password.reset-link-created': return t('Password reset link made')
+    case 'password.reset-link-created': return t('Password reset link created')
     // Access
     case 'mcp-token.created': return t('Token created')
     case 'mcp-token.revoked': return t('Token revoked')
@@ -139,6 +139,9 @@ export function actionLabel(action: string, t: Translate): string {
     case 'sync.failed': return t('Sync failed')
     case 'file.uploaded': return t('File uploaded')
     case 'file.removed': return t('File removed')
+    // A video sent to a service the person connected - Karaoke video's to YouTube.
+    case 'video.uploaded': return t('Video uploaded')
+    case 'video.upload-failed': return t('Video upload failed')
     case 'connection.added': return t('Connection added')
     case 'connection.changed': return t('Connection changed')
     case 'connection.removed': return t('Connection removed')
@@ -160,7 +163,7 @@ export function actionLabel(action: string, t: Translate): string {
     case 'config.exported': return t('Configuration exported')
     case 'config.imported': return t('Configuration imported')
     // Updates
-    case 'update.found': return t('Update found')
+    case 'update.found': return t('Update available')
     case 'update.downloaded': return t('Update downloaded')
     case 'update.applied': return t('Update installed')
     case 'update.failed': return t('Update failed')
@@ -214,7 +217,7 @@ export function serviceLabel(role: string, t: Translate): string {
     case 'QUERY_EXPANSION': return t('Query expansion')
     case 'RERANK': return t('Reranking')
     case 'EMBEDDING': return t('Indexing and search')
-    case 'OCR': return t('Reading scans')
+    case 'OCR': return t('Text recognition')
     case 'GRAPH': return t('Knowledge graph')
     case 'SPACE_FACT': return t('Home-screen fact')
     case 'WORKFLOW': return t('Workflow steps')
@@ -247,7 +250,7 @@ export function settingGroup(prefix: string, t: Translate): string {
     case 'reranking': return t('Search (reranking)')
     case 'retrieval': return t('Search')
     case 'graph': return t('Knowledge graph')
-    case 'web-search': return t('Web search')
+    case 'web-search': return t('Google Programmable Search')
     case 'guardrail': return t('Guardrails')
     case 'ocr': return t('Documents')
     case 'doc-conversion': return t('Documents')
@@ -304,7 +307,7 @@ export function settingFieldLabel(key: string, t: Translate): string | null {
     case 'sub-agent.timeout-minutes': return t('Time limit (minutes)')
     case 'sub-agent.prompt-cache': return t('Prompt cache')
     case 'sub-agent.max-depth': return t('Max depth')
-    case 'sub-agent.peer-messaging': return t('Agents may message their siblings')
+    case 'sub-agent.peer-messaging': return t('Agents may message sibling agents')
     case 'sub-agent.model-rule': return t('Models agents may choose')
     case 'sub-agent.model-list': return t('Models agents may choose')
     // Search
@@ -410,10 +413,10 @@ export function settingFieldLabel(key: string, t: Translate): string | null {
     case 'storage.overhead-multiplier': return t('Storage overhead multiplier')
     // Usage & Cost
     case 'quota.global-monthly-quota-usd': return t('Monthly limit ($)')
-    case 'quota.default-monthly-quota-usd': return t('Default monthly quota ($)')
+    case 'quota.default-monthly-quota-usd': return t('Default monthly spending limit ($)')
     case 'quota.quota-reset-day': return t('Reset day')
-    case 'quota.default-5h-quota-usd': return t('Default 5-hour quota ($)')
-    case 'quota.default-weekly-quota-usd': return t('Default weekly quota ($)')
+    case 'quota.default-5h-quota-usd': return t('Default 5-hour spending limit ($)')
+    case 'quota.default-weekly-quota-usd': return t('Default weekly spending limit ($)')
     // Who pays for each kind of model call, named as the services themselves are.
     case 'cost-centers.chat': return serviceLabel('CHAT', t)
     case 'cost-centers.sub-agent': return serviceLabel('SUB_AGENT', t)
@@ -532,7 +535,7 @@ export function codeLabel(code: string, t: Translate): string | null {
     case 'INVALID': return t('Not valid')
     case 'EXPIRED': return t('Expired')
     case 'REVOKED': return t('Revoked')
-    case 'UNREACHABLE': return t('Could not be reached')
+    case 'UNREACHABLE': return t('Unreachable')
     case 'NONE': return t('None')
     // Source types that are not a product's name
     case 'LOCAL_FOLDER': return t('Local folder')

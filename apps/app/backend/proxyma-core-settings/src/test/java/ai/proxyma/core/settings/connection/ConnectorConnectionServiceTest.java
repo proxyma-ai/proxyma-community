@@ -1,6 +1,7 @@
 package ai.proxyma.core.settings.connection;
 
 import ai.proxyma.core.connector.ConnectionProtocol;
+import ai.proxyma.core.connector.spi.AccountIdentity;
 
 import ai.proxyma.contracts.license.LicenseTier;
 import ai.proxyma.core.license.FeatureGateService;
@@ -337,5 +338,32 @@ class ConnectorConnectionServiceTest {
         assertThat(service.nameAfterAccount(second, "YouTube", "lê sỹ hậu")).as("another connection has that name").isFalse();
         assertThat(service.nameAfterAccount(second, "YouTube", " ")).isFalse();
         assertThat(rows.get(second).getName()).isEqualTo("YouTube");
+    }
+
+    @Test
+    @DisplayName("who a connection signs in as is kept from a Test or a sign-in and is what its view shows")
+    void identityKept() {
+        UUID id = service.create(ANA, jira("Work", "token-ana-1234")).id();
+        assertThat(service.get(ANA, id).identity()).as("nothing read yet").isNull();
+
+        AccountIdentity channel = new AccountIdentity("UCowner", "Cam Am Tieu Dao", "@camamtieudao",
+                "data:image/png;base64,AQID");
+        assertThat(service.recordIdentity(id, channel)).isTrue();
+        var view = service.get(ANA, id);
+        assertThat(view.identity()).isEqualTo(channel);
+        assertThat(view.accountLabel()).as("the name is the account label").isEqualTo("Cam Am Tieu Dao");
+        assertThat(service.recordIdentity(id, channel)).as("the same again changes nothing").isFalse();
+
+        // A read whose picture could not be downloaded keeps the picture held for the same channel.
+        service.recordIdentity(id, new AccountIdentity("UCowner", "Cam Am Tieu Dao", "@camamtieudao", null));
+        assertThat(service.get(ANA, id).identity().picture()).isEqualTo("data:image/png;base64,AQID");
+
+        // Another channel takes nothing of the last one's.
+        service.recordIdentity(id, new AccountIdentity("UCother", "Le Sy Hau", null, null));
+        assertThat(service.get(ANA, id).identity()).isEqualTo(new AccountIdentity("UCother", "Le Sy Hau", null, null));
+
+        assertThat(service.recordIdentity(id, new AccountIdentity(null, " ", "no handle", "https://evil.example/a.png")))
+                .as("nothing of its shape").isFalse();
+        assertThat(service.recordIdentity(UUID.randomUUID(), channel)).as("no such connection").isFalse();
     }
 }

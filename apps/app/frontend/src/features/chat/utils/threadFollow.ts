@@ -143,3 +143,46 @@ export function promptScrollTop({ top, endTop, clearTop }: PromptBox): number | 
   if (top - endTop >= clearTop) return null
   return Math.max(0, top - clearTop)
 }
+
+// STUCK TO THE END (the maintainer, 2026-12-13: "Sometime the chat auto scroll but not all the way
+// down"). Following was a scroll to the end once per change to the thread's DATA - a streamed delta, a
+// new row - smooth, to the end measured at that moment. Everything that grew after it was left below
+// the fold: the thinking row's text and token count (store state no follow listened to), a row's fade
+// and a wait row's Presence easing in, a markdown block laid out a frame later, the composer growing
+// under the thread, and the content that arrived while a smooth scroll was still on its way to an end
+// that had since moved. Now the thread is STUCK to its end while it follows, and a ResizeObserver on
+// its content and on the scroller puts it back at the very end after every change of either size
+// (ChatWindow). Stuck is the thread's intent, not where it happens to be: a smooth scroll on its way
+// down is still stuck. Only the reader unsticks it - a scroll up, a wheel turned up, a key that scrolls
+// up - and a prompt opened at its first line (promptScrollTop), which is read from the top.
+
+interface Stuck {
+  top: number
+  lastTop: number
+  fromEnd: number
+  stuck: boolean
+  slack?: number
+}
+
+/** Whether the thread is stuck to its end after one scroll event. */
+export function stuckAfterScroll({ top, lastTop, fromEnd, stuck, slack = END_SLACK_PX }: Stuck): boolean {
+  if (fromEnd < slack) return true
+  if (top < lastTop) return false
+  return stuck
+}
+
+/** Keys that scroll towards the start. Space with Shift scrolls up. */
+export function keyPushesUp(key: string, shift: boolean): boolean {
+  return key === 'Home' || key === 'PageUp' || key === 'ArrowUp' || (key === ' ' && shift)
+}
+
+interface Resized {
+  stuck: boolean
+  now: number
+  heldUntil: number
+}
+
+/** Whether a change of the thread's size puts it back at its end: only while stuck and not held. */
+export function followsResize({ stuck, now, heldUntil }: Resized): boolean {
+  return stuck && heldUntil <= now
+}

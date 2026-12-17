@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { ModalShell } from '@/components/ui/ModalShell'
 import {
-  ButtonLink, Caption, Card, CodeBlock, DialogBody, DialogHeader, EmptyState, ErrorState, Eyebrow, FadeSwap, HScroll, LoadingState, Presence, SheetTable, SubNavTabs, TEXT, cn,
+  ButtonLink, Caption, Card, CodeBlock, DialogBody, DialogHeader, EmptyState, ErrorState, Eyebrow, FadeSwap, HScroll, Presence, SheetTable, Skeleton, SubNavTabs, TEXT, cn,
   safeExternalHref,
 } from '@/components/ui/kit'
 import { http } from '@/services/httpClient'
@@ -56,17 +56,23 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource; 
   useEffect(() => () => { if (downloadUrl) URL.revokeObjectURL(downloadUrl) }, [downloadUrl])
   const viewUrl = useViewUrl(blob, kind, source.name)
   const needsViewUrl = kind === 'image' || kind === 'pdf'
+  // What the name says the file is, before its bytes are here: the skeleton's shape, and whether there is a preview at all.
+  const expected = previewKind(source.name, source.blob?.type)
 
   return (
     <ModalShell
       onClose={onClose}
       ariaLabel={t('Preview of {name}', { name: source.name })}
       size="full"
-      // The kit's one cap for a dialog whose body scrolls (CHAT-29) - it was 90dvh here.
-      cap
+      // ITS FINAL SIZE FROM THE FIRST FRAME (the maintainer, 2026-12-10: "Modals should have it's supposed final size instead
+      // of too short like this"): a viewer's fixed height (the kit's `fill`), the body its one scrolling region - it opened
+      // as a strip with a spinner and grew when the file was drawn. A file with no preview stays as small as its sentence.
+      fill={expected !== 'none'}
+      cap={expected === 'none'}
     >
       <DialogHeader
         title={source.name}
+        subtitle={t('Preview or download the attached file.')}
         actions={downloadUrl && (
           <ButtonLink variant="secondary" href={downloadUrl} download={source.name}>
             <Download size={14} aria-hidden="true" /> {t('Download')}
@@ -75,9 +81,9 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource; 
       />
       {/* Vertical only. What is wider than the dialog - a sheet, a CSV, a docx page on a narrow
           window - scrolls sideways in its own HScroll, with no horizontal scrollbar. */}
-      <DialogBody flush scroll className="min-h-[12rem] overflow-x-hidden bg-canvas">
+      <DialogBody flush scroll className="bg-canvas">
         {failed ? <Failed text={t('Could not load this file.')} />
-          : !blob || (needsViewUrl && !viewUrl) ? <Loading />
+          : !blob || (needsViewUrl && !viewUrl) ? <Loading kind={blob ? kind : expected} />
           : <Body kind={kind} blob={blob} viewUrl={viewUrl ?? ''} name={source.name} />}
       </DialogBody>
       {/* No footer: its one button was Close, and a dialog closes on its backdrop and Escape. */}
@@ -122,14 +128,47 @@ function Body({ kind, blob, viewUrl, name }: { kind: PreviewKind; blob: Blob; vi
     case 'pptx': return <SlidesBody blob={blob} />
     case 'csv': return <CsvBody blob={blob} />
     case 'text': return <TextBody blob={blob} />
-    default: return <EmptyState className="px-4 sm:px-6">{t('This file type cannot be previewed. Download it to open it.')}</EmptyState>
+    default: return <EmptyState className="px-4 sm:px-6">{t('This file type cannot be previewed.')}</EmptyState>
   }
 }
 
-// A preview has no shape to imitate while it loads, so this is the kit's spinner-and-caption.
-function Loading() {
+// A preview loading is SHAPED LIKE THE PREVIEW (the maintainer, 2026-12-10: "instead of showing empty modal like this, use
+// skeleton loading"): a picture, a page, a sheet's rows, slides or lines of text, by what the file is. It was the kit's
+// spinner and a caption, which the caption keeps saying to a screen reader.
+const TEXT_LINES = ['w-3/4', 'w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-4/5', 'w-3/5', 'w-11/12', 'w-2/3', 'w-3/4']
+
+function Loading({ kind }: { kind: PreviewKind }) {
   const { t } = useTranslation()
-  return <LoadingState centered label={t('Loading preview')} className="h-48" />
+  return (
+    <div className="animate-fade-in">
+      <span role="status" className="sr-only">{t('Loading preview')}</span>
+      <div aria-hidden="true">
+        {kind === 'image' ? (
+          <div className="flex justify-center p-4"><Skeleton className="w-full max-w-3xl aspect-video rounded-md" /></div>
+        ) : kind === 'pdf' || kind === 'docx' ? (
+          <div className="flex justify-center p-4"><Skeleton className="w-full max-w-3xl h-[min(38rem,calc(100dvh-12rem))] rounded-md" /></div>
+        ) : kind === 'xlsx' || kind === 'csv' ? (
+          <div className="p-3 space-y-2">
+            {Array.from({ length: 12 }, (_, row) => (
+              <div key={row} className="grid grid-cols-6 gap-2">
+                {Array.from({ length: 6 }, (_, cell) => <Skeleton key={cell} className="h-4" />)}
+              </div>
+            ))}
+          </div>
+        ) : kind === 'pptx' ? (
+          <div className="p-4 space-y-3">
+            {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
+          </div>
+        ) : kind === 'text' ? (
+          <div className="p-4 space-y-2">
+            {TEXT_LINES.map((w, i) => <Skeleton key={i} className={cn('h-4', w)} />)}
+          </div>
+        ) : (
+          <div className="px-4 sm:px-6 py-4"><Skeleton className="h-4 w-80 max-w-full" /></div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 // Runs one async render and reports failure the same way for every format: a file that claims to
@@ -150,7 +189,7 @@ function useRender<T>(render: () => Promise<T>): { value: T | null; failed: bool
 
 function Failed({ text }: { text?: string }) {
   const { t } = useTranslation()
-  return <ErrorState className="px-4 sm:px-6" title={text ?? t('This file could not be previewed. Download it to open it.')} />
+  return <ErrorState className="px-4 sm:px-6" title={text ?? t('Could not preview this file.')} />
 }
 
 // docx-preview draws the document as white pages on its own gray wrapper, in the document's own
@@ -263,7 +302,7 @@ function DocxBody({ blob, name }: { blob: Blob; name: string }) {
         )}
       />
       <Presence show={state === 'loading'} collapse={false} className="absolute inset-x-0 top-0">
-        <Loading />
+        <Loading kind="docx" />
       </Presence>
     </div>
   )
@@ -296,7 +335,7 @@ function SheetBody({ blob }: { blob: Blob }) {
     return readXlsxFile(blob)
   })
   if (failed) return <Failed />
-  if (!sheets) return <Loading />
+  if (!sheets) return <Loading kind="xlsx" />
   const sheet = sheets[active]
   return (
     <div>
@@ -328,7 +367,7 @@ function CsvBody({ blob }: { blob: Blob }) {
     return parseCsv(text, MAX_ROWS + 1)
   })
   if (failed) return <Failed />
-  if (!value) return <Loading />
+  if (!value) return <Loading kind="csv" />
   return (
     <div>
       <HScroll className="p-3" wheel={false}><Table rows={value.slice(0, MAX_ROWS)} /></HScroll>
@@ -340,7 +379,7 @@ function CsvBody({ blob }: { blob: Blob }) {
 function TextBody({ blob }: { blob: Blob }) {
   const { value, failed } = useRender(() => blob.slice(0, MAX_TEXT_CHARS * 4).text())
   if (failed) return <Failed />
-  if (value === null) return <Loading />
+  if (value === null) return <Loading kind="text" />
   return <div className="p-4"><CodeBlock wrap>{value.slice(0, MAX_TEXT_CHARS)}</CodeBlock></div>
 }
 
@@ -366,7 +405,7 @@ function SlidesBody({ blob }: { blob: Blob }) {
     }))
   })
   if (failed) return <Failed />
-  if (!slides) return <Loading />
+  if (!slides) return <Loading kind="pptx" />
   if (slides.length === 0) return <Failed />
   return (
     <ol className="p-4 space-y-3">

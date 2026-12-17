@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Download, RotateCw, Upload } from 'lucide-react'
 import {
-  Button, Caption, Card, CardBody, CardHeader, CheckAll, Checkbox, cn, FadeSwap, Field, FieldLabel, FilePickerButton,
-  FormStack, HScroll, InlineCode, InlineNotice, PasswordInput, Presence, SettingsSection, SettingsSections,
-  TABLE_CLASS, TD_COMPACT, Th, THEAD_TR, Tooltip, TR,
+  Button, Caption, CardHeader, CheckAll, Checkbox, cn, FadeSwap, Field, FilePickerButton,
+  FormStack, InlineCode, InlineNotice, OptionalLabel, PasswordInput, Presence, SettingsSection, SettingsSections,
+  TABLE_CLASS, TableCard, TableEmptyRow, TD_COMPACT, THEAD_TR, Tooltip, TR, useListTable, type TableColumns,
 } from '@/components/ui/kit'
+import { useColumnMenuLabels } from '@/components/ui/useColumnMenuLabels'
 import { apiErrorText } from '@/services/apiError'
 import { Rich } from '@/i18n/kit'
 import { keys } from '@/services/queryKeys'
@@ -164,7 +165,7 @@ export function ConfigTransferPage() {
       qc.invalidateQueries({ queryKey: keys.chatWorkflows() })
       qc.invalidateQueries({ queryKey: ['settings'] })
       addToast(report.requiresRestart
-        ? t('Configuration imported. Restart Proxyma to apply some of it.')
+        ? t('Configuration imported; restart Proxyma to apply some of the settings.')
         : t('Configuration imported.'), 'success')
     },
     onError: (e: unknown) => addToast(errorText(e, t('Could not import the configuration.')), 'danger'),
@@ -208,13 +209,13 @@ export function ConfigTransferPage() {
   }
 
   return (
-    <SettingsSections>
+    <SettingsSections intro={t('Export settings to a file, or import settings from a file.')}>
       {/* Over the two sections while a restart is owed: in and out, never a jump. */}
       <Presence show={restartNeeded || restartFailed}>
         <div className="space-y-3">
           <Presence show={restartNeeded}>
             <RestartBanner
-              message={t('Configuration imported. Restart Proxyma to apply some of it.')}
+              message={t('Configuration imported; restart Proxyma to apply some of the settings.')}
               onRestartNow={onRestartNow}
               onRestartLater={() => setRestartNeeded(false)}
             />
@@ -231,42 +232,43 @@ export function ConfigTransferPage() {
         caption={t('Saves settings to a file, without API tokens. Not a backup.')}
       >
         <FormStack>
-          <GroupPicker available={EXPORTABLE_GROUPS} value={exportGroups} onChange={setExportGroups} />
-          <Checkbox checked={includeSecrets} onChange={setIncludeSecrets}>
-            {t('Include credentials, encrypted with a passphrase')}
-          </Checkbox>
+          <GroupPicker available={EXPORTABLE_GROUPS} value={exportGroups} onChange={setExportGroups}
+            last={(
+              <Checkbox checked={includeSecrets} onChange={setIncludeSecrets}>
+                {t('Credentials')}
+              </Checkbox>
+            )} />
           {/* The passphrase, or what happens without one - faded across as the box is ticked. */}
           <FadeSwap swapKey={includeSecrets} className="space-y-4">
           {includeSecrets ? (
             <>
-              {/* The warning is the field's hint, under its name and before the box (the field rule
-                  of 2026-10-29). Stated plainly rather than as a footnote. Once the file leaves this
-                  machine the passphrase is the only thing standing between a Downloads folder and
-                  every API key this deployment holds, and there is no way to revoke a file. */}
-              <Field
-                label={t('Passphrase')}
-                hint={(
-                  <Caption tone="warning" icon={AlertTriangle}>
-                    {t('The passphrase cannot be recovered. Without it, the credentials cannot be read.')}
-                  </Caption>
-                )}
-              >
+              {/* The warning stays IN SIGHT, under the box (the add-ons' grammar, 2026-12-12: a field's description is its
+                  title's tooltip, a warning never is). Stated plainly rather than as a footnote. Once the file leaves
+                  this machine the passphrase is the only thing standing between a Downloads folder and every API key
+                  this deployment holds, and there is no way to revoke a file. */}
+              <Field label={t('Passphrase')}>
                 {(id, aria) => (
-                  <PasswordInput labels={{ show: t('Show password'), hide: t('Hide password') }}
-                    id={id}
-                    {...aria}
-                    value={exportPassphrase}
-                    onChange={e => setExportPassphrase(e.target.value)}
-                    placeholder={t('At least {count} characters', { count: MIN_PASSPHRASE_CHARS })}
-                    autoComplete="new-password"
-                  />
+                  <div className="space-y-2">
+                    <PasswordInput labels={{ show: t('Show password'), hide: t('Hide password') }}
+                      id={id}
+                      {...aria}
+                      aria-describedby={`${id}-warning`}
+                      value={exportPassphrase}
+                      onChange={e => setExportPassphrase(e.target.value)}
+                      placeholder={t('At least {count} characters', { count: MIN_PASSPHRASE_CHARS })}
+                      autoComplete="new-password"
+                    />
+                    <Caption tone="warning" icon={AlertTriangle} id={`${id}-warning`}>
+                      {t('The passphrase cannot be recovered, and without the passphrase the credentials cannot be read.')}
+                    </Caption>
+                  </div>
                 )}
               </Field>
             </>
           ) : (
             <Caption>
               <Rich
-                text={t('Credentials appear as {placeholder}. Enter them after importing.')}
+                text={t('Credentials appear as {placeholder}; enter the credentials after importing.')}
                 parts={{ placeholder: <InlineCode>***omitted***</InlineCode> }}
               />
             </Caption>
@@ -290,7 +292,8 @@ export function ConfigTransferPage() {
         caption={t('Adds settings from a file. Nothing is deleted.')}
       >
         <FormStack>
-          <Field label={t('Passphrase')}>
+          <Field label={<OptionalLabel word={t('optional')}>{t('Passphrase')}</OptionalLabel>}
+            hint={t('The passphrase used to export the file, if the file carries credentials.')}>
             {id => (
               <PasswordInput labels={{ show: t('Show password'), hide: t('Hide password') }}
                 id={id}
@@ -320,7 +323,7 @@ export function ConfigTransferPage() {
                 onClick={() => pendingFile && previewMutation.mutate({ file: pendingFile, groups: importGroups })}
                 disabled={previewMutation.isPending}
               >
-                {previewMutation.isPending ? t('Reading...') : t('Read this file')}
+                {previewMutation.isPending ? t('Reading...') : t('Preview changes')}
               </Button>
             </div>
           </Presence>
@@ -335,20 +338,21 @@ export function ConfigTransferPage() {
             {preview && (
               <ReportBlock
                 report={preview}
-                title={t('This is what importing would change')}
+                title={t('Import preview')}
+                caption={t('Each item in the file compared with your current settings.')}
                 footer={
                   <Button
                     onClick={() => applyMutation.mutate()}
                     disabled={applyMutation.isPending || previewMutation.isPending || importGroups?.length === 0}
                   >
-                    {applyMutation.isPending ? t('Importing...') : t('Import it')}
+                    {applyMutation.isPending ? t('Importing...') : t('Import settings')}
                   </Button>
                 }
               />
             )}
           </Presence>
           <Presence show={!!applied}>
-            {applied && <ReportBlock report={applied} title={t('Imported')} />}
+            {applied && <ReportBlock report={applied} title={t('Imported')} caption={t('What the import added and changed.')} />}
           </Presence>
         </FormStack>
       </SettingsSection>
@@ -356,62 +360,74 @@ export function ConfigTransferPage() {
   )
 }
 
-function ReportBlock({ report, title, footer }: {
+function ReportBlock({ report, title, caption, footer }: {
   report: ImportReport
   title: string
+  caption: string
   footer?: React.ReactNode
 }) {
   const { t } = useTranslation()
+  const outcomeLabel = useOutcomeLabel()
+  // EVERY HEADER HAS ITS MENU (the kit's useListTable, 2026-12-13): the whole report is here, so it is sorted and filtered
+  // in the browser - "what is new" is one choice under Status - and its columns pinned or hidden.
+  const menu = useColumnMenuLabels()
+  const { table, header, rows, clear } = useListTable<ImportEntry>('proxyma-config-transfer-columns', [
+    { id: 'group', label: t('Group'), sortValue: e => groupText(e, t), filterValue: e => groupText(e, t) },
+    { id: 'name', label: t('Name'), fixed: true, sortValue: e => itemText(e, t) },
+    { id: 'status', label: t('Status'), sortValue: e => outcomeLabel(e.outcome), filterValue: e => e.outcome, choiceLabel: v => outcomeLabel(v as ImportEntry['outcome']) },
+    { id: 'detail', label: t('Detail') },
+  ], report.entries, menu, { compact: true })
   return (
-    <Card padding="none" className="overflow-hidden">
+    // A GROUP ON THE SECTION, not a card (2026-12-09, the maintainer: "avoid using boxes, cards"): its heading, the notes and
+    // the table on the section's text edge, spaced. A hairline over it sets the report apart from the choices above it.
+    <div className="space-y-3 border-t border-line/45 pt-4">
       <CardHeader
-        divided
         title={title}
+        caption={caption}
+        className="mb-0"
         readout={t('{created} new, {updated} changed, {skipped} skipped', {
           created: report.created, updated: report.updated, skipped: report.skipped,
         })}
       />
 
       <Presence show={!report.secretsApplied}>
-        <Caption tone="warning" icon={AlertTriangle} className="px-4 sm:px-6 py-2 border-b border-line/40">
+        <Caption tone="warning" icon={AlertTriangle}>
           {t('No credentials in this file. Current ones are kept.')}
         </Caption>
       </Presence>
 
-      {/* A list of unknown length, so it scrolls inside the card: the kit's table at its COMPACT
-          density, a row per entry. The outer cells take the card's own gutter, so the columns line
-          up with the header above them. */}
+      {clear}
+      {/* A list of unknown length, so it scrolls inside its own region: the kit's table at its COMPACT density, a row per
+          entry. */}
       <div className="max-h-72 overflow-y-auto">
         {report.entries.length === 0 ? (
-          <CardBody className="py-2">
-            <Caption>{t('Nothing in this file is different.')}</Caption>
-          </CardBody>
+          <Caption>{t('This file matches your current settings.')}</Caption>
         ) : (
-          <HScroll wheel={false}>
-            <table className={TABLE_CLASS}>
+          // The kit's TableCard, flush, as the Logs tab's: no frame, its outer columns on the text edge, and on a phone the
+          // same stacked rows with no inset.
+          <TableCard flush>
+            <table ref={table.tableRef} className={cn(TABLE_CLASS, table.tableClass)}>
               <thead>
                 <tr className={THEAD_TR}>
-                  <Th compact className="pl-4 sm:pl-6">{t('Group')}</Th>
-                  <Th compact>{t('Name')}</Th>
-                  <Th compact>{t('Status')}</Th>
-                  <Th compact className="pr-4 sm:pr-6">{t('Detail')}</Th>
+                  {header}
                 </tr>
               </thead>
               <tbody>
-                {report.entries.map((entry, i) => <ReportRow key={i} entry={entry} />)}
+                {rows.map(entry => <ReportRow key={report.entries.indexOf(entry)} entry={entry} table={table} />)}
+                {rows.length === 0 && <TableEmptyRow colSpan={table.order.length}>{menu.noMatch}</TableEmptyRow>}
               </tbody>
             </table>
-          </HScroll>
+          </TableCard>
         )}
       </div>
 
       <Presence show={!!report.requiresRestart}>
-        <Caption tone="warning" icon={RotateCw} className="px-4 sm:px-6 py-2 border-t border-line/40">
-          {t('Some of these only take effect after Proxyma restarts.')}
+        <Caption tone="warning" icon={RotateCw}>
+          {t('Some changes take effect after Proxyma restarts.')}
         </Caption>
       </Presence>
-      {footer && <div className="px-4 sm:px-6 py-3 border-t border-line/40">{footer}</div>}
-    </Card>
+      {footer && <div className="pt-1">{footer}</div>}
+    </div>
   )
 }
 
@@ -426,66 +442,79 @@ function itemText(entry: ImportEntry, t: Translate): string {
   return entry.item
 }
 
-function ReportRow({ entry }: { entry: ImportEntry }) {
+/** The group an entry belongs to, as the group picker names it. */
+function groupText(entry: ImportEntry, t: Translate): string {
+  const group = TRANSFER_GROUPS.find(g => g.id === entry.group)
+  return group ? t(group.label) : entry.section
+}
+
+function ReportRow({ entry, table }: { entry: ImportEntry; table: TableColumns }) {
   const { t } = useTranslation()
   const outcomeLabel = useOutcomeLabel()
-  const group = TRANSFER_GROUPS.find(g => g.id === entry.group)
   // The item is the row's name on a phone, where the table stacks: every other cell is labelled.
   return (
     <tr className={TR}>
-      <td data-label={t('Group')} className={cn(TD_COMPACT, 'pl-4 sm:pl-6 text-ink-disabled whitespace-nowrap')}>
-        {group ? t(group.label) : entry.section}
-      </td>
-      <td className={cn(TD_COMPACT, 'text-ink-primary break-words')}>{itemText(entry, t)}</td>
-      <td data-label={t('Status')} className={cn(TD_COMPACT, 'whitespace-nowrap')}>
-        <span className="inline-flex items-center gap-2">
-          {entry.requiresRestart && (entry.outcome === 'CREATED' || entry.outcome === 'UPDATED') && (
-            <Tooltip label={t('Takes effect after Proxyma restarts')}>
-              <span role="img" aria-label={t('Takes effect after Proxyma restarts')} className="inline-flex shrink-0 text-warning">
-                <RotateCw size={12} aria-hidden="true" />
-              </span>
-            </Tooltip>
-          )}
-          <span className={outcomeStyle(entry.outcome)}>{outcomeLabel(entry.outcome)}</span>
-        </span>
-      </td>
-      <td data-label={t('Detail')} className={cn(TD_COMPACT, 'pr-4 sm:pr-6 text-ink-caption')}>
-        {entry.detail && (
-          <Tooltip label={serverText(entry.detail)}>
-            <span className="block max-w-64 truncate">{serverText(entry.detail)}</span>
-          </Tooltip>
-        )}
-      </td>
+      {table.draw({
+        group: (
+          <td data-label={t('Group')} className={cn(TD_COMPACT, 'text-ink-disabled whitespace-nowrap')}>
+            {groupText(entry, t)}
+          </td>
+        ),
+        name: <td className={cn(TD_COMPACT, 'text-ink-primary break-words')}>{itemText(entry, t)}</td>,
+        status: (
+          <td data-label={t('Status')} className={cn(TD_COMPACT, 'whitespace-nowrap')}>
+            <span className="inline-flex items-center gap-2">
+              {entry.requiresRestart && (entry.outcome === 'CREATED' || entry.outcome === 'UPDATED') && (
+                <Tooltip label={t('Takes effect after Proxyma restarts')}>
+                  <span role="img" aria-label={t('Takes effect after Proxyma restarts')} className="inline-flex shrink-0 text-warning">
+                    <RotateCw size={12} aria-hidden="true" />
+                  </span>
+                </Tooltip>
+              )}
+              <span className={outcomeStyle(entry.outcome)}>{outcomeLabel(entry.outcome)}</span>
+            </span>
+          </td>
+        ),
+        detail: (
+          <td data-label={t('Detail')} className={cn(TD_COMPACT, 'text-ink-caption')}>
+            {entry.detail && (
+              <Tooltip label={serverText(entry.detail)}>
+                <span className="block max-w-64 truncate">{serverText(entry.detail)}</span>
+              </Tooltip>
+            )}
+          </td>
+        ),
+      })}
     </tr>
   )
 }
 
-// A checkbox per group, in two or three columns, with All and None.
-function GroupPicker({ available, value, onChange }: {
+// A checkbox per group, "All" first, one list: one choice a line on a phone, three columns from 30rem.
+function GroupPicker({ available, value, onChange, last }: {
   available: TransferGroup[]
   value: TransferGroup[]
   onChange: (groups: TransferGroup[]) => void
+  /** One more choice that is not a group (Export's credentials), as the list's last box. */
+  last?: ReactNode
 }) {
   const { t } = useTranslation()
   const groups = TRANSFER_GROUPS.filter(g => available.includes(g.id))
   const toggle = (id: TransferGroup, on: boolean) =>
     onChange(on ? available.filter(g => g === id || value.includes(g)) : value.filter(g => g !== id))
   return (
-    // A group of the Export section, not a card of its own (2026-11-18): a card inside it made the section give up its
-    // own card - half the tab carded - and on a phone it stood 17px in from the checkbox under it. Its columns follow
-    // its own width (an iPad's Settings column put three in 364px: "Usage & / Cost").
+    // ONE LIST, EVERY BOX ALIKE (the maintainer, 2026-12-13, of a "What to include" name over "All" set apart by a rule and
+    // the credentials box set apart below: "Remove this", "Should be listed as the same as each other"): "All", the groups
+    // and Export's credentials in the same grid, the same spacing. The section's subtitle says what the list is for. Its
+    // columns follow its own width (an iPad's Settings column put three in 364px: "Usage & / Cost").
     <div className="[container-type:inline-size]">
-      {/* The label, then "All" as the list's first box (the kit's CheckAll, 2026-11-17: it was "All" and "None" links), then
-          one choice a line on a phone, three columns from `sm`. */}
-      <FieldLabel as="span" className="block mb-3">{t('What to include')}</FieldLabel>
-      <CheckAll items={groups.map(g => g.id)} chosen={value} onChange={onChange} label={t('All')}
-        className="mb-2 pb-2 w-full border-b border-line/45" />
       <div className="grid grid-cols-1 [@container(min-width:30rem)]:grid-cols-3 gap-x-4 gap-y-2">
+        <CheckAll items={groups.map(g => g.id)} chosen={value} onChange={onChange} label={t('All')} />
         {groups.map(g => (
           <Checkbox key={g.id} checked={value.includes(g.id)} onChange={on => toggle(g.id, on)}>
             {t(g.label)}
           </Checkbox>
         ))}
+        {last}
       </div>
     </div>
   )

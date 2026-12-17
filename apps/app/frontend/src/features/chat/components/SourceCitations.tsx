@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CitationList, CitationRow, CitationsFold } from '@/components/ui/kit'
+import { CitationList, CitationRow, CitationsFold, ExternalLink } from '@/components/ui/kit'
 import { SourceTypeMark } from '@/features/indexing/utils/sourceMarks'
 import { catalogTypeName } from '@/features/indexing/utils/catalogRegistry'
 import { useConnectorCatalog } from '@/features/indexing/hooks/useConnectorCatalog'
@@ -15,7 +15,8 @@ interface Props {
   sources: Source[]
 }
 
-// Where an answer came from: the kit's fold ("4 sources >" over a hairline), then the kit's
+// Where an answer's facts were found: the kit's fold ("Found in 4 sources >" over a hairline - what the turn's searches
+// FOUND, not what the model used: foundIn.ts), then the kit's
 // CitationList of CitationRows (CHAT-35) - its type's mark (the one map, sourceMarks.tsx), its
 // name, the type in words for a screen reader, and how well it matched. The site's scenes draw the
 // same rows.
@@ -33,7 +34,7 @@ export function SourceCitations({ sources }: Props) {
   }
   return (
     <CitationsFold
-      label={t('{count} source|{count} sources', { count: sources.length })}
+      label={t('Found in {count} source|Found in {count} sources', { count: sources.length })}
       open={open}
       onToggle={() => setOpen(o => !o)}
     >
@@ -43,7 +44,8 @@ export function SourceCitations({ sources }: Props) {
             key={i}
             mark={<SourceTypeMark type={s.type.toLowerCase()} size={14} />}
             typeLabel={typeName(s.type)}
-            name={s.source}
+            // A page by its address, opened beside the app; a file by its name.
+            name={/^https?:\/\//i.test(s.source) ? <ExternalLink href={s.source}>{s.source.replace(/^https?:\/\//i, '')}</ExternalLink> : s.source}
             score={`${(s.score * 100).toFixed(0)}%`}
           />
         ))}

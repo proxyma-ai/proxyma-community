@@ -91,7 +91,7 @@ export function SceneControl({ state, onPause, onPlay, onReplay, labels, classNa
     <button
       type="button"
       onClick={act}
-      className={cn('inline-flex items-center gap-2 text-xs text-ink-caption mouse:hover:text-ink-primary transition-colors focus-ring rounded-sm animate-fade-in', className)}
+      className={cn('inline-flex min-h-6 items-center gap-2 text-xs text-ink-caption mouse:hover:text-ink-primary transition-colors focus-ring rounded-sm animate-fade-in', className)}
     >
       <Icon size={13} aria-hidden="true" />
       {label}

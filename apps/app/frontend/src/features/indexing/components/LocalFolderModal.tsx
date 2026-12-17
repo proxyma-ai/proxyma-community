@@ -79,9 +79,8 @@ export function LocalFolderModal({ suggestedName, initialPath, resolvingDrop, dr
   const effectiveRecursive = recursive
   const platform = useAppConfig().data?.platform
 
-  // Office documents only to start with - the overwhelmingly common case for a folder someone
-  // points Proxyma at, and the one selection that doesn't drag a source tree's worth of .c/.h
-  // files into the index by default. Seeded from the backend so this modal isn't a second copy
+  // Office documents and text and data to start with (the maintainer, 2026-12-09: a folder of
+  // notes matched nothing with Office alone) - never a source tree's worth of .c/.h files by default. Seeded from the backend so this modal isn't a second copy
   // of which extensions "office" means.
   const { data: fileTypeCatalog } = useQuery({
     queryKey: keys.fileTypeCatalog(),
@@ -160,10 +159,10 @@ export function LocalFolderModal({ suggestedName, initialPath, resolvingDrop, dr
     } catch (e: unknown) {
       const ax = e as { response?: { status?: number; data?: { error?: string; name?: string } } }
       if (ax.response?.status === 409 && ax.response.data?.error === 'already_registered') {
-        setError(t('"{name}" is already one of your sources. Open it on the Sources page to sync it or change its settings.', { name: ax.response.data.name ?? '' }))
+        setError(t('"{name}" is already one of your sources. Sync or configure the source on the Sources page.', { name: ax.response.data.name ?? '' }))
       } else {
         // The server's sentence - never a machine code or axios's "Request failed with status code 400".
-        setError(apiErrorText(e) ?? t('Failed to add folder'))
+        setError(apiErrorText(e) ?? t('Could not add folder'))
       }
     } finally {
       setSaving(false)
@@ -210,14 +209,16 @@ export function LocalFolderModal({ suggestedName, initialPath, resolvingDrop, dr
             {inspection.hasSubdirectoryFiles ? (
               <>
                 {t('Supported files are only in subfolders.')}{' '}
-                {t('Turn on "Include subfolders" below to index them.')}
+                {t('Turn on "Include subfolders" below to index the subfolders.')}
               </>
             ) : (
               // TWO WHOLE SENTENCES rather than one with a conditional fragment spliced into its
               // middle - which is not a quoted literal and could never have matched a catalog entry.
+              // And each says what to change (the 2026-12-09 UX audit): a folder of files of types not
+              // ticked read "No supported files", with nothing pointing at the file types beside it.
               effectiveRecursive
-                ? t('No supported files found.')
-                : t('No supported files directly in this folder.')
+                ? t('No files of the chosen types here. Choose more file types, or another folder.')
+                : t('No files of the chosen types directly in this folder. Choose more file types, or another folder.')
             )}
           </InlineNotice>
         ),
@@ -257,6 +258,7 @@ export function LocalFolderModal({ suggestedName, initialPath, resolvingDrop, dr
           // The type's mark before the title, as on the source's card once it exists.
           icon={<SourceTypeMark type="files" size={20} className="text-brand-legible" />}
           title={title}
+          subtitle={t('Let the assistant read and search a folder on this computer.')}
         />
 
         {/* Two columns from `md` - the folder on the left, the file-type picker on the right. The
@@ -266,7 +268,7 @@ export function LocalFolderModal({ suggestedName, initialPath, resolvingDrop, dr
         <FormColumns from="md" density="columns">
           <FormStack className="min-w-0">
           <DialogDescription>
-            {t('Files stay where they are. Nothing is copied or sent.')}
+            {t('Files stay in place. Nothing is copied or sent.')}
           </DialogDescription>
 
           {/* Browse sits to the RIGHT of the path field, on the same row: it is the shortcut for
@@ -299,10 +301,10 @@ export function LocalFolderModal({ suggestedName, initialPath, resolvingDrop, dr
           <Presence show={!!dropProblem && path === ''}>
             <InlineNotice tone="warning" icon={AlertTriangle}>
               {dropProblem === 'not-a-folder'
-                ? t('Drop a folder, not files. Or choose one with Browse.')
+                ? t('Drop a folder, not files, or choose a folder with Browse.')
                 : suggestedName
-                  ? t('Could not find "{name}" on this machine. Choose it with Browse, or paste its path.', { name: suggestedName })
-                  : t('Could not find that folder on this machine. Choose it with Browse, or paste its path.')}
+                  ? t("Could not find \"{name}\" on this machine; choose the folder with Browse or paste the folder's path.", { name: suggestedName })
+                  : t("Could not find the folder on this machine; choose the folder with Browse or paste the folder's path.")}
             </InlineNotice>
           </Presence>
 
@@ -312,7 +314,9 @@ export function LocalFolderModal({ suggestedName, initialPath, resolvingDrop, dr
 
           <SubfoldersSwitch checked={effectiveRecursive} onChange={setRecursive} disabled={saving} />
 
-          <Presence show={!!error}>
+          {/* Not beside the folder check's own "no": a path pasted and submitted before the check came
+              back was refused by the server too, and the same fact stood on the dialog twice. */}
+          <Presence show={!!error && !unusable && inspection?.exists !== false}>
             <InlineNotice tone="danger" size="md" icon={AlertTriangle}>{error}</InlineNotice>
           </Presence>
           </FormStack>

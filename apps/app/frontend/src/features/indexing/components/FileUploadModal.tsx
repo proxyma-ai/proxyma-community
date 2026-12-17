@@ -195,7 +195,7 @@ export function FileUploadModal({ initialFiles, initialFolder, onClose }: Props)
       await filesApi.ensureFolder(name)
     } catch (e: unknown) {
       // The server's sentence when it gave one - never axios's "Request failed with status code".
-      setError(t('Failed to register folder: {reason}', { reason: apiErrorText(e) ?? t('Unknown error') }))
+      setError(t('Could not register folder: {reason}', { reason: apiErrorText(e) ?? t('Unknown error') }))
       setFolderConfirmed(false)
     }
   }
@@ -627,13 +627,14 @@ export function FileUploadModal({ initialFiles, initialFolder, onClose }: Props)
       onClose={handleClose}
       closable={canClose}
       dirty={dirty}
-      size="xl"
+      size="lg"
       ariaLabel={title}
     >
         <DialogHeader
           // The type's mark before the title, as on the source's card once it exists.
           icon={<SourceTypeMark type="files" size={20} className="text-brand-legible" />}
           title={title}
+          subtitle={isSharedDuplicates ? t('Some of these files are already indexed.') : isDuplicates ? t('Some of these files are already in this folder.') : t('Add files for the assistant to read and search.')}
         />
 
         <DialogBody>
@@ -650,7 +651,7 @@ export function FileUploadModal({ initialFiles, initialFolder, onClose }: Props)
                 status={foldersStatus}
                 labels={{
                   loading: t('Loading...'),
-                  failed: t('Failed to load'),
+                  failed: t('Could not load folders'),
                   empty: t('No folders yet'),
                   create: name => t('Create "{name}"', { name }),
                 }}
@@ -705,7 +706,7 @@ export function FileUploadModal({ initialFiles, initialFolder, onClose }: Props)
                       statusMark={<StatusMark state="warning" size={14} />}
                       title={<Tooltip label={d.path} fullWidth><span className="block truncate">{d.path}</span></Tooltip>}
                       meta={[d.ownedByRequester
-                        ? t('Already in your connector "{name}"', { name: d.matchedConnectorName })
+                        ? t('Already in your source "{name}"', { name: d.matchedConnectorName })
                         : t('Shared by another user in "{name}"', { name: d.matchedConnectorName })]}
                       trailing={
                         <SegmentedControl<'skip' | 'upload' | ''>
@@ -730,7 +731,7 @@ export function FileUploadModal({ initialFiles, initialFolder, onClose }: Props)
               <div className="space-y-3 animate-fade-in">
                 <InlineNotice tone="warning" size="md" icon={TriangleAlert}>
                   <Rich
-                    text={t('These files already exist in {folder}. Skip or overwrite each one.')}
+                    text={t('These files already exist in {folder}. Skip or overwrite each file.')}
                     parts={{ folder: <span className="font-medium">{folderName}</span> }}
                   />
                 </InlineNotice>
@@ -769,7 +770,7 @@ export function FileUploadModal({ initialFiles, initialFolder, onClose }: Props)
               <DialogNotice
                 icon={CheckCircle2}
                 tone="brand"
-                title={t('All files uploaded successfully')}
+                title={t('All files uploaded')}
                 detail={(
                   <Rich
                     text={skippedCount > 0
@@ -928,7 +929,7 @@ export function FileUploadModal({ initialFiles, initialFolder, onClose }: Props)
           <DialogFooter wrap>
             <Button variant="secondary" onClick={handleClose}>{t('Continue without the failed files')}</Button>
             <Button onClick={handleRetry}>
-              {t('Try again ({count})', { count: retryCount })}
+              {t('Retry ({count})', { count: retryCount })}
             </Button>
             <Button variant="danger-quiet" className="ml-2" onClick={() => setConfirmingCancel(true)}>{t('Cancel upload')}</Button>
           </DialogFooter>
@@ -938,7 +939,7 @@ export function FileUploadModal({ initialFiles, initialFolder, onClose }: Props)
             title={t('Cancel this upload?')}
             description={t('Uploaded files are removed and nothing is indexed.')}
             confirmLabel={t('Cancel upload')}
-            cancelLabel={t('Keep them')}
+            cancelLabel={t('Continue upload')}
             onConfirm={() => { setConfirmingCancel(false); void handleCancelUpload() }}
             onCancel={() => setConfirmingCancel(false)}
           />

@@ -384,7 +384,7 @@ final class ImapSession implements ConnectorSession {
         try {
             Folder f = fetchFolder(id.folder());
             if (((UIDFolder) f).getUIDValidity() != id.validity()) {
-                throw new ItemGoneException("The folder " + id.folder() + " was rebuilt on the server, so its old messages are gone.");
+                throw new ItemGoneException("The folder " + id.folder() + " was rebuilt on the server, so the folder's old messages are gone.");
             }
             Message m = ((UIDFolder) f).getMessageByUID(id.uid());
             if (m == null || m.isExpunged()) throw new ItemGoneException("The message is no longer in " + id.folder() + ".");

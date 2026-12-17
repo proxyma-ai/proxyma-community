@@ -95,8 +95,8 @@ public final class SettingsSecrets {
                 SettingsSecrets.class.getClassLoader())) {
             for (Map.Entry<String, Class<?>> e : c.prefixes().entrySet()) {
                 if (m.putIfAbsent(e.getKey(), e.getValue()) != null) {
-                    throw new IllegalStateException("Settings prefix " + e.getKey() + " is already "
-                            + m.get(e.getKey()).getName() + "'s; " + c.getClass().getName() + " cannot take it");
+                    throw new IllegalStateException("Settings prefix " + e.getKey() + " already belongs to "
+                            + m.get(e.getKey()).getName() + "; " + c.getClass().getName() + " cannot take the prefix");
                 }
             }
         }

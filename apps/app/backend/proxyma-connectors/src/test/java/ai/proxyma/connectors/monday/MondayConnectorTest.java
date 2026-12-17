@@ -218,7 +218,7 @@ class MondayConnectorTest {
         try (ConnectorSession s = session(Map.of("boards", "11"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("monday.com is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("monday.com is limiting how often Proxyma can ask; the next sync will try again.");
         }
 
         api.reset();
@@ -235,7 +235,7 @@ class MondayConnectorTest {
     void accessProbe() {
         api.on("POST", GRAPHQL).json("{'data':{'boards':[{'id':'11','name':'Launch','state':'active','type':'board'}]}}");
         try (ConnectorSession s = session(Map.of("boards", "11, 13"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("monday.com has no board 13, or the connection cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("monday.com has no board 13, or the connection cannot see the board.");
         }
         try (ConnectorSession s = session(Map.of("boards", "11"))) {
             assertThat(s.verifyAccess()).isEqualTo(AccessCheck.verified());
@@ -243,7 +243,7 @@ class MondayConnectorTest {
         api.reset();
         api.on("POST", GRAPHQL).status(401).json("{'errors':[{'message':'Not Authenticated','extensions':{'code':'Unauthorized'}}]}");
         try (ConnectorSession s = session(Map.of())) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("monday.com did not accept the token. Replace it in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("monday.com did not accept the token; replace the token in Settings > Connections.");
         }
     }
 

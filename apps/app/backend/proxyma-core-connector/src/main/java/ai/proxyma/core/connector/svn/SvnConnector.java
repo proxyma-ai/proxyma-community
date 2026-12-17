@@ -680,7 +680,7 @@ public class SvnConnector implements ConnectorPlugin {
             Thread.currentThread().interrupt();
             throw new IOException("svn command interrupted: " + subcommand, e);
         } catch (java.util.concurrent.TimeoutException e) {
-            throw new IOException("svn command timed out reading its output: " + subcommand, e);
+            throw new IOException("svn command timed out reading the command's output: " + subcommand, e);
         } finally {
             if (process.isAlive()) process.destroyForcibly();
         }
@@ -779,7 +779,7 @@ public class SvnConnector implements ConnectorPlugin {
             while (xml.hasNext()) {
                 int event = xml.next();
                 if (event == XMLStreamConstants.DTD) {
-                    throw new IOException("Could not read the svn listing: it carries a DOCTYPE");
+                    throw new IOException("Could not read the SVN listing: the listing carries a DOCTYPE");
                 }
                 if (event == XMLStreamConstants.START_ELEMENT) {
                     switch (xml.getLocalName()) {

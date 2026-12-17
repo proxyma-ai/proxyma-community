@@ -1,7 +1,9 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight } from 'lucide-react'
-import { FieldSkeleton, List, ListRowSkeleton, SectionHeading, usePhone, useRowAlign } from '@/components/ui/kit'
+import {
+  Caption, ExternalLink, Field, FieldSkeleton, List, ListRowSkeleton, SectionHeading, TEXT, cn, usePhone,
+} from '@/components/ui/kit'
 import { useSettings } from '../hooks/useSettings'
 import { pendingValue, type SettingChange } from '../utils/settingsSave'
 
@@ -97,11 +99,9 @@ export function SignpostSection({ title, caption, action, navigates = false }: {
   navigates?: boolean
 }) {
   const phone = usePhone()
-  // Its link centered on the name and the line under it, as every row of the Settings window stands (RowAlignProvider).
-  const words = useRowAlign() === 'words'
   if (phone && navigates) {
     return (
-      <section>
+      <section data-settings-section="">
         <SectionHeading flush caption={caption}>{title}</SectionHeading>
         <div className="mt-2 flex items-center justify-between gap-3 min-h-tap border-t border-line/60">
           {action}
@@ -111,9 +111,72 @@ export function SignpostSection({ title, caption, action, navigates = false }: {
     )
   }
   return (
-    <section>
-      <SectionHeading flush caption={caption} action={action} className={words ? 'items-center' : undefined}>{title}</SectionHeading>
+    // A settings section with nothing under its heading: it stands as close to its neighbours as a switch-only one does.
+    <section data-settings-section="">
+      <SectionHeading flush caption={caption} action={action}>{title}</SectionHeading>
     </section>
+  )
+}
+
+/**
+ * A SIGNPOST AS A ROW OF A GROUP (the add-ons' grammar, SettingRows): its title, what it points at as the title's
+ * tooltip, and the one action that goes there under it - "Open Logs", "Replay walkthrough". Where a signpost would be a
+ * heading over nothing, it is this row inside the group it belongs to.
+ *
+ * `navigates`: the action is a link to another place. ON A PHONE it is then a row of its own with a chevron at its end,
+ * as SignpostSection draws it.
+ */
+export function SignpostRow({ title, caption, action, navigates = false }: {
+  title: ReactNode
+  caption: ReactNode
+  action: ReactNode
+  navigates?: boolean
+}) {
+  const phone = usePhone()
+  return (
+    <Field label={title} hint={caption}>
+      {phone && navigates ? (
+        <div className="flex items-center justify-between gap-3 min-h-tap">
+          {action}
+          <ChevronRight size={16} className="shrink-0 text-ink-caption" aria-hidden="true" />
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{action}</div>
+      )}
+    </Field>
+  )
+}
+
+/** One link out of a LinkList: what it is for is the link's own tooltip; `note` is a fact that stays in sight. */
+export interface SettingsLink {
+  icon?: ComponentType<{ size?: number | string; className?: string }>
+  title: ReactNode
+  description?: string
+  note?: ReactNode
+  href: string
+}
+
+/**
+ * Links out to documents, one a line - the kit LinkRow's mark and link, with what each is for as the link's tooltip rather
+ * than a line under it (descriptions are tooltips, the add-ons' grammar). The title is the link; the row is not.
+ */
+export function LinkList({ links }: { links: SettingsLink[] }) {
+  return (
+    <ul className="space-y-2">
+      {links.map((l, i) => {
+        const Icon = l.icon
+        return (
+          <li key={i} className="flex items-start gap-3 min-w-0">
+            {Icon && <span className="flex h-5 shrink-0 items-center"><Icon size={16} className="text-ink-caption" aria-hidden="true" /></span>}
+            <div className="min-w-0">
+              <ExternalLink href={l.href} title={l.description} className={cn(TEXT.label, 'mouse:hover:text-brand-legible')}>{l.title}</ExternalLink>
+              {l.description && <span className="sr-only">{l.description}</span>}
+              {l.note && <Caption className="mt-0.5">{l.note}</Caption>}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

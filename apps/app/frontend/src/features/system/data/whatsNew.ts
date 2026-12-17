@@ -19,9 +19,28 @@ export interface WhatsNewEntry {
   summary: string
   /** Three or four at most. More than that is a changelog, and nobody reads a changelog in a modal. */
   highlights: string[]
+  /**
+   * What an Enterprise Server's people are shown instead, where a version's news is not theirs - an add-on that is on
+   * Desktop alone. Absent: the same for every edition.
+   */
+  server?: { summary: string; highlights: string[] }
 }
 
 export const WHATS_NEW: Record<string, WhatsNewEntry> = {
+  '0.43.0': {
+    summary: 'Karaoke video, an add-on for Desktop on Windows, in Settings > Add-ons, and tables you can arrange.',
+    highlights: [
+      'Karaoke video: make a karaoke video from a song and its lyrics, with optional notes.',
+      "In Logs and other tables, the arrow on a column's name sorts, filters, pins or hides the column.",
+    ],
+    server: {
+      summary: 'Tables you can arrange.',
+      highlights: [
+        "In Logs and other tables, the arrow on a column's name sorts, filters, pins or hides the column.",
+        'Proxyma remembers how you arranged each table.',
+      ],
+    },
+  },
   '0.19.0': {
     summary: 'Run conversations side by side, and choose how much the assistant may change.',
     highlights: [
@@ -77,10 +96,13 @@ export const WHATS_NEW: Record<string, WhatsNewEntry> = {
  * The entry for a version, or null when there is nothing worth interrupting somebody for.
  *
  * <p>Tolerates a `v` prefix and any build suffix, so `v0.4.0` and `0.4.0-rc1` both find `0.4.0`.
- * The running version comes from the backend and its exact shape has changed before.
+ * The running version comes from the backend and its exact shape has changed before. `server`: this is an Enterprise
+ * Server, whose people are shown its own words where the entry has them.
  */
-export function whatsNewFor(version: string): WhatsNewEntry | null {
+export function whatsNewFor(version: string, server: boolean): Pick<WhatsNewEntry, 'summary' | 'highlights'> | null {
   if (!version) return null
   const normalized = version.replace(/^v/, '').split('-')[0]
-  return WHATS_NEW[normalized] ?? null
+  const entry = WHATS_NEW[normalized]
+  if (!entry) return null
+  return (server && entry.server) || entry
 }

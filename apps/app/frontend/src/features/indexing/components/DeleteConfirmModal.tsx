@@ -26,10 +26,10 @@ const UPLOADED_CONSEQUENCES = [
   'The source and its items are deleted from the server',
   'Its search index is removed',
 ]
+// Two lines: the third, "Its search index is removed", said what the second had just said.
 const LOCAL_FOLDER_CONSEQUENCES = [
   'Your files on disk are not touched',
   'Proxyma stops indexing it and removes its index',
-  'Its search index is removed',
 ]
 
 interface Props {

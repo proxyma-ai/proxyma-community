@@ -9,17 +9,19 @@
  * ===================================================================================== */
 
 import type { ComponentType, HTMLAttributes, ReactNode } from 'react'
-import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, isValidElement, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertTriangle, ArrowLeft, Trash2 } from 'lucide-react'
 import { Button } from './Button'
 import { cn } from './cn'
 import { Input } from './Input'
 import { TEXT } from './typeScale'
+import { TitleTip, TitleTipText } from './Text'
 import { BACK_BUTTON, BACK_ICON_SIZE } from './iconButton'
 import { useExitGhost } from './motion'
 import { Presence } from './Presence'
 import { useModalLayer } from './useModalLayer'
+import { DIALOG_FILL_HEIGHT, DIALOG_MAX_HEIGHT, DIALOG_MIN_HEIGHT, DIALOG_WIDTH, type DialogSize } from './dialogLadder'
 
 /**
  * THE DIALOG, for every surface in four apps: the behaviour (`DialogShell`) and the parts inside
@@ -54,56 +56,29 @@ export const DIALOG_OVERLAY = 'fixed inset-0 z-dialog flex justify-center overfl
  * the full width, square at the bottom, and a centred dialog again from `sm`. `sheet` on the shell.
  */
 export const DIALOG_SHEET_OVERLAY = 'fixed inset-0 z-dialog flex justify-center overflow-y-auto overscroll-contain p-0 sm:p-4 short:p-2'
-const DIALOG_SHEET_PANEL = 'origin-bottom sm:origin-center mx-0 sm:mx-4 mt-auto mb-0 sm:my-auto rounded-b-none sm:rounded-lg max-h-[85dvh] sm:max-h-[70dvh] short:max-h-[calc(100dvh-1rem)] overflow-hidden'
+// Its height on a phone is proxyma-primitives.css's (`data-dialog-sheet`): at most 85% of the screen, or that exactly with
+// `fill`; from `sm` it is its step's, as every dialog's.
+const DIALOG_SHEET_PANEL = 'origin-bottom sm:origin-center mx-0 sm:mx-4 mt-auto mb-0 sm:my-auto rounded-b-none sm:rounded-lg overflow-hidden'
 
-export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'form' | 'wide' | 'full' | 'viewport'
-
-/**
- * How wide a dialog may grow. `sm` confirmations, `md` a short form or a notice, `lg` a form,
- * `xl` a detail or a list, `form` a two-column create/edit form (the provider and connection
- * dialogs disagreed at 5xl and 4xl), `wide` a three-column editor, `full` a viewer. Never a
- * `min-w-*`: the one minimum is the global, phone-safe one in proxyma-primitives.css.
- */
-export const DIALOG_WIDTH: Record<DialogSize, string> = {
-  sm: 'max-w-sm',
-  md: 'max-w-md',
-  lg: 'max-w-lg',
-  xl: 'max-w-3xl',
-  form: 'max-w-2xl lg:max-w-5xl',
-  wide: 'max-w-3xl lg:max-w-6xl',
-  full: 'max-w-3xl lg:max-w-7xl',
-  // A canvas viewer (the knowledge graph): the whole window but a margin, at every width.
-  viewport: 'max-w-none h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-3rem)]',
-}
+export type { DialogSize } from './dialogLadder'
+export { DIALOG_WIDTH, DIALOG_MIN_HEIGHT, DIALOG_MAX_HEIGHT, DIALOG_FILL_HEIGHT, DIALOG_LADDER, DIALOG_SIZES } from './dialogLadder'
 
 /**
- * A dialog that needs ROOM - one with a region that scrolls (`fill` or `cap`) - is as wide as the
- * WINDOW allows from `lg`, a margin round it, up to a width a line can still be read at (the
- * maintainer, 2026-10-30: such dialogs "should be aware of the app size, and utilize more space").
- * The narrow sizes keep their width: a list or a notice gains nothing from it.
- */
-const DIALOG_ROOMY: Partial<Record<DialogSize, string>> = {
-  form: 'max-w-2xl lg:max-w-[min(80rem,calc(100vw-4rem))]',
-  wide: 'max-w-3xl lg:max-w-[min(100rem,calc(100vw-4rem))]',
-  full: 'max-w-3xl lg:max-w-[min(100rem,calc(100vw-4rem))]',
-}
-
-/**
- * The panel itself. `fill` gives a dialog a fixed height - the window's, less a margin - so ONE
- * region inside it scrolls (a list, an editor) and the dialog does not change size as content
- * loads; with `cap` it is as tall as its content up to that. Either way a roomy size takes the
- * window's width too (DIALOG_ROOMY).
+ * The panel itself, at a step of THE DIALOG LADDER (dialogLadder.ts - six steps, sm to full, each a width, a floor and a
+ * ceiling; no dialog has a size of its own). `fill` gives a dialog its step's ceiling as a fixed height - or the window's
+ * less a margin - so ONE region inside it scrolls (a list, an editor) and the dialog does not change size as content loads;
+ * without it a dialog is as tall as its content between its floor and its ceiling, and then its body scrolls (DialogBody),
+ * never sideways. `cap` is kept for the callers that say it: every dialog is capped now.
  */
 export function dialogPanel(size: DialogSize, opts: { fill?: boolean; cap?: boolean; className?: string } = {}): string {
-  const roomy = (opts.fill || opts.cap) && DIALOG_ROOMY[size]
   return cn(
-    'relative surface-float border rounded-lg shadow-float w-full mx-4 animate-slide-up flex flex-col',
-    roomy || DIALOG_WIDTH[size],
-    // Clipped as a capped one is: nothing inside may stretch the overlay behind it and scroll the page.
-    opts.fill && 'h-[calc(100dvh-3rem)] short:h-[calc(100dvh-1rem)] overflow-hidden',
-    // CAPPED, not fixed: the dialog is as tall as its content up to the window's height, and then its
-    // one `DialogBody scroll` region scrolls. Five dialogs typed this cap with five values.
-    opts.cap && !opts.fill && 'max-h-[calc(100dvh-3rem)] short:max-h-[calc(100dvh-1rem)] overflow-hidden',
+    'relative surface-float float-dialog border rounded-lg shadow-float w-full mx-4 animate-slide-up flex flex-col overflow-hidden',
+    DIALOG_WIDTH[size],
+    // Clipped: nothing inside may stretch the overlay behind it and scroll the page.
+    opts.fill
+      ? DIALOG_FILL_HEIGHT[size] + ' short:h-[calc(100dvh-1rem)]'
+      // CAPPED, EVERY ONE (the maintainer, 2026-12-07: "Never let a modal go outside the viewport").
+      : DIALOG_MAX_HEIGHT[size] + ' short:max-h-[calc(100dvh-1rem)] ' + DIALOG_MIN_HEIGHT[size] + ' short:min-h-0',
     opts.className,
   )
 }
@@ -238,6 +213,7 @@ export function DialogShell({
         // A page on a phone (proxyma-primitives.css): the whole screen, header and footer pinned.
         data-dialog-page={page ? '' : undefined}
         data-dialog-fixed={page && (fill || cap) ? '' : undefined}
+        data-dialog-sheet={sheet ? (fill ? 'fill' : '') : undefined}
         data-motion-panel=""
         tabIndex={-1}
         role={role}
@@ -250,9 +226,9 @@ export function DialogShell({
           {/* A page with no DialogHeader of its own (Settings, a panel of the caller's) gets a bar for its back arrow,
               named by the dialog's label. */}
           {page && !hasHeader && back && (
-            <div data-dialog-head="" className="sm:hidden flex items-center gap-3 px-4 py-2 border-b border-line/45 shrink-0">
+            <div data-dialog-head="" className="sm:hidden flex items-center gap-3 px-4 py-2 border-b border-line shrink-0">
               {back}
-              {ariaLabel && <span className={cn(TEXT.title, 'truncate')}>{ariaLabel}</span>}
+              {ariaLabel && <span className={cn(TEXT.heading, 'truncate')}>{ariaLabel}</span>}
             </div>
           )}
           {typeof children === 'function' ? children(requestClose) : children}
@@ -296,7 +272,7 @@ export function useDialogPage(): { back: ReactNode; register: (has: boolean) => 
 
 /** A dialog's name - the type scale's title, 16/24 600. One size for every dialog in four apps. */
 export function DialogTitle({ children, id, className }: { children: ReactNode; id?: string; className?: string }) {
-  return <h2 id={id} className={cn(TEXT.title, className)}>{children}</h2>
+  return <h2 id={id} className={cn(TEXT.heading, className)}>{children}</h2>
 }
 
 /**
@@ -312,10 +288,13 @@ export function DialogDescription({ children, tone = 'body', className }: { chil
  * right (a "more" menu, a status badge). Every dialog has one - three styles (in-body titles,
  * divided bands, header rows) collapsed into this.
  */
-export function DialogHeader({ title, icon, subtitle, actions, titleId, wrapTitle, className }: {
+export function DialogHeader({ title, icon, subtitle, tooltip, actions, titleId, wrapTitle, className }: {
   title: ReactNode
   icon?: ReactNode
-  subtitle?: ReactNode
+  /** What the dialog is for, in a short sentence. REQUIRED (the maintainer, 2026-12-06: "Every section title ... must have a short, concise subtitle" - required, as the glass kit's Section is). */
+  subtitle: ReactNode
+  /** The detail the one-line subtitle leaves out, on hovering the title (TitleTip, 2026-12-13). */
+  tooltip?: ReactNode
   actions?: ReactNode
   titleId?: string
   /** Let a long title wrap rather than end in an ellipsis - a question asked as the title. */
@@ -331,7 +310,7 @@ export function DialogHeader({ title, icon, subtitle, actions, titleId, wrapTitl
     return () => register(false)
   }, [register])
   return (
-    <div data-dialog-head="" className={cn('flex items-start gap-3 px-4 sm:px-6 py-4 short:py-2 border-b border-line/45 shrink-0', className)}>
+    <div data-dialog-head="" className={cn('flex items-start gap-3 px-4 sm:px-6 py-4 short:py-2 border-b border-line shrink-0', className)}>
       {/* On the title's line, as the icon beside it is (`h-7`, centered): centered on a title with two lines of details
           under it, the arrow stood between the lines and out of step with the icon (2026-11-17: "Not balance back button").
           The 44px button overflows the line evenly; the row keeps its height. The line is the TITLE's own (`1lh` at its size):
@@ -339,8 +318,11 @@ export function DialogHeader({ title, icon, subtitle, actions, titleId, wrapTitl
       {page?.back && <div className={cn(TEXT.title, 'sm:hidden h-[1lh] shrink-0 flex items-center')}>{page.back}</div>}
       {icon && <div className="shrink-0 h-7 flex items-center [&>svg]:w-5 [&>svg]:h-5">{icon}</div>}
       <div className="flex-1 min-w-0">
-        <DialogTitle id={titleId} className={wrapTitle ? 'break-words' : 'truncate'}>{title}</DialogTitle>
-        {subtitle && <div className={cn(TEXT.caption, 'mt-0.5 text-pretty')}>{subtitle}</div>}
+        {/* WHAT THE DIALOG IS FOR, IN SIGHT UNDER ITS TITLE (the maintainer, 2026-12-12: every heading "always has a subtitle"
+            in place of a line; it was the title's tooltip from 2026-12-11). */}
+        <DialogTitle id={titleId} className={wrapTitle ? 'break-words' : 'truncate'}><TitleTip tip={tooltip} truncate={!wrapTitle}>{title}</TitleTip></DialogTitle>
+        {subtitle && <p className={cn(TEXT.caption, 'mt-1 max-w-[60ch]')}>{subtitle}</p>}
+        <TitleTipText tip={tooltip} />
       </div>
       {actions && <div className="shrink-0 min-h-7 flex items-center gap-2">{actions}</div>}
     </div>
@@ -364,8 +346,14 @@ export function DialogBody({ children, scroll, centered, flush, className }: {
       data-dialog-body=""
       className={cn(
         !flush && (centered ? 'px-4 sm:px-6 py-6' : 'px-4 sm:px-6 py-6 short:py-3'),
-        centered && 'flex flex-col items-center text-center',
-        scroll && 'flex-1 min-h-0 overflow-y-auto',
+        // Centered both ways: the dialogs' minimum height (16rem) gives a short confirmation room to spare, which stood as
+        // an empty band under its words (the UI review, 2026-12-06); now it falls evenly above and below them.
+        centered && 'flex flex-col items-center justify-center text-center',
+        // Every body scrolls what is past the window's height (dialogPanel caps every dialog); `scroll` also takes the
+        // room a fixed-height dialog has. NEVER SIDEWAYS (2026-12-11: "Never scroll horizontally"): a y scroll alone makes
+        // the x one auto too, so it is clipped by name; what is too wide wraps or scrolls in its own box.
+        'min-h-0 overflow-y-auto overflow-x-hidden',
+        scroll && 'flex-1',
         className,
       )}
     >
@@ -375,7 +363,7 @@ export function DialogBody({ children, scroll, centered, flush, className }: {
 }
 
 /**
- * The action row: Cancel then the primary action, pushed right, `gap-3`. `start` holds a status
+ * The action row: Cancel then the primary action, pushed right, `gap-2`. `start` holds a status
  * line or a secondary link at the left (a "Saved." note, a "Leave feedback" link). A destructive
  * text action goes LAST on the right with `ml-2`, by the Settings rule. `wrap` lets a row of three
  * or four actions break onto a second line on a phone instead of overflowing it.
@@ -383,7 +371,7 @@ export function DialogBody({ children, scroll, centered, flush, className }: {
 export function DialogFooter({ children, start, wrap, className }: { children: ReactNode; start?: ReactNode; wrap?: boolean; className?: string }) {
   return (
     // Fades in: a dialog that moves through steps swaps its footer, and the new one should arrive.
-    <div data-dialog-foot="" className={cn('flex items-center justify-end gap-3 px-4 sm:px-6 py-4 short:py-2 border-t border-line/45 shrink-0 animate-fade-in', wrap && 'flex-wrap gap-y-2', className)}>
+    <div data-dialog-foot="" className={cn('flex items-center justify-end gap-2 px-4 sm:px-6 py-3.5 short:py-2 border-t border-line shrink-0 animate-fade-in', wrap && 'flex-wrap gap-y-2', className)}>
       {/* A status line comes and goes by fading (Presence), keeping its place at the left. */}
       <Presence show={!!start} collapse={false} className="mr-auto min-w-0">
         <div className="min-w-0 flex items-center gap-3 text-xs">{start}</div>
@@ -421,12 +409,21 @@ export function DialogNotice({ children, title, detail, action, icon: Icon = Ale
   )
 }
 
+/** A consequence line that says what is kept, not lost. */
+function isKept(c: ReactNode | { kept: ReactNode }): c is { kept: ReactNode } {
+  return typeof c === 'object' && c !== null && !isValidElement(c) && !Array.isArray(c) && 'kept' in c
+}
+
 export interface ConfirmDialogProps {
   title: ReactNode
   /** What will happen, in a sentence. */
   description?: ReactNode
-  /** What will be lost, one item a line, in the tone's ink. */
-  consequences?: ReactNode[]
+  /**
+   * What will be lost, one item a line, its bullet in the tone's ink. A line that says what is KEPT ("your files on disk are
+   * not touched") is `{ kept: ... }`, drawn with a neutral bullet: a red bullet on a reassurance read as one more loss (the UI
+   * review, 2026-12-06).
+   */
+  consequences?: (ReactNode | { kept: ReactNode })[]
   confirmLabel: string
   cancelLabel: string
   /** Shown on the confirm button while `pending`. */
@@ -481,15 +478,18 @@ export function ConfirmDialog({
       <DialogBody centered>
         <Icon size={32} className={cn('mb-4', tone === 'danger' ? 'text-danger' : 'text-warning')} aria-hidden="true" />
         <DialogTitle id={titleId}>{title}</DialogTitle>
-        {(description || subject !== undefined) && <DialogDescription className="mt-2">{description}{subject !== undefined && <> <strong className="font-semibold text-ink-primary break-words">{subject}</strong></>}</DialogDescription>}
+        {(description || subject !== undefined) && <DialogDescription className="mt-1">{description}{subject !== undefined && <> <strong className="font-semibold text-ink-primary break-words">{subject}</strong></>}</DialogDescription>}
         {consequences && consequences.length > 0 && (
           <ul className="mt-3 space-y-2 text-left self-stretch">
-            {consequences.map((c, i) => (
-              <li key={i} className="flex items-start gap-2 text-xs text-ink-secondary">
-                <span className={cn('mt-1.5 w-1.5 h-1.5 rounded-full shrink-0', tone === 'danger' ? 'bg-danger' : 'bg-warning')} aria-hidden="true" />
-                <span>{c}</span>
-              </li>
-            ))}
+            {consequences.map((c, i) => {
+              const kept = isKept(c)
+              return (
+                <li key={i} className="flex items-start gap-2 text-xs text-ink-secondary">
+                  <span className={cn('mt-1.5 w-1.5 h-1.5 rounded-full shrink-0', kept ? 'bg-ink-disabled' : tone === 'danger' ? 'bg-danger' : 'bg-warning')} aria-hidden="true" />
+                  <span>{kept ? c.kept : c as ReactNode}</span>
+                </li>
+              )
+            })}
           </ul>
         )}
         {typedConfirmation && (

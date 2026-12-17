@@ -20,8 +20,8 @@ import { TEXT } from './typeScale'
  * at half the table's width.
  */
 export const PROSE_CHAT = {
-  h1: cn(TEXT.title, 'mt-4 mb-2'),
-  h2: cn(TEXT.section, 'mt-3 mb-2'),
+  h1: cn(TEXT.section, 'mt-4 mb-2'),
+  h2: cn(TEXT.title, 'mt-3 mb-2'),
   h3: 'text-base font-semibold text-ink-primary mt-2 mb-1',
   p: 'my-1 text-base',
   /** A list; nested lists sit tight under their item (`depth > 0`). */
@@ -30,7 +30,8 @@ export const PROSE_CHAT = {
     'list-outside pl-6 space-y-1 text-base',
     depth === 0 ? 'my-2' : 'mt-1',
   ),
-  quote: 'border-l-2 border-line pl-3 my-2 text-ink-caption text-base',
+  // A neutral well, never a bar down its left edge (the house rule: no strip on one edge of a block).
+  quote: 'rounded-md bg-surface-alt px-3 py-2 my-2 text-ink-caption text-base',
   hr: 'border-line/40 my-3',
   /** A link in running text: the paragraph's own weight, brand ink, underlined under a mouse only. */
   link: 'text-brand-legible underline-offset-[3px] mouse:hover:underline focus-ring rounded-sm',

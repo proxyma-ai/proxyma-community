@@ -43,8 +43,7 @@ public class LocalDiskStorageService implements StorageService {
         // first and then fail the row's insert, leaving a file nothing tracked or counted.
         if (dest.toString().length() > ai.proxyma.core.registry.files.upload.model.FileMetadata.STORAGE_PATH_MAX
                 || baseName.length() > ai.proxyma.core.registry.files.upload.model.FileMetadata.NAME_MAX) {
-            throw new IllegalArgumentException("The path of " + baseName + " is too long to store - "
-                    + "upload it from a folder with a shorter name or fewer levels.");
+            throw new IllegalArgumentException("The path of " + baseName + " is too long to store; upload the file from a folder with a shorter name or fewer levels.");
         }
         try {
             Files.createDirectories(dir);

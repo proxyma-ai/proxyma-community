@@ -246,7 +246,8 @@ begin
         'Do you also want to delete your Proxyma data and settings?'
         + #13#10#13#10 + '  ' + DataDir
         + #13#10#13#10
-        + 'This includes all indexed documents, preferences, and logs.'
+        + 'This includes the songs and recordings of Karaoke video and Flute studio,'
+        + #13#10 + 'all indexed documents, preferences, and logs.'
         + #13#10 + 'This action cannot be undone.',
         mbConfirmation,
         MB_YESNO or MB_DEFBUTTON2);

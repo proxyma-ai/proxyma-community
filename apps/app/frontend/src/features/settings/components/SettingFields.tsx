@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Field, SecretInput, cn } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { Field, SecretInput, cn, CONTROL_WIDTH } from '@/components/ui/kit'
+import { EditableText } from '@/components/ui/kit'
 import { useTranslation } from '@/i18n'
 import { useSettingsSaver } from '../pages/shared'
 import { useSettings } from '../hooks/useSettings'
@@ -43,21 +43,28 @@ export function useNumberCheck(rule: NumberRule | undefined) {
  * `onCommit` saves (useSaveSetting, whose promise the text shows settling and a refusal reverts) or,
  * inside a group, records the edit (useSettingGroup's `set`).
  */
-export function SettingText({ label, hint, value, onCommit, placeholder, number, multiline, maxLength }: {
+export function SettingText({ label, hint, value, onCommit, placeholder, number, multiline, maxLength, wide }: {
   label: string
-  hint?: ReactNode
+  /** Its one-line caption - every field has one (the maintainer, 2026-12-09). */
+  hint: ReactNode
   value: string
   onCommit: (text: string) => void | Promise<unknown>
   placeholder?: string
   number?: NumberRule
   multiline?: boolean
   maxLength?: number
+  /**
+   * A long value - an address, a list of hosts, a prompt - takes the column's whole width. Anything else - a number, a
+   * short code - is the one control length, CONTROL_WIDTH (2026-12-09: "Some dropdowns are too wide").
+   */
+  wide?: boolean
 }) {
   const { t } = useTranslation()
   const { readOnly } = useSettingsSaver()
   const check = useNumberCheck(number)
   return (
     <Field label={label} hint={hint}>
+      <div className={wide || multiline ? undefined : CONTROL_WIDTH}>
       <EditableText
         value={value}
         onCommit={text => onCommit(number ? normalizedNumber(text) : text)}
@@ -74,6 +81,7 @@ export function SettingText({ label, hint, value, onCommit, placeholder, number,
         // rest and in its editor; figures in the readout face.
         className={cn('text-sm text-ink-primary', number && 'data-readout')}
       />
+      </div>
     </Field>
   )
 }
@@ -88,7 +96,8 @@ export function SettingSecret({ prefix, field, label, hint, placeholder, autoFoc
   prefix: string
   field: string
   label: string
-  hint?: ReactNode
+  /** Its one-line caption - every field has one (2026-12-09). A key is a long value: the column's whole width. */
+  hint: ReactNode
   placeholder?: string
   autoFocus?: boolean
 }) {

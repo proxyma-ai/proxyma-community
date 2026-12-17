@@ -159,7 +159,7 @@ public final class CredentialEncryption {
         String file = blankToNull(environment.apply(KEY_FILE_VARIABLE));
         if (text != null && file != null) {
             throw new IllegalStateException("Both " + KEY_VARIABLE + " and " + KEY_FILE_VARIABLE
-                    + " are set. Set one of them.");
+                    + " are set; set only one of the two variables.");
         }
         if (text != null) return decodeKey(text, KEY_VARIABLE);
         if (file == null) return null;
@@ -197,10 +197,9 @@ public final class CredentialEncryption {
             stored = null;
         }
         if (stored != null && stored.length == 32 && !MessageDigest.isEqual(stored, injected)) {
-            throw new IllegalStateException("The credential key given in " + KEY_VARIABLE + " / " + KEY_FILE_VARIABLE
-                    + " is not the key already stored in " + dataDir + ". Starting with it would leave every saved "
-                    + "credential unreadable. Give the stored key instead (the base64 of the .secret file), or remove "
-                    + "the stored key if nothing was ever saved under it.");
+            throw new IllegalStateException("Cannot start with the credential key given in " + KEY_VARIABLE + " / " + KEY_FILE_VARIABLE
+                    + ": the key differs from the key stored in " + dataDir + ", and every saved credential would become unreadable; give the stored key (the base64 of the "
+                            + ".secret file), or remove the stored key if no credential was ever saved under the stored key.");
         }
         return injected;
     }

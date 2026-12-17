@@ -14,16 +14,19 @@ export interface FilterRowItem {
   active?: boolean
 }
 
+/** The list's actions beside its filters, at the row's right end: from the width its rows have theirs at their right end. */
+const BESIDE = '[@container(min-width:40rem)]:basis-auto [@container(min-width:40rem)]:ml-auto'
+
 /** The space between two chips: `gap-2`. */
 const GAP = 8
 
 /** A chip's own button, for the More chip: the `Select look="chip"` trigger's recipe. */
 function chipClass(active: boolean, open: boolean): string {
   return cn(
-    'inline-flex max-w-full items-center gap-1.5 h-9 touch:h-tap pl-3 pr-2 rounded-md border bg-field text-sm font-ui whitespace-nowrap',
+    'inline-flex max-w-full items-center gap-1.5 h-7 touch:h-tap pl-2.5 pr-2 rounded-md border bg-surface text-sm font-ui whitespace-nowrap',
     'outline-none focus-ring transition-colors duration-fast ease-out',
     active ? 'border-brand-solid/60 text-brand-legible font-medium'
-      : 'border-line text-ink-secondary mouse:hover:border-ink-disabled mouse:hover:text-ink-primary',
+      : 'border-edge text-ink-secondary mouse:hover:border-ink-caption/60 mouse:hover:text-ink-primary',
     open && 'border-brand-solid',
   )
 }
@@ -47,7 +50,7 @@ function MoreChip({ label, hiddenActive, open }: { label: string; hiddenActive: 
  * one's width whether it is shown or not, and laid out again as the line or a chip's words change. `end` - Clear
  * filters - stands after the line.
  */
-export function FilterRow({ items, label, moreLabel, ariaLabel, end, className }: {
+export function FilterRow({ items, label, moreLabel, ariaLabel, end, actions, actionsUnder = false, className }: {
   items: readonly FilterRowItem[]
   /** The row's word ("Filter"); its glyph is the kit's. Absent: the chips alone. */
   label?: string
@@ -56,6 +59,15 @@ export function FilterRow({ items, label, moreLabel, ariaLabel, end, className }
   /** The chips' group name ("Filters"). */
   ariaLabel: string
   end?: ReactNode
+  /**
+   * WHAT ACTS ON THE WHOLE FILTERED LIST ("Approve all", "Deny all"), at the row's right end (the maintainer, 2026-12-14:
+   * "Move here" - they had a line of their own under the filters) - WHERE THE ROWS' OWN ACTIONS ARE: a list whose rows put
+   * theirs under their text, at the left, below 40rem of width has these under the filters, at the left, below the same width
+   * (2026-12-14: "The goal is to have balance layout in different screen widths"); a phone gives them the row's whole width.
+   */
+  actions?: ReactNode
+  /** The rows' actions are under their text at every width (a question's Send), and so are these under the filters. */
+  actionsUnder?: boolean
   className?: string
 }) {
   const lineRef = useRef<HTMLDivElement>(null)
@@ -89,8 +101,8 @@ export function FilterRow({ items, label, moreLabel, ariaLabel, end, className }
   const rest = items.slice(fit)
   const hiddenActive = rest.filter(i => i.active).length
 
-  return (
-    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+  const row = (
+    <div className={cn('flex flex-wrap items-center gap-2', actions ? 'gap-y-4 short:gap-y-3' : className)}>
       {label && (
         // Not on a phone (the mobile audit, 2026-11-16): a line of its own there for one word, and each chip carries the
         // glyph of what it filters.
@@ -98,7 +110,7 @@ export function FilterRow({ items, label, moreLabel, ariaLabel, end, className }
           <ListFilter size={14} aria-hidden="true" />{label}
         </span>
       )}
-      <div ref={lineRef} role="group" aria-label={ariaLabel} className="relative flex-1 min-w-0 flex flex-nowrap items-center gap-2">
+      <div ref={lineRef} role="group" aria-label={ariaLabel} className={cn('relative flex-1 min-w-0 flex flex-nowrap items-center gap-2', actions && 'basis-72')}>
         {shown.map(i => <div key={i.key} className="shrink-0 min-w-0">{i.node}</div>)}
         {rest.length > 0 && (
           <Popover
@@ -143,8 +155,15 @@ export function FilterRow({ items, label, moreLabel, ariaLabel, end, className }
         </div>
       </div>
       {end}
+      {actions && (
+        <div className={cn('basis-full flex justify-start [&:has(>div:empty)]:hidden', !actionsUnder && BESIDE)}>
+          <div className="w-full sm:w-auto shrink-0">{actions}</div>
+        </div>
+      )}
     </div>
   )
+  // Laid out by the row's own width, not the window's: a chat docked beside a list makes it narrow on a wide screen.
+  return actions ? <div className={cn('[container-type:inline-size]', className)}>{row}</div> : row
 }
 
 /** One choice of a `ChoiceFilter`: its words and, where the list counts it, how many it holds. */

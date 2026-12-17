@@ -60,7 +60,7 @@ public class BitbucketCloudConnectionPlugin implements ConnectionPlugin {
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) return ConnectionTestResult.failed("Bitbucket did not accept the credential.");
             if (e.status() == 403 && connection.authKind() == AuthKind.TOKEN) {
-                return ConnectionTestResult.ok("The token was accepted. Its repository is checked when you add it.");
+                return ConnectionTestResult.ok("The token was accepted; the repository is checked when you add the source.");
             }
             return ConnectionTestResult.failed(AtlassianApi.testFailure(e));
         } catch (ConnectorAuthException e) {

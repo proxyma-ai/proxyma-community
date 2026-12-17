@@ -6,6 +6,7 @@ import { useElapsedText } from '../hooks/useServerNow'
 import { failedToolLabel, isFailedResult, toolActivity } from '../utils/toolActivity'
 import { toolIcon } from '../utils/toolIcon'
 import { extractErrorSummary } from '../utils/toolErrors'
+import { declinedByPerson } from '../utils/declined'
 import { isWithheldCall } from '../utils/guardrailNotes'
 import type { ToolCallInfo, PendingApproval, PendingEnableRequest } from '../types/chat.types'
 import { useTranslation } from '@/i18n'
@@ -35,12 +36,17 @@ export function ToolCallRow({ tc, approval, enableRequest, conversationId, onOpe
   // server's whole sentence is still the result in the detail the words open, and the note under
   // the turn's answer says the same (guardrailNotes).
   const withheld = isWithheldCall(tc)
-  const failed = !withheld && tc.done && !!tc.result && isFailedResult(tc.result)
+  // The person's own "no" - a write denied, a question skipped - is their decision, not a failure:
+  // the quiet mark and what they chose, never the sentence written for the model in red (utils/declined.ts).
+  const declined = tc.done ? declinedByPerson(tc.result) : null
+  const failed = !withheld && !declined && tc.done && !!tc.result && isFailedResult(tc.result)
   // A failure keeps the tool's own name (or a passthrough's specific wording) and shows the error. toolActivity's finished wording is a
   // claim that the thing was done - "Created PROX-412" over a red cross is a contradiction, and
   // the half of it the eye reads first is the wrong half.
   const label = withheld
-    ? <><span className="font-semibold">{failedToolLabel(tc, t)}</span> {t('Held back by a guardrail')}</>
+    ? <><span className="font-semibold">{failedToolLabel(tc, t)}</span> {t('Blocked by a guardrail')}</>
+    : declined === 'skipped' ? t('Question skipped')
+    : declined === 'denied' ? t('{action} - denied by you', { action: failedToolLabel(tc, t) })
     : failed ? failedToolLabel(tc, t) : toolActivity(tc, t)
 
   // While an approval is being asked, the CARD is the row: it names the same action, so the row
@@ -63,7 +69,7 @@ export function ToolCallRow({ tc, approval, enableRequest, conversationId, onOpe
           in the detail the words open (the UI review, 2026-10-28). */}
       <KitToolCallRow
         icon={withheld ? ShieldCheck : toolIcon(tc.toolName)}
-        state={!tc.done ? 'running' : withheld ? 'stopped' : failed ? 'failed' : 'done'}
+        state={!tc.done ? 'running' : withheld || declined ? 'stopped' : failed ? 'failed' : 'done'}
         label={label}
         error={failed ? extractErrorSummary(tc.result!, t) : undefined}
         elapsed={elapsed}

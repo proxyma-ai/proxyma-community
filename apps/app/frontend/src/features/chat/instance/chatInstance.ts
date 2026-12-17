@@ -39,6 +39,14 @@ export interface ChatInstance {
    */
   manualCondense: { current: boolean }
   /**
+   * True from a send made on this page until its turn ends, fails or is stopped by the person. A turn
+   * that ends while it is still true and left nothing under the question is said to have brought no
+   * answer (useChat's `done`) - never a turn the page only joined, and never one the person stopped.
+   */
+  ownTurn: { current: boolean }
+  /** True from the person's Stop until the turn it stopped ends: the answer it cut short says so. */
+  stopAsked: { current: boolean }
+  /**
    * Set by a tool call: the next 'text' opens a new message (a new ReAct iteration) rather than
    * extending the open one. See useChat's 'tool-start'.
    */
@@ -73,6 +81,8 @@ export function createChatInstance(key: string, options: ChatInstanceOptions = {
     stream: newChatStream(),
     textAcc: { current: '' },
     manualCondense: { current: false },
+    ownTurn: { current: false },
+    stopAsked: { current: false },
     newSegmentPending: { current: false },
     reload: { current: null },
     resume: { current: null },

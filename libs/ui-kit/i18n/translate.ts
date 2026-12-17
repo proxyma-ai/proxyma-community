@@ -63,7 +63,7 @@ export function translate(
   params?: TranslateParams,
 ): string {
   const raw = catalogs[locale]?.[source] ?? withoutContext(source);
-  return interpolate(selectPluralForm(raw, params), params);
+  return interpolate(selectPluralForm(raw, params), params, locale);
 }
 
 /** The English a source string shows: everything before its context, if it carries one. */
@@ -92,11 +92,26 @@ function selectPluralForm(raw: string, params?: TranslateParams): string {
  *
  * An UNKNOWN placeholder is left standing rather than blanked. `{count}` visible in the interface
  * is a bug someone reports; a silently empty gap in a sentence is one that nobody does.
+ *
+ * A NUMERIC `count` is printed in the reader's digits (the UI review, 2026-12-06): the plural is chosen
+ * from the number and the same number was printed raw, so "{count} searches" read "6120 searches"
+ * beside "1,284" set by `toLocaleString` in the same row. Only `count`, the one name that is always a
+ * quantity; any other number is printed as given.
  */
-function interpolate(text: string, params?: TranslateParams): string {
+function interpolate(text: string, params: TranslateParams | undefined, locale: Locale): string {
   if (!params) return text;
   return text.replace(INTERPOLATION, (whole, name: string) => {
     const value = params[name];
-    return value === undefined ? whole : String(value);
+    if (value === undefined) return whole;
+    return name === 'count' && typeof value === 'number' ? formatCount(value, locale) : String(value);
   });
+}
+
+/** A count in the locale's own digit grouping; the plain number where the runtime cannot format it. */
+function formatCount(value: number, locale: Locale): string {
+  try {
+    return new Intl.NumberFormat(locale).format(value);
+  } catch {
+    return String(value);
+  }
 }

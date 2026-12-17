@@ -73,3 +73,18 @@ export function jsonFields(json: string | undefined): JsonField[] | null {
   }
   return fieldsOf(safe as Record<string, unknown>, 0)
 }
+
+/**
+ * One line of the fields as a FLAT TABLE (the maintainer, 2026-12-13: "Don't use card/box for input/output content. Use
+ * headings or table."): a group's label is a sub-heading over its fields, a value is its label beside it, and each line
+ * keeps its depth, which the table draws as indentation - a list's items numbered under its name.
+ */
+export type FieldRow =
+  | { kind: 'heading'; label: string; depth: number }
+  | { kind: 'value'; label: string; value: string; block: boolean; depth: number }
+
+export function fieldRows(fields: JsonField[], depth = 0): FieldRow[] {
+  return fields.flatMap((field): FieldRow[] => field.kind === 'value'
+    ? [{ kind: 'value', label: field.label, value: field.value, block: field.block, depth }]
+    : [{ kind: 'heading', label: field.label, depth }, ...fieldRows(field.fields, depth + 1)])
+}

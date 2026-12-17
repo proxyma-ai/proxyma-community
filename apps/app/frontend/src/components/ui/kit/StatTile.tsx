@@ -57,8 +57,9 @@ export function StatTile({ label, value, sub, icon: Icon, loading, selected, onS
   )
   const cls = cn(
     'block min-w-0 text-left',
-    // The kit card (cardClass) at the tile's padding; a chosen tile is its highlighted border.
-    size === 'md' && cardClass({ padding: 'none', highlighted: !!selected, className: 'px-4 py-3' }),
+    // No box (2026-12-09): the figure on its heading's edge. One that can be chosen gets its room outside that edge, so
+    // its neutral fill - chosen, or under the pointer - does not move the figure.
+    size === 'md' && cardClass({ padding: 'none', highlighted: !!selected, className: onSelect ? '-mx-3 px-3 py-2' : undefined }),
     onSelect && 'focus-border cursor-pointer transition-colors w-full flex flex-col justify-start',
     className,
   )
@@ -81,18 +82,20 @@ export function StatTile({ label, value, sub, icon: Icon, loading, selected, onS
  */
 export function StatGrid({ children, columns = 4, className }: { children: ReactNode; columns?: 2 | 3 | 4 | 5 | 6; className?: string }) {
   return (
-    <div className="[container-type:inline-size]">
+    // `w-full`: a size container takes no width from its tiles, so in a flex row (a page's toolbar, the gallery's
+    // specimens) it shrank to nothing and every tile stood one word wide with its figure cut away.
+    <div className="w-full min-w-0 [container-type:inline-size]">
       <div className={cn(
-        'grid grid-cols-1 [@container(min-width:18rem)]:grid-cols-2 gap-3',
-        columns === 2 && '[@container(min-width:18rem)]:[&>:last-child:nth-child(odd)]:col-span-2',
-        columns === 3 && '[@container(min-width:30rem)]:grid-cols-3',
-        columns === 3 && '[@container_(18rem<=width<30rem)]:[&>:last-child:nth-child(odd)]:col-span-2 [@container(min-width:30rem)]:[&>:last-child:nth-child(3n+1)]:col-span-3',
-        columns === 4 && '[@container(min-width:40rem)]:grid-cols-4',
-        columns === 4 && '[@container_(18rem<=width<40rem)]:[&>:last-child:nth-child(odd)]:col-span-2 [@container(min-width:40rem)]:[&>:last-child:nth-child(4n+1)]:col-span-4',
-        columns === 5 && '[@container(min-width:30rem)]:grid-cols-3 [@container(min-width:52rem)]:grid-cols-5',
-        columns === 5 && '[@container_(18rem<=width<30rem)]:[&>:last-child:nth-child(odd)]:col-span-2 [@container_(30rem<=width<52rem)]:[&>:last-child:nth-child(3n+1)]:col-span-3 [@container(min-width:52rem)]:[&>:last-child:nth-child(5n+1)]:col-span-5',
-        columns === 6 && '[@container(min-width:30rem)]:grid-cols-3 [@container(min-width:60rem)]:grid-cols-6',
-        columns === 6 && '[@container_(18rem<=width<30rem)]:[&>:last-child:nth-child(odd)]:col-span-2 [@container_(30rem<=width<60rem)]:[&>:last-child:nth-child(3n+1)]:col-span-3 [@container(min-width:60rem)]:[&>:last-child:nth-child(6n+1)]:col-span-6',
+        'grid grid-cols-1 cq-2xs:grid-cols-2 gap-3',
+        columns === 2 && 'cq-2xs:[&>:last-child:nth-child(odd)]:col-span-2',
+        columns === 3 && 'cq-xs:grid-cols-3',
+        columns === 3 && 'cq-2xs-xs:[&>:last-child:nth-child(odd)]:col-span-2 cq-xs:[&>:last-child:nth-child(3n+1)]:col-span-3',
+        columns === 4 && 'cq-md:grid-cols-4',
+        columns === 4 && 'cq-2xs-md:[&>:last-child:nth-child(odd)]:col-span-2 cq-md:[&>:last-child:nth-child(4n+1)]:col-span-4',
+        columns === 5 && 'cq-xs:grid-cols-3 cq-2xl:grid-cols-5',
+        columns === 5 && 'cq-2xs-xs:[&>:last-child:nth-child(odd)]:col-span-2 cq-xs-2xl:[&>:last-child:nth-child(3n+1)]:col-span-3 cq-2xl:[&>:last-child:nth-child(5n+1)]:col-span-5',
+        columns === 6 && 'cq-xs:grid-cols-3 cq-4xl:grid-cols-6',
+        columns === 6 && 'cq-2xs-xs:[&>:last-child:nth-child(odd)]:col-span-2 cq-xs-4xl:[&>:last-child:nth-child(3n+1)]:col-span-3 cq-4xl:[&>:last-child:nth-child(6n+1)]:col-span-6',
         className,
       )}>
         {children}
@@ -130,7 +133,7 @@ export function FilterTiles<K extends string>({ tiles, active, onChange, clearKe
   className?: string
 }) {
   return (
-    <div role="group" aria-label={label}>
+    <div role="group" aria-label={label} className="w-full min-w-0">
       <StatGrid columns={columns} className={className}>
         {tiles.map(t => (
           <StatTile

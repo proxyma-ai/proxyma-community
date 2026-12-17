@@ -70,6 +70,10 @@ export function ToolEnablePrompt({ request, conversationId, from }: Props) {
   const label = request.connectionName
     ? `${request.connectorLabel} (${request.connectionName})`
     : request.connectorLabel
+  // The switch for the list of sources, in the words Settings > Connections gives it ("Add and remove
+  // sources") - the prompt asked to "Enable Connector Management write tools?", the server's name for
+  // the tool group, which nothing else a person reads uses (the 2026-12-09 UX audit).
+  const sources = !request.connectionId && request.connectorField === 'connector-management'
 
   const keepDisabled = async () => {
     setIsSubmitting(true)
@@ -116,6 +120,7 @@ export function ToolEnablePrompt({ request, conversationId, from }: Props) {
     return (
       <WriteToolConsentModal
         connectorLabel={label}
+        title={sources ? t('Let the agent add and remove sources') : undefined}
         onAccept={acceptConsent}
         onCancel={() => setPhase('ask')}
       />
@@ -127,15 +132,17 @@ export function ToolEnablePrompt({ request, conversationId, from }: Props) {
       // No onClose: the backend is paused on this answer, so it has to be one of the two buttons.
       closeOnBackdrop={false}
       size="md"
-      ariaLabel={t('Enable {connector} write tools?', { connector: label })}
+      ariaLabel={sources ? t('Let the agent add and remove sources?') : t('Enable {connector} write tools?', { connector: label })}
     >
-      <DialogHeader title={t('Enable {connector} write tools?', { connector: label })} subtitle={from} />
+      <DialogHeader title={sources ? t('Let the agent add and remove sources?') : t('Enable {connector} write tools?', { connector: label })} subtitle={from} />
       <DialogBody>
         {/* ONE sentence with the tool's name as a slot (Rich), so a language can put the name where
             its grammar wants it - it was forced first, the sentence split at the <strong> (CHAT-32). */}
         <DialogDescription>
           <Rich
-            text={t('{tool} needs {connector} write tools. Turn them on, or keep this blocked?', { connector: label })}
+            text={sources
+              ? t('{tool} changes your sources, and the agent is not allowed to change sources. Allow source changes, or keep {tool} blocked?')
+              : t('{tool} needs {connector} write tools. Enable the write tools, or keep {tool} blocked?', { connector: label })}
             parts={{ tool: <strong className="text-ink-primary font-semibold">{toolDisplayName(request.toolName, t)}</strong> }}
           />
         </DialogDescription>

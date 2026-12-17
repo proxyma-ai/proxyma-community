@@ -151,8 +151,8 @@ public class ChatSkillService {
         // delete would only produce a confusing "it came back" instead of an honest refusal.
         if (!canDelete(existing, requesterId, callerIsSuperAdmin)) {
             throw new SkillAccessDeniedException(
-                    "This is a built-in skill and cannot be deleted. You can edit it, or use "
-                            + "Restore default to put it back the way it shipped.");
+                    "Cannot delete a built-in skill; edit the skill, or use Restore default to return the skill to the "
+                            + "shipped version.");
         }
         try {
             Files.deleteIfExists(path);

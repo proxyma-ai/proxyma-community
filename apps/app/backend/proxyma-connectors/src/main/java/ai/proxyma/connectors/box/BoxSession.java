@@ -112,7 +112,7 @@ final class BoxSession implements ConnectorSession {
     }
 
     private String noFolder() {
-        return "Box has no folder " + folder + ", or the connection's account cannot see it.";
+        return "Box has no folder " + folder + ", or the connection's account cannot see that folder.";
     }
 
     // -- listing -------------------------------------------------------------------------------
@@ -148,7 +148,7 @@ final class BoxSession implements ConnectorSession {
     private String startPosition() {
         JsonNode answer = api.getJson("events", Map.of("stream_type", "changes", "stream_position", "now"));
         String at = answer.path("next_stream_position").asText("");
-        if (at.isBlank()) throw new ConnectorException("Box did not say where its events start.");
+        if (at.isBlank()) throw new ConnectorException("Box did not say where the event stream starts.");
         return at;
     }
 
@@ -365,7 +365,7 @@ final class BoxSession implements ConnectorSession {
         if (!inScope(f)) throw new ItemGoneException(name + " is no longer in this Box folder.");
         long size = f.path("size").asLong(0);
         if (isNote(f)) {
-            if (size > NOTE_LIMIT) throw new ConnectorException("This Box Note is larger than 20 MB, so it was not indexed.");
+            if (size > NOTE_LIMIT) throw new ConnectorException("This Box Note is larger than 20 MB, so the Box Note was not indexed.");
             byte[] note;
             try (InputStream in = content(fileId, size)) {
                 note = in.readNBytes((int) NOTE_LIMIT + 1);
@@ -374,7 +374,7 @@ final class BoxSession implements ConnectorSession {
             }
             return new ByteArrayInputStream(BoxNoteText.markdown(note).getBytes(StandardCharsets.UTF_8));
         }
-        if (size > DOWNLOAD_LIMIT) throw new ConnectorException("This file is larger than 100 MB, so it was not indexed.");
+        if (size > DOWNLOAD_LIMIT) throw new ConnectorException("This file is larger than 100 MB, so the file was not indexed.");
         return content(fileId, size);
     }
 

@@ -18,9 +18,9 @@ export function mailLabel(entry: Pick<AgentMailEntry, 'kind' | 'title'>, t: Tran
     // said as a sentence with the tool's title, never the server's code words.
     case 'approval': return approvalOutcomeText(title, t)
     // Told once that its context window is filling, before the conversation is condensed.
-    case 'context': return t('Context window filling - told to save what matters')
+    case 'context': return t('Context window almost full - agent asked to save key information')
     // A saved agent's workspace memory, given as the conversation opens or after it was condensed.
-    case 'memory': return t('Read its workspace memory')
+    case 'memory': return t("Read the agent's workspace memory")
     // A Constellations agent's own messages, drawn as lines rather than their headers for the model
     // (ChatModule.shownOpening on the server): how a run started, a template's own runs, a note for the lead.
     case 'run_schedule': return t('Scheduled run')

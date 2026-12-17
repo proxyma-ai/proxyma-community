@@ -1,7 +1,15 @@
+'use client'
+
 import { useEffect, useRef, useState, type ElementType, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { Button, Caption, FadeSwap, Presence, Tooltip, cn } from '@/components/ui/kit'
-import { useTranslation } from '@/i18n'
+import { Button } from './Button'
+import { cn } from './cn'
+import { FadeSwap } from './FadeSwap'
+import { useKitWords } from './kitWords'
+import { Presence } from './Presence'
+import { Caption } from './Text'
+import { Tooltip } from './Tooltip'
 import { caretAt, editorRows, keyAction, settleChecked } from './clickToEdit'
+import { useFieldFrame } from './fieldFrame'
 
 /**
  * The same box in both states, so starting to edit moves nothing: a border that shows only when it means something. It
@@ -10,6 +18,12 @@ import { caretAt, editorRows, keyAction, settleChecked } from './clickToEdit'
  * a field, its box on the column's edges, passes `mx-0 w-full`.
  */
 const BOX = 'block w-[calc(100%+1rem)] min-w-0 rounded-md border px-2 -mx-2 py-0.5 text-left'
+/**
+ * `framed`: A FIELD'S BOX AT REST TOO (the maintainer, 2026-12-11, of the add-ons' settings: "textbox, dropdown, etc. below the
+ * title"): on the column's edges, a field's fill, edge and height (FIELD_BASE), so a setting's value reads as the box it is
+ * edited in - still opened by a click and saved on leaving it.
+ */
+const FRAMED = 'mx-0 w-full min-h-7 px-2.5 py-1 bg-field'
 
 // The offset in `value` under the pointer, when the pointer is over the text itself; null otherwise.
 function offsetUnder(e: MouseEvent<HTMLElement>, value: string): number | null {
@@ -31,7 +45,8 @@ function offsetUnder(e: MouseEvent<HTMLElement>, value: string): number | null {
 }
 
 /**
- * A TEXT EDITED WHERE IT IS READ - the one click-to-edit of the app (the maintainer, 2026-11-02: "hover
+ * A TEXT EDITED WHERE IT IS READ - the one click-to-edit of every app (in the kit since 2026-12-05, so the license and
+ * telemetry consoles follow the rule too; its words come from KitWordsProvider) (the maintainer, 2026-11-02: "hover
  * mouse on them turns the pointer to cursor. Click on them could edit them. Unfocus auto saves the
  * changes", to be applied to every text field but the special ones). It replaced the Approvals page's
  * ClickToEditText and the agent panel's InlineText.
@@ -70,7 +85,7 @@ function offsetUnder(e: MouseEvent<HTMLElement>, value: string): number | null {
 export function EditableText({
   value, onCommit, editable = true, multiline = false, label, placeholder, maxLength, trim, fallback, required,
   validate, error, startOpen, onCancel, onDone, cancelButton, truncate, as: As = 'div', className, children,
-  refuseInvalid, inputMode, check, onOpen,
+  refuseInvalid, inputMode, check, onOpen, framed: framedAsked, onReset, spellCheck, counted = false,
 }: {
   value: string
   /** The text as it is left, when it changed - see `settle`. A promise holds the new text until it settles. */
@@ -107,6 +122,8 @@ export function EditableText({
   children?: ReactNode
   /** A draft `validate` finds wrong is refused - the editor stays open on the sentence - not committed. */
   refuseInvalid?: boolean
+  /** A field's box at rest as well as open (FRAMED): a setting's value under its title. Unset, a `Field`'s control is framed (fieldFrame.ts). */
+  framed?: boolean
   /** The on-screen keyboard a single-line editor asks for. */
   inputMode?: 'text' | 'numeric' | 'decimal' | 'url'
   /**
@@ -116,8 +133,24 @@ export function EditableText({
   check?: (text: string) => string | null | undefined
   /** Heard when the editor opens - a page that must know what the text was when the edit began. */
   onOpen?: () => void
+  /** The browser's spelling check while it is edited: off for a title of names in several languages. Default the browser's. */
+  spellCheck?: boolean
+  /**
+   * `maxLength` COUNTED, NEVER CUT (the maintainer's rule for long text, 2026-11-20: a hard maxLength cuts a paste without a
+   * word): typing goes on past it, the count shows under the box from 90% of it - red once over - and the caller's `check`
+   * refuses a text over it.
+   */
+  counted?: boolean
+  /**
+   * DOUBLE-CLICKED, BACK TO ITS DEFAULT (the maintainer, 2026-12-11: "all control must support double click to reset to
+   * default"): the editor the first click opened is closed without a word kept, and this is called.
+   */
+  onReset?: () => void
 }) {
-  const { t } = useTranslation()
+  const inField = useFieldFrame()
+  const framed = framedAsked ?? inField
+  // Its few words, in the app's language (KitWordsProvider).
+  const words = useKitWords()
   const [draft, setDraft] = useState<string | null>(startOpen && editable ? value : null)
   const [missing, setMissing] = useState(false)
   // A draft `validate` refused (refuseInvalid): the editor stays open with the field's line in danger.
@@ -223,26 +256,40 @@ export function EditableText({
   const note = missing ? required : editing && validate ? validate(draft) ?? invalid ?? error : invalid ?? error
   const empty = shown.trim() === ''
   const flow = truncate ? 'truncate' : multiline ? 'break-words whitespace-pre-line' : 'break-words'
-  const body = empty ? <span className="text-ink-caption">{placeholder}</span> : children ?? shown
+  // Italic, as a field's placeholder is (FIELD_BASE): side by side they read as two kinds of empty (the UI review, 2026-12-06).
+  const body = empty ? <span className="italic text-ink-caption">{placeholder}</span> : children ?? shown
 
   if (!editable) {
-    return <As className={cn(BOX, className, 'border-transparent', flow)}>{body}</As>
+    return <As className={cn(BOX, className, framed ? cn(FRAMED, 'border-edge opacity-60') : 'border-transparent', flow)}>{body}</As>
   }
 
   const editorProps = {
     autoFocus: true,
     value: draft ?? '',
-    maxLength,
+    maxLength: counted ? undefined : maxLength,
+    spellCheck,
     placeholder,
     'aria-label': label,
     'aria-invalid': missing || refused || undefined,
     onBlur: finish,
     onKeyDown: onEditorKey,
-    className: cn(BOX, className, 'bg-field outline-none placeholder:text-ink-caption',
+    className: cn(BOX, className, framed && FRAMED, 'bg-field outline-none placeholder:italic placeholder:text-ink-caption',
       missing || refused ? 'border-danger' : 'border-line focus:border-brand-solid'),
   }
+  const reset = onReset ? (e: MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (active.current) {
+      active.current = false
+      setDraft(null)
+      setMissing(false)
+      setRefused(false)
+      setInvalid(null)
+    }
+    onReset()
+  } : undefined
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" onDoubleClick={reset}>
       <FadeSwap swapKey={editing}>
         {editing ? (
           multiline ? (
@@ -258,9 +305,21 @@ export function EditableText({
               />
               {cancelButton && (
                 // Pressed without taking the focus, so the box is not left (and kept) before Cancel runs.
-                <Button variant="quiet" size="sm" onMouseDown={e => e.preventDefault()} onClick={cancel}>{t('Cancel')}</Button>
+                <Button variant="quiet" size="sm" onMouseDown={e => e.preventDefault()} onClick={cancel}>{words.cancel}</Button>
               )}
             </div>
+          ) : framed && !truncate && !inputMode ? (
+            // A FIELD THAT WRAPS AT REST WRAPS WHILE IT IS EDITED (the maintainer, 2026-12-12: "Focus a text box should keep word
+            // wrap as when blur"): one line of text all the same - Enter keeps it, a line break typed or pasted is a space - in a
+            // box that grows as its words wrap, never shorter than the text it replaced.
+            <textarea
+              {...editorProps}
+              rows={1}
+              style={restHeight ? { minHeight: restHeight } : undefined}
+              onChange={e => { setDraft(e.target.value.replace(/\r?\n/g, ' ')); setMissing(false); setRefused(false); setInvalid(null) }}
+              onFocus={e => e.currentTarget.setSelectionRange(caret.current, caret.current)}
+              className={cn(editorProps.className, 'block resize-none overflow-hidden break-words [field-sizing:content]')}
+            />
           ) : (
             <input
               {...editorProps}
@@ -270,26 +329,27 @@ export function EditableText({
               // As wide as what is typed (2026-12-03, the maintainer: "don't increase the box width when editing"): where
               // the column takes the width of what is in it - a song's word, a grid of facts - an input's own width of
               // about twenty characters widened the column as the box opened. A column of set width is not changed.
-              className={cn(editorProps.className, '[field-sizing:content]')}
+              className={cn(editorProps.className, !framed && '[field-sizing:content]')}
             />
           )
         ) : (
-          <Tooltip label={t('Click to edit')} fullWidth>
+          <Tooltip label={words.clickToEdit} fullWidth>
             <As className="m-0 min-w-0">
               <span
                 ref={rest}
                 role="button"
                 tabIndex={0}
                 aria-busy={pending !== null || undefined}
-                aria-label={t('{label}: {value}. Click to change it.', { label, value: shown || placeholder || '' })}
+                aria-label={words.clickToChange(label, (shown || placeholder || '').replace(/[.!?]+$/, ''))}
                 onClick={e => open(offsetUnder(e, shown))}
                 onKeyDown={onRestKey}
                 // Empty on a touch screen it keeps a field's outline: its placeholder alone read as a hint, not something
                 // to tap (Administration's maintenance Reason, 2026-11-18) - a mouse finds it by hovering.
                 // Its outline inside the column on a touch screen (2026-11-25, the phone review: the box's -mx-2 put it 8px past
                 // the column's edge each side), the placeholder then a field's inset in from it.
-                className={cn(BOX, className, 'border-transparent cursor-text', flow, empty && 'touch:border-line touch:mx-0 touch:w-full',
-                  'transition-[border-color,opacity] duration-base focus-ring mouse:hover:border-line',
+                className={cn(BOX, className, framed ? cn(FRAMED, 'border-edge mouse:hover:border-ink-caption/60') : 'border-transparent', 'cursor-text', flow,
+                  !framed && empty && 'touch:border-line touch:mx-0 touch:w-full',
+                  'transition-[border-color,opacity] duration-base focus-ring', !framed && 'mouse:hover:border-line',
                   pending !== null && 'opacity-60')}
               >
                 {body}
@@ -301,6 +361,13 @@ export function EditableText({
       <Presence show={!!note}>
         <Caption tone="danger" className="mt-1">{note ?? ''}</Caption>
       </Presence>
+      {counted && maxLength !== undefined && (
+        <Presence show={editing && (draft ?? '').length >= maxLength * 0.9}>
+          <Caption tone={(draft ?? '').length > maxLength ? 'danger' : 'default'} className="mt-1 text-right tabular-nums">
+            {`${(draft ?? '').length} / ${maxLength}`}
+          </Caption>
+        </Presence>
+      )}
     </div>
   )
 }

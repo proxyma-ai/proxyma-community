@@ -55,13 +55,13 @@ export function GuardrailsPanel({ multiUser }: { multiUser: boolean }) {
             </Presence>
             <Presence show={classifierFailures > 0}>
               <Caption tone="warning">
-                {t('The check failed and let 1 turn through.|The check failed and let {count} turns through.', { count: classifierFailures })}
+                {t('1 turn passed unchecked after a check failure.|{count} turns passed unchecked after a check failure.', { count: classifierFailures })}
               </Caption>
             </Presence>
             {/* A name over a group of tiles, not a control's label - a <label> here pointed at
                 nothing. */}
             <div>
-              <FieldLabel as="p">{t('Added per check')}</FieldLabel>
+              <FieldLabel as="p">{t('Latency per check')}</FieldLabel>
               <FadeSwap swapKey={d.latency.samples > 0}>
                 {d.latency.samples > 0 ? (
                   <StatGrid columns={3}>
@@ -75,7 +75,7 @@ export function GuardrailsPanel({ multiUser }: { multiUser: boolean }) {
               </FadeSwap>
             </div>
             <RankedList
-              title={t('What fired')}
+              title={t('Triggered rules')}
               rows={d.byTarget.slice(0, 6).map(g => ({
                 key: g.target, label: guardrailCategoryLabel(g.target, t), value: g.count, figures: [g.count.toLocaleString(locale)],
               }))}
@@ -104,7 +104,8 @@ function MatchedTextSection() {
     <Presence show={withEvidence.length > 0}>
     <section>
       <SectionHeading
-        caption={t('Text the rules matched, kept in memory until Proxyma restarts. Never written to the log.')}
+        caption={t('Matched text, kept in memory until Proxyma restarts.')}
+        tooltip={t('The matched text is never written to the log.')}
       >
         {t('Matched text')}
       </SectionHeading>

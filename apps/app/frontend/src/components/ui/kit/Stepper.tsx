@@ -11,6 +11,7 @@
 import type { ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
 import { cn } from './cn'
+import { Presence } from './Presence'
 import { Spinner } from './Spinner'
 import { TEXT } from './typeScale'
 
@@ -60,9 +61,10 @@ export function Stepper({ steps, orientation = 'vertical', label, className }: {
       {steps.map((s, i) => (
         <li key={s.key} aria-current={s.state === 'current' || s.state === 'running' ? 'step' : undefined} className="flex items-start gap-3 animate-fade-in">
           <StepMark index={i} state={s.state} />
-          <div className="min-w-0 pt-0.5">
+          {/* The step's whole width, so a detail can carry a bar of how far it has come. */}
+          <div className="min-w-0 flex-1 pt-0.5">
             <p className={cn(TEXT.label, s.state === 'pending' && 'text-ink-caption font-normal', s.state === 'failed' && 'text-danger')}>{s.label}</p>
-            {s.detail && <div className={cn(TEXT.caption, 'mt-0.5')}>{s.detail}</div>}
+            <Presence show={!!s.detail}>{s.detail && <div className={cn(TEXT.caption, 'mt-0.5')}>{s.detail}</div>}</Presence>
           </div>
         </li>
       ))}

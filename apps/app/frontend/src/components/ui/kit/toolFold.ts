@@ -9,27 +9,23 @@
  * ===================================================================================== */
 
 /**
- * WHICH CALLS OF A TOOL GROUP ARE DRAWN (maintainer's request, 2026-10-13). Folded - the default -
- * every call still running is drawn, however many run in parallel, and each one folds away as it
- * finishes; once none is running, the last call alone is left. Opened by the chevron, every call is
- * drawn.
+ * WHICH CALLS OF A RUN OF TOOL CALLS ARE DRAWN (the maintainer, 2026-12-14: "Show max 5 latest tool calls + a 'Show
+ * more' on the top if total no. of tool calls is more than 5"): the five latest, and every earlier one still running;
+ * the rest are behind a "Show more" row above them, which opens the whole run.
  *
- * `foldable` is whether folding hides anything at all - the chevron is drawn only then. While every
- * call is still running there is nothing to hide, and no chevron.
- *
- * It replaced a list that was open by default inside a box five rows tall, which scrolled, so a
- * burst of parallel calls showed three of them and hid the rest under a fade.
+ * `hidden` is how many are behind that row - the same number while the run is opened, so the row stays to fold it
+ * again - and 0 when there is nothing to fold: five calls or fewer, or every earlier one still at work.
  */
+export const TOOLS_SHOWN = 5
+
 export interface ToolFold {
   shown: boolean[]
-  foldable: boolean
+  hidden: number
 }
 
-export function toolFold(done: readonly boolean[], expanded: boolean): ToolFold {
-  const n = done.length
-  if (n === 0) return { shown: [], foldable: false }
-  const folded = done.map(d => !d)
-  if (!folded.some(Boolean)) folded[n - 1] = true
-  const foldable = folded.some(s => !s)
-  return { shown: expanded && foldable ? done.map(() => true) : folded, foldable }
+export function toolFold(running: readonly boolean[], open: boolean): ToolFold {
+  const from = running.length - TOOLS_SHOWN
+  const folded = running.map((r, i) => i >= from || r)
+  const hidden = folded.filter(s => !s).length
+  return { shown: open ? running.map(() => true) : folded, hidden }
 }

@@ -1,4 +1,4 @@
-import { FadeSwap, FormColumns, SettingsSection } from '@/components/ui/kit'
+import { FadeSwap, FormColumns, SettingsSection, FIELD_PAIR } from '@/components/ui/kit'
 import { useSettings } from '../hooks/useSettings'
 import { TabFieldsSkeleton, useResolved, useSaveSetting, type TabProps } from './shared'
 import { SettingText } from '../components/SettingFields'
@@ -43,15 +43,16 @@ export function QuotaSection({ pending }: TabProps) {
     <SettingsSection
       title={t('Spending limit')}
       caption={<Rich
-        text={t('A monthly {hardStop}: chat, search and indexing stop until the reset day.')}
+        text={t('A monthly {hardStop} for chat, search and indexing.')}
         parts={{ hardStop: <strong className="text-ink-secondary">{t('hard stop')}</strong> }}
       />}
+      tooltip={t('Once the limit is reached, chat, search and indexing stop until the reset day.')}
     >
       <FadeSwap swapKey={isLoading}>
       {isLoading ? (
         <TabFieldsSkeleton count={2} />
       ) : (
-        <FormColumns>
+        <FormColumns className={FIELD_PAIR}>
           <SettingText label={t('Monthly limit ($)')} hint={t('0 = no limit')}
             value={globalQuotaUsd} onCommit={saveLimit} number={DOLLARS} />
           <SettingText label={t('Reset day')} hint={t('Day of month (1-28)')}

@@ -14,8 +14,7 @@ import { Callout } from './Callout'
 import { cn } from './cn'
 import { CopyButton } from './CopyButton'
 import { FIELD_BASE, fieldBorder, fieldWords } from './field'
-import { FIELD_BODY, FIELD_HEAD, FIELD_STACK, FieldHint, FieldNote } from './Input'
-import { TEXT } from './typeScale'
+import { FIELD_BODY, FIELD_HEAD, FIELD_STACK, FieldNote, FieldTitle } from './Input'
 
 /**
  * A VALUE TO COPY, SHOWN AS A FIELD - a deployment code, an endpoint, a key's id: read-only, in the
@@ -26,8 +25,10 @@ import { TEXT } from './typeScale'
  * Six places put a value beside a CopyButton by hand - a ListRow with a Readout, a CodeBlock with a
  * label over it, a span stopping a row's click - each laid out differently.
  */
-export function CopyField({ value, label, copyLabel, copiedLabel, mono = true, hint, id, className }: {
+export function CopyField({ value, label, ariaLabel, copyLabel, copiedLabel, mono = true, hint, id, className }: {
   value: string
+  /** The field's name where no `label` is drawn - a row whose title names it. */
+  ariaLabel?: string
   /** Its name above the field ("Ingestion token"), translated. */
   label?: ReactNode
   /** The copy button's name ("Copy token") and its word once copied ("Copied"), translated. */
@@ -49,8 +50,7 @@ export function CopyField({ value, label, copyLabel, copiedLabel, mono = true, h
     <div className={cn('flex flex-col min-w-0', label && FIELD_STACK, className)}>
       {label && (
         <div className={FIELD_HEAD}>
-          <label htmlFor={fieldId} className={cn(TEXT.label, 'block', words.hintAbove ? 'mb-1' : 'mb-2')}>{label}</label>
-          {words.hintAbove && <FieldHint id={words.hintId}>{hint}</FieldHint>}
+          <FieldTitle htmlFor={fieldId} label={label} hint={words.hintAbove ? hint : undefined} hintId={words.hintId} />
         </div>
       )}
       <div className={FIELD_BODY}>
@@ -59,6 +59,7 @@ export function CopyField({ value, label, copyLabel, copiedLabel, mono = true, h
             id={fieldId}
             readOnly
             value={value}
+            aria-label={label ? undefined : ariaLabel}
             onFocus={e => e.currentTarget.select()}
             aria-describedby={words.describedBy}
             spellCheck={false}

@@ -98,6 +98,19 @@ export interface Connection {
   settings?: Record<string, string> | null
   /** Which of the method's secret fields hold a value - never the values. */
   secretsConfigured?: string[] | null
+  /**
+   * Who the sign-in reads as, as the service shows them - a YouTube channel's id, name, handle and picture (an inline
+   * `data:image/...` the server downloaded) - once a Test or a sign-in has read it; null before. The row is drawn as it.
+   */
+  identity?: AccountIdentity | null
+}
+
+/** Who a connection signs in as (ConnectorConnectionView.identity). Every part may be missing. */
+export interface AccountIdentity {
+  id: string | null
+  title: string | null
+  handle: string | null
+  picture: string | null
 }
 
 // Absent or null means "unchanged" on an update. `secret` is write-only and a blank one keeps what

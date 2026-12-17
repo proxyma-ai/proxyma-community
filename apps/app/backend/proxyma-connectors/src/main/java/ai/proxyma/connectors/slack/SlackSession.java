@@ -110,11 +110,11 @@ final class SlackSession implements ConnectorSession {
             resolveChannels();
             if (!unreadable.isEmpty()) {
                 return AccessCheck.failed("The Slack app cannot read " + String.join(", ", unreadable)
-                        + ". Invite it to each channel with /invite, or check the names.");
+                        + "; invite the app to each channel with /invite, or check the channel names.");
             }
             if (channels.isEmpty()) {
-                return AccessCheck.failed("The Slack app is not in any public channel yet. Invite it to the channels "
-                        + "to index with /invite.");
+                return AccessCheck.failed("The Slack app is not in any public channel yet; invite the app to each channel to index with "
+                        + "/invite.");
             }
             return AccessCheck.verified();
         } catch (ConnectorHttpException | ConnectorAuthException e) {
@@ -155,7 +155,7 @@ final class SlackSession implements ConnectorSession {
         // partial, and removes nothing for it.
         return Listings.partialIf(Listings.of(all), () -> unreadable.isEmpty() ? null
                 : "Slack did not let the app read " + String.join(", ", unreadable)
-                        + ", so nothing of it was removed. Invite the app back, or leave the channel out.");
+                        + ", so nothing from that channel was removed; invite the app back, or leave the channel out.");
     }
 
     // The threads and days of one channel, newest first, as its history pages through.

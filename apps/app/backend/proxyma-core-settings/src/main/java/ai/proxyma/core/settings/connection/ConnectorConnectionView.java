@@ -2,6 +2,7 @@ package ai.proxyma.core.settings.connection;
 
 import ai.proxyma.core.connector.ConnectionProtocol;
 
+import ai.proxyma.core.connector.spi.AccountIdentity;
 import ai.proxyma.core.connector.spi.ProtocolDescriptor;
 
 import java.time.Instant;
@@ -48,9 +49,29 @@ public record ConnectorConnectionView(
          * (OAuth2ConnectionService.SignInFailure). In memory on the server: what a page waiting on a
          * sign-in reads to stop waiting and say why.
          */
-        OAuth2ConnectionService.SignInFailure signInFailure) {
+        OAuth2ConnectionService.SignInFailure signInFailure,
+        /**
+         * Who the sign-in reads as, as the service shows them - a YouTube channel's id, name, handle and inline picture -
+         * where a Test or a sign-in has read one (ConnectorConnectionService.recordIdentity); null otherwise. What the
+         * connection's row is drawn as.
+         */
+        AccountIdentity identity) {
 
-    /** Every field but {@code signInFailure}. */
+    /** Every field but {@code identity}. */
+    public ConnectorConnectionView(UUID id, String name, ConnectionProtocol protocol, String protocolLabel,
+                                   ConnectionAuthKind authKind, String baseUrl, String username,
+                                   String secretMasked, boolean secretConfigured, boolean isDefault,
+                                   boolean allowRead, boolean allowWrite, boolean supportsWrite,
+                                   ConnectionStatus status, String statusDetail, String accountLabel,
+                                   Instant connectedAt, McpView mcp, String authMethod,
+                                   java.util.Map<String, String> settings, List<String> secretsConfigured,
+                                   List<String> sourceTypes, OAuth2ConnectionService.SignInFailure signInFailure) {
+        this(id, name, protocol, protocolLabel, authKind, baseUrl, username, secretMasked, secretConfigured,
+                isDefault, allowRead, allowWrite, supportsWrite, status, statusDetail, accountLabel, connectedAt, mcp,
+                authMethod, settings, secretsConfigured, sourceTypes, signInFailure, null);
+    }
+
+    /** Every field but {@code signInFailure} and {@code identity}. */
     public ConnectorConnectionView(UUID id, String name, ConnectionProtocol protocol, String protocolLabel,
                                    ConnectionAuthKind authKind, String baseUrl, String username,
                                    String secretMasked, boolean secretConfigured, boolean isDefault,

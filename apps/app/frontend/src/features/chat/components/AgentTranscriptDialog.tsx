@@ -57,9 +57,9 @@ function AgentTranscriptDialog({ trail, onTrail, onClose }: {
   const instanceKey = `agent-transcript:${useId()}`
   return (
     // As wide as the chat itself (the maintainer, 2026-11-06: "sub agent transcript width should be equal to
-    // the chat interface width"): the thread's 45rem column with the chat window's gutters and scrollbar
-    // room - 50rem - rather than a roomy viewer whose margins were empty either side of the same column.
-    <ModalShell onClose={onClose} ariaLabel={t('Agent transcript')} size="xl" fill panelClassName="max-w-[50rem]">
+    // the chat interface width"): the ladder's `lg` step, 48rem - the thread's 45rem column with the dialog's
+    // gutters - rather than a roomy viewer whose margins were empty either side of the same column.
+    <ModalShell onClose={onClose} ariaLabel={t('Agent transcript')} size="lg" fill>
       <ChatInstanceProvider instanceKey={instanceKey}>
         <TranscriptBody trail={trail} onTrail={onTrail} />
       </ChatInstanceProvider>

@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The desktop jar booted as the Home Server image boots it. What makes it a different product is
  * that its user is not sitting at the machine: there is no folder picker to open, so documents
- * arrive by UPLOAD, and registering a folder by path is confined to the upload root. It has no
+ * arrive by UPLOAD, and registering a folder by path is confined to the upload root; the Help Center's languages are no
  * accounts - one person, like desktop - and like desktop it is Community, with no license at all.
  *
  * Verifies [PROXYMA-AD 072].

@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, Bot, LogOut, Pause, Play, Square } from 'lucide-react'
+import { Bot } from 'lucide-react'
+import { agentMenuGroups } from './agentMenu'
 import { ModalShell } from '@/components/ui/ModalShell'
 import {
-  Caption, DialogBody, DialogHeader, DisclosureButton, HScroll, MetaList, Readout, StateMark, TABLE_CLASS,
-  TABLE_FLUSH, TableEmptyRow, TableSkeletonRows, TD_COMPACT, Th, THEAD_TR, TR, Tooltip, IconButton, cn, workingMotion,
-  type WorkState,
+  Caption, DialogBody, DialogHeader, DisclosureButton, MetaList, Readout, Skeleton, StateMark, TABLE_CLASS, TableEmptyRow, TableSkeletonRows,
+  TD_COMPACT, Th, THEAD_TR, TR, Tooltip, cn, useContextMenu, workingMotion, type WorkState, TableCard,
 } from '@/components/ui/kit'
 import { useTranslation, type Translate } from '@/i18n'
 import { formatUsd } from '@/utils/formatters'
@@ -138,9 +138,9 @@ export function AgentsGraphDialog({ conversationId, onClose }: { conversationId:
       onClose={onClose}
       ariaLabel={t('Agents')}
       size="wide"
-      // Capped rather than fixed (the kit's one cap): one agent is a short dialog, twenty scroll
-      // inside the body.
-      cap
+      // ITS FINAL SIZE FROM THE FIRST FRAME (the maintainer, 2026-12-10: "Modals should have it's supposed final size"): the
+      // kit's `fill`, so the tree arriving or growing while agents are deployed does not resize it; the body scrolls.
+      fill
     >
       <DialogHeader
         title={t('Agents')}
@@ -150,6 +150,8 @@ export function AgentsGraphDialog({ conversationId, onClose }: { conversationId:
       {/* ONE LINE, not three stat tiles (the UI review, 2026-10-28): how many, how many work, and
           what they cost where anything was priced. */}
       <div className="px-4 sm:px-6 pt-4 shrink-0">
+        {/* The line's place is held while the tree loads, so the table under it does not move down when it arrives. */}
+        {!data && isLoading && <Skeleton className="h-3 w-72 max-w-full my-0.5" />}
         {data && (
           <Caption className="data-readout animate-fade-in">
             <MetaList items={[
@@ -163,8 +165,8 @@ export function AgentsGraphDialog({ conversationId, onClose }: { conversationId:
 
       {/* The one region that scrolls. */}
       <DialogBody scroll className="pt-3">
-        <HScroll>
-          <table className={cn(TABLE_CLASS, TABLE_FLUSH)}>
+        <TableCard flush>
+          <table className={TABLE_CLASS}>
             <thead>
               <tr className={THEAD_TR}>
                 <Th compact>{t('Agent')}</Th>
@@ -228,7 +230,7 @@ export function AgentsGraphDialog({ conversationId, onClose }: { conversationId:
               )}
             </tbody>
           </table>
-        </HScroll>
+        </TableCard>
       </DialogBody>
     </ModalShell>
   )
@@ -261,22 +263,22 @@ function figuresWords(f: AgentFigures, t: Translate, opts: { worked?: boolean; b
     lines.push(f.cost.budget === null
       ? t('Spent {cost}', { cost: formatUsd(f.cost.spent) })
       : f.cost.withAgents
-        ? t('Spent {cost} of its {budget} budget, with the agents it deployed', { cost: formatUsd(f.cost.spent), budget: formatUsd(f.cost.budget) })
-        : t('Spent {cost} of its {budget} budget', { cost: formatUsd(f.cost.spent), budget: formatUsd(f.cost.budget) }))
+        ? t("Spent {cost} of {budget} budget, including deployed agents", { cost: formatUsd(f.cost.spent), budget: formatUsd(f.cost.budget) })
+        : t("Spent {cost} of {budget} budget", { cost: formatUsd(f.cost.spent), budget: formatUsd(f.cost.budget) }))
   }
   if (opts.branch && !f.cost?.withAgents && opts.branch > (f.cost?.spent ?? 0)) {
-    lines.push(t('With the agents it deployed: {cost}', { cost: formatUsd(opts.branch) }))
+    lines.push(t('With deployed agents: {cost}', { cost: formatUsd(opts.branch) }))
   }
   if (f.time) {
     lines.push(opts.worked
-      ? t('Worked {time}, its turns added up', { time: hms(f.time.seconds) })
+      ? t('Worked {time} across all turns', { time: hms(f.time.seconds) })
       : f.time.limitSeconds === null
         ? t('Ran {time}', { time: hms(f.time.seconds) })
         : t('Ran {time} of {limit}', { time: hms(f.time.seconds), limit: hms(f.time.limitSeconds) }))
     if (f.time.deadlineAt) {
       const at = new Date(f.time.deadlineAt).toLocaleString(opts.locale, { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })
       lines.push(f.time.inherited
-        ? t('Time limit {time}, set on an agent above it', { time: at })
+        ? t('Time limit {time}, set by a parent agent', { time: at })
         : t('Time limit {time}', { time: at }))
     }
   }
@@ -310,10 +312,15 @@ function AgentTreeRow({ row, agents, now, here, runsOn, folded, onToggle, onGo, 
   const score = scoreOf(a.verification)
   const notes = [
     a.role === 'VERIFIER' ? t('Checks a report') : null,
-    score ? t('Checked {supported} of {total} supported', { supported: score.supported, total: score.supported + score.unsupported + score.uncited }) : null,
+    score ? t('{supported} of {total} claims supported', { supported: score.supported, total: score.supported + score.unsupported + score.uncited }) : null,
   ].filter((x): x is string => !!x)
+  // Its controls are its menu, right-clicked anywhere on the row or through the "..." at its end; its name opens it.
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: a.title || t('Deployed agent') }),
+    groups: agentMenuGroups(t, { controls, held, onControl }),
+  })
   return (
-    <tr className={cn(TR, 'animate-fade-in')}>
+    <tr ref={menu.ref} className={cn(TR, 'animate-fade-in')}>
       <td className={cn(TD_COMPACT, CELL_AGENT)}>
         <TreeLines depth={depth} guides={row.guides} last={row.last} stem={row.stem} />
         <AgentName
@@ -328,7 +335,7 @@ function AgentTreeRow({ row, agents, now, here, runsOn, folded, onToggle, onGo, 
               <DisclosureButton
                 open={!folded}
                 onToggle={onToggle}
-                labels={{ show: t('Show the agents it deployed'), hide: t('Hide the agents it deployed') }}
+                labels={{ show: t('Show deployed agents'), hide: t('Hide deployed agents') }}
               />
             </span>
           ) : null}
@@ -345,25 +352,12 @@ function AgentTreeRow({ row, agents, now, here, runsOn, folded, onToggle, onGo, 
       </td>
       <td className={cn(TD_COMPACT, 'align-top whitespace-nowrap')}>
         <span className="flex items-center justify-end">
-          <RowAction icon={ArrowUpRight} label={t('Open its transcript')} onClick={onGo} />
-          {controls.pause && <RowAction icon={Pause} label={t('Pause this agent')} onClick={() => onControl('pause')} disabled={held} />}
-          {controls.resume && <RowAction icon={Play} label={t('Resume this agent')} onClick={() => onControl('resume')} disabled={held} />}
-          {controls.dismiss && <RowAction icon={LogOut} label={t('Dismiss this agent')} onClick={() => onControl('dismiss')} disabled={held} />}
-          {controls.stop && <RowAction icon={Square} label={t('Stop this agent')} onClick={() => onControl('stop')} disabled={held} danger />}
+          {menu.more}
+          {menu.menu}
         </span>
       </td>
     </tr>
   )
-}
-
-function RowAction({ icon: Icon, label, onClick, disabled, danger }: {
-  icon: typeof Pause
-  label: string
-  onClick: () => void
-  disabled?: boolean
-  danger?: boolean
-}) {
-  return <IconButton icon={Icon} label={label} size="sm" tone={danger ? 'danger' : 'default'} onClick={onClick} disabled={disabled} className="animate-fade-in" />
 }
 
 /**
@@ -426,7 +420,7 @@ function AgentName({ title, state, strong = false, here, onGo, indent, subtitle,
           of its own and "Main agentThis conversation" run together). */}
       <span className="flex items-center gap-2 min-w-0 h-6">
         <StateMark icon={Bot} state={state} blink={false} className="shrink-0" />
-        <Tooltip label={here ? t('Go to its latest turn') : strong ? t('Open its conversation') : t('Open its transcript')}>
+        <Tooltip label={here ? t("Go to the agent's latest turn") : strong ? t("Open the agent's conversation") : t("Open the agent's transcript")}>
           <button type="button" onClick={onGo} className={name}>{title}</button>
         </Tooltip>
         {here && <span className="shrink-0 text-ink-caption">{t('This conversation')}</span>}

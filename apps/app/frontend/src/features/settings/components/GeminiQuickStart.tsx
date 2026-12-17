@@ -63,7 +63,7 @@ export function GeminiQuickStart({ onClose, paidKey = false }: { onClose: () => 
         setPhase('models')
         const picked = pickGeminiModels(models)
         if (!picked.chat || !picked.embedding) {
-          throw new Error(t('Google answered, but offered no chat or embedding model to this key.'))
+          throw new Error(t('Google returned no chat or embedding model for this key.'))
         }
         await settingsApi.saveField('chat', 'provider', instance.id)
         await settingsApi.saveField('chat', 'model', picked.chat)
@@ -117,9 +117,10 @@ export function GeminiQuickStart({ onClose, paidKey = false }: { onClose: () => 
       {requestClose => (<>
         <DialogHeader
           title={done ? t('Proxyma is ready') : paidKey ? t('Connect Gemini') : t('Get a free Gemini key')}
-          subtitle={done ? undefined : paidKey
-            ? t("Your channel's team needs an AI model. Use a Gemini key with billing turned on.")
-            : t('Proxyma needs an AI model. Gemini has a free tier with just a Google account.')}
+          subtitle={done ? t('Ask "What can you do?", or add a folder first.') : paidKey
+            ? t('The assistant needs a Gemini key with billing turned on.')
+            : t('Proxyma needs an AI model. Gemini has a free tier.')}
+          tooltip={!done && !paidKey ? t('The free tier needs only a Google account.') : undefined}
         />
         <DialogBody>
           {/* The form and the result swap in place, fading; the footer swaps with them and fades in
@@ -130,7 +131,6 @@ export function GeminiQuickStart({ onClose, paidKey = false }: { onClose: () => 
                 <Callout tone="success" title={t('Connected to Gemini')}>
                   {t('Chat uses {chat}. Documents are indexed with {embedding}.', { chat: done.chat, embedding: done.embedding })}
                 </Callout>
-                <Caption>{t('Ask "What can you do?", or add a folder first.')}</Caption>
               </FormStack>
             ) : (
               <FormStack>
@@ -140,7 +140,7 @@ export function GeminiQuickStart({ onClose, paidKey = false }: { onClose: () => 
                   </StepItem>
                   <StepItem text={t('Choose Create API key, then copy the key.')} />
                   {paidKey && <StepItem text={t("Turn on billing for the key's project in Google AI Studio.")} />}
-                  <StepItem text={t('Paste it below and choose Connect.')} />
+                  <StepItem text={t('Paste the key below and choose Connect.')} />
                 </StepList>
                 <Field label={t('Gemini API key')}>
                   {id => (

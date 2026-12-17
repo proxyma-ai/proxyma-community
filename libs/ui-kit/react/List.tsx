@@ -5,8 +5,10 @@ import { ChevronRight } from 'lucide-react'
 import { Button } from './Button'
 import { ExternalLink } from './ExternalLink'
 import { cn } from './cn'
+import { FieldFrameContext } from './fieldFrame'
 import { TEXT } from './typeScale'
 import { ToggleSwitch } from './ToggleSwitch'
+import { Tooltip } from './Tooltip'
 
 /**
  * THE LIST: items separated by a hairline (`divide-line/30`), nothing round the outside. Every tab,
@@ -32,8 +34,8 @@ export function List({ children, className, as: As = 'div', ariaLabel }: {
  * A row that OPENS something is a `<button>` (`onClick`) - the history list's rows were a `div`
  * with a click handler, which a keyboard could not reach - with colour-only hover and, with
  * `chevron`, the affordance of a row that opens a dialog. `selected` is the row you are on: the
- * NEUTRAL selected fill with a 2px brand bar at its left edge (`SELECTED_ROW`, since 2026-10-28 -
- * it was a teal-tinted fill, which in Dark failed contrast under a caption).
+ * NEUTRAL selected fill and the primary ink at medium weight (`SELECTED_ROW`, since 2026-10-28 -
+ * it was a teal-tinted fill, which in Dark failed contrast under a caption), and no bar on an edge.
  * `meta` sits beside the title (badges, chips); `trailing` beside the action (a readout).
  *
  * A row that opens AND has its own action (a skill with Delete, a conversation with pin and
@@ -91,15 +93,22 @@ export function ListRow({ title, caption, meta, leading, action, trailing, onCli
   className?: string
   ariaLabel?: string
 }) {
-  const words = useRowAlign(align) === 'words'
+  // AN ITEM'S ROW STANDS ON ITS TITLE (the maintainer, 2026-12-09, of a connection's picture and its buttons, both centered
+  // on three lines of words: "Top align these with the title. Do the same for other connectors and similar UI
+  // components"): a row led by a picture or a mark - a connection, a provider, an add-on, a source - puts that picture and
+  // its actions on the title's line, whatever the window's `words` says. A setting's row (a name, what it does, its
+  // switch - no picture) keeps its control centered on its words (2026-12-02).
+  const words = useRowAlign(align) === 'words' && !leading
   const text = (
     // At least 12rem for the words: a row whose action does not fit beside them puts it UNDER them, at the left (2026-11-16,
     // the mobile pass - "Reset everything" beside its sentence left the sentence three words a line on a phone). Icon
     // actions are narrow and stay beside.
     <div className="flex-1 min-w-[min(12rem,100%)] flex items-start gap-3">
-      {/* CENTERED ON THE WORDS BESIDE IT, the title and the line under it together (the maintainer's rule for a row's
-          picture; 2026-11-17, the Share dialog's avatars stood on the name's line). */}
-      {leading && <div className="shrink-0 min-h-5 self-center flex items-center">{leading}</div>}
+      {/* A row's title and caption are text in a list, never a field's box (fieldFrame.ts). */}
+      <FieldFrameContext.Provider value={false}>
+      {/* ON THE TITLE'S LINE (2026-12-09, above): a mark as tall as a line centered on it, a picture taller than one with its
+          top at the title's top. It was centered on the title and the lines under it (2026-11-17). */}
+      {leading && <div className="shrink-0 min-h-5 self-start flex items-center">{leading}</div>}
       <div className="flex-1 min-w-0">
         {(title || meta) && (
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
@@ -110,6 +119,7 @@ export function ListRow({ title, caption, meta, leading, action, trailing, onCli
         {/* 4px under the title, the kit's description rule - 2px left a badge's foot on the line under it (the License row). */}
         {caption && <div className={cn(TEXT.caption, title && 'mt-1')}>{caption}</div>}
       </div>
+      </FieldFrameContext.Provider>
     </div>
   )
   // ON A PHONE A WORDED ACTION GOES UNDER THE WORDS (the maintainer, 2026-11-17, the License tab: "Make vertical layout") -
@@ -183,13 +193,18 @@ export function ListRow({ title, caption, meta, leading, action, trailing, onCli
  * same two lines stands (a 36px button spans both) - for a card whose rows mix switches and buttons
  * (2026-12-02, the maintainer: a channel's Approvals card, "make the switches and buttons align the
  * same way").
+ *
+ * THE SWITCH IS ALWAYS AT THE ROW'S FAR RIGHT (the maintainer, 2026-12-11: "Never put the toggle button on the left, it must
+ * be always far right") - a `placement="start"` tried that day for an add-on's Settings was taken out again.
  */
-export function SwitchRow({ title, caption, checked, onChange, disabled, footnote, size = 'md', align: asked, className, id }: {
+export function SwitchRow({ title, caption, checked, onChange, disabled, disabledReason, footnote, size = 'md', align: asked, className, id }: {
   title: ReactNode
   caption?: ReactNode
   checked: boolean
   onChange: (v: boolean) => void
   disabled?: boolean
+  /** WHY it cannot be switched now, translated: said under its caption while it is disabled. */
+  disabledReason?: ReactNode
   /** Under the caption: a lock notice, a link, a status. */
   footnote?: ReactNode
   size?: 'md' | 'sm'
@@ -214,8 +229,11 @@ export function SwitchRow({ title, caption, checked, onChange, disabled, footnot
     <div className={cn('py-3 animate-fade-in', className)}>
       <div className={cn('flex justify-between gap-3', align === 'words' ? 'items-center' : 'items-start')}>
         <div className="flex-1 min-w-0">
-          <label htmlFor={id} className={cn(TEXT.label, 'block')}>{title}</label>
-          {caption && <div className={cn(TEXT.caption, 'mt-1 max-w-[60ch]')}>{caption}</div>}
+          {/* What it turns on, its title's tooltip (Described, 2026-12-11), never a line under it; why it cannot be switched
+              now stays in sight. */}
+          <label htmlFor={id} className={cn(TEXT.label, 'block')}>{caption ? <Tooltip label={caption}><span>{title}</span></Tooltip> : title}</label>
+          {caption && <span className="sr-only">{caption}</span>}
+          {disabled && disabledReason != null && <div className={cn(TEXT.caption, 'mt-1 max-w-[60ch]')}>{disabledReason}</div>}
         </div>
         <ToggleSwitch id={id} checked={checked} onChange={onChange} disabled={disabled} ariaLabel={typeof title === 'string' ? title : undefined} />
       </div>
@@ -326,9 +344,10 @@ export function BulkActionBar({ countText, children, ariaLabel, className }: {
   className?: string
 }) {
   return (
-    <div role="region" aria-label={ariaLabel ?? (typeof countText === 'string' ? countText : undefined)} className={cn('flex flex-wrap items-center gap-3 rounded-lg border border-brand-solid/40 bg-surface-alt px-4 py-2 animate-fade-in', className)}>
-      <span className="text-xs font-medium text-ink-primary data-readout">{countText}</span>
-      <div className="ml-auto flex items-center gap-3">{children}</div>
+    <div role="region" aria-label={ariaLabel ?? (typeof countText === 'string' ? countText : undefined)} className={cn('flex flex-wrap items-center gap-3 rounded-lg border border-brand-solid/40 bg-lift px-4 py-2 animate-fade-in', className)}>
+      {/* The count takes what is left of its line, so the actions end it - and wrapped under it they start theirs, as the count does. */}
+      <span className="flex-auto text-xs font-medium text-ink-primary data-readout">{countText}</span>
+      <div className="flex items-center gap-3">{children}</div>
     </div>
   )
 }

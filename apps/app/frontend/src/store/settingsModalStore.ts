@@ -18,6 +18,13 @@ interface SettingsModalState {
   initialFocus: string | null
   open: (tab?: TabKey, focus?: string) => void
   close: () => void
+  /**
+   * A tab holds values typed and not yet saved by its own Save button (Data Retention, the one tab
+   * that does not save a field as it is left). While true, leaving the tab or closing the window asks
+   * first - it used to drop what was typed without a word (the 2026-12-09 UX audit).
+   */
+  staged: boolean
+  setStaged: (staged: boolean) => void
 }
 
 export const useSettingsModalStore = create<SettingsModalState>(set => ({
@@ -25,5 +32,7 @@ export const useSettingsModalStore = create<SettingsModalState>(set => ({
   initialTab: null,
   initialFocus: null,
   open: (tab, focus) => set({ isOpen: true, initialTab: tab ?? null, initialFocus: focus ?? null }),
-  close: () => set({ isOpen: false, initialTab: null, initialFocus: null }),
+  close: () => set({ isOpen: false, initialTab: null, initialFocus: null, staged: false }),
+  staged: false,
+  setStaged: staged => set({ staged }),
 }))

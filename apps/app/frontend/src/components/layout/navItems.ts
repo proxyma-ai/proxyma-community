@@ -1,14 +1,13 @@
 import { useLocation } from 'react-router-dom'
-import { BarChart3, CirclePlay, Clapperboard, Database, MessageSquare, Orbit, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { BarChart3, CirclePlay, Clapperboard, Database, MessageSquare, Mic, Orbit, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
-import { useConstellationsShown, useKaraokeShown, useKeyAccountsShown, useYouTubeAssistantShown } from '@edition'
+import { useConstellationsShown, useKaraokeShown, useKeyAccountsShown, useStudioShown, useYouTubeAssistantShown } from '@edition'
 import { FEATURES } from '@/config/features'
 import { useTranslation } from '@/i18n'
 
 type NavMinRole = false | 'viewer' | 'admin'
 
-// Settings is in a MENU in both editions and not in this list - UserMenu on server, AppMenu on
-// desktop - and, since 2026-10-29, a row at the foot of the sidebar. It is account-level
+// Settings is not in this list: it is a row at the foot of the sidebar (and of the phone menu). It is account-level
 // configuration, not a workspace destination people jump to repeatedly during a session.
 //
 // Sources is 'viewer' (any logged-in role, not just ADMIN/SUPER_ADMIN) - VIEWERs register and manage
@@ -21,12 +20,13 @@ type NavMinRole = false | 'viewer' | 'admin'
 // without it.
 // `short`: the name under the icon on the phone's dock (AppDock), where five share 375px - the page's own name stays
 // everywhere else.
-const NAV_ITEMS: ReadonlyArray<{ to: string; label: string; short?: string; icon: LucideIcon; auth: NavMinRole; licensed?: 'keyAccounts' | 'constellations' | 'youtubeAssistant' | 'karaoke' }> = [
+const NAV_ITEMS: ReadonlyArray<{ to: string; label: string; short?: string; icon: LucideIcon; auth: NavMinRole; licensed?: 'keyAccounts' | 'constellations' | 'youtubeAssistant' | 'karaoke' | 'studio' }> = [
   { to: '/',               label: 'Chat',           icon: MessageSquare, auth: false    },
   { to: '/sources',        label: 'Sources',        short: 'Sources::dock', icon: Database, auth: 'viewer' },
   { to: '/key-accounts',   label: 'Key accounts',   icon: BarChart3,     auth: 'viewer', licensed: 'keyAccounts' },
   { to: '/youtube',        label: 'YouTube assistant', short: 'YouTube', icon: CirclePlay, auth: 'viewer', licensed: 'youtubeAssistant' },
   { to: '/karaoke',        label: 'Karaoke video', short: 'Karaoke', icon: Clapperboard, auth: 'viewer', licensed: 'karaoke' },
+  { to: '/studio',         label: 'Flute studio', short: 'Studio', icon: Mic, auth: 'viewer', licensed: 'studio' },
   { to: '/constellations', label: 'Constellations', icon: Orbit,         auth: 'viewer', licensed: 'constellations' },
   { to: '/admin',          label: 'Administration', icon: ShieldCheck,   auth: 'admin'  },
 ]
@@ -53,6 +53,7 @@ export function useNavItems(): NavItem[] {
   const constellationsShown = useConstellationsShown()
   const youtubeAssistantShown = useYouTubeAssistantShown()
   const karaokeShown = useKaraokeShown()
+  const studioShown = useStudioShown()
   const { t } = useTranslation()
   return NAV_ITEMS.filter(item => {
     // Administration is server-only, and hidden here AND guarded on the route (RequireServerMode in
@@ -64,13 +65,14 @@ export function useNavItems(): NavItem[] {
     if (item.licensed === 'constellations' && !constellationsShown) return false
     if (item.licensed === 'youtubeAssistant' && !youtubeAssistantShown) return false
     if (item.licensed === 'karaoke' && !karaokeShown) return false
+    if (item.licensed === 'studio' && !studioShown) return false
     return true
   }).map(item => ({
     to: item.to,
     icon: item.icon,
     label: t(item.label),
     // One literal a call, so the catalog check reads both (a variable reaching t() is invisible to it).
-    short: item.short === 'YouTube' ? t('YouTube') : item.short === 'Karaoke' ? t('Karaoke') : item.short === 'Sources::dock' ? t('Sources::dock') : t(item.label),
+    short: item.short === 'YouTube' ? t('YouTube') : item.short === 'Karaoke' ? t('Karaoke') : item.short === 'Studio' ? t('Studio') : item.short === 'Sources::dock' ? t('Sources::dock') : t(item.label),
     isActive: item.to === '/'
       ? location.pathname === '/' || location.pathname.startsWith('/chat')
       : location.pathname.startsWith(item.to),

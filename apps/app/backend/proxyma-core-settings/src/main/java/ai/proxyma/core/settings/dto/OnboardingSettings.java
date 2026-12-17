@@ -24,6 +24,13 @@ public class OnboardingSettings {
     @JsonProperty("constellations-tour-completed")
     private boolean constellationsTourCompleted = false;
 
+    // Flute studio's and Karaoke video's, since 2026-12-06 ("every add-on have similar home page, walkthrough").
+    @JsonProperty("studio-tour-completed")
+    private boolean studioTourCompleted = false;
+
+    @JsonProperty("karaoke-tour-completed")
+    private boolean karaokeTourCompleted = false;
+
     public boolean isTourCompleted() { return tourCompleted; }
     public void setTourCompleted(boolean tourCompleted) { this.tourCompleted = tourCompleted; }
     public boolean isYoutubeTourCompleted() { return youtubeTourCompleted; }
@@ -32,4 +39,8 @@ public class OnboardingSettings {
     public void setConstellationsTourCompleted(boolean constellationsTourCompleted) {
         this.constellationsTourCompleted = constellationsTourCompleted;
     }
+    public boolean isStudioTourCompleted() { return studioTourCompleted; }
+    public void setStudioTourCompleted(boolean studioTourCompleted) { this.studioTourCompleted = studioTourCompleted; }
+    public boolean isKaraokeTourCompleted() { return karaokeTourCompleted; }
+    public void setKaraokeTourCompleted(boolean karaokeTourCompleted) { this.karaokeTourCompleted = karaokeTourCompleted; }
 }

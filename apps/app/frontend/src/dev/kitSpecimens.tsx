@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Bot, Brain, Database, FileSearch, FileText, Folder, Globe, KeyRound, MessageCircleQuestion, PenLine, Plus, RefreshCw, Search, Settings,
-  ShieldAlert, ShieldCheck, Tags, Trash2, Upload, Users, Workflow, ThumbsUp, Pin, LayoutDashboard, Network, Inbox, MoreHorizontal,
+  ShieldAlert, ShieldCheck, Tags, Trash2, Upload, Users, Workflow, ThumbsUp, Pin, LayoutDashboard, Network, Inbox, MoreHorizontal, Copy,
 } from 'lucide-react'
 import {
   ActionMenu, ActivityFeed, ActivityLine, AppHeader, AppearanceIcon, AppearanceMenu, AppearanceMenuRow, AudioPlayer, AuthLayout, AutoHideHeader, ShowMore, ChoiceFilter, DockButton, DockTabs, FilterRow,
@@ -18,16 +19,18 @@ import {
   MenuRow, MenuSurface, MenuTrigger, MetaList, Meter, MobileMenu, Modal, NoticeCard, OneTimeSecret, OrDivider, Page, PageHeader, PageHero,
   PageSection, PageTitle, Pager, Paragraph, PasswordInput, PickBox, PlanBadge, PlanBand, PlanCard, Popover, Presence, ProgressBar,
   ProgressRow, PromptCard, PromptSection, ProseTable, ProxymaBackground, ProxymaIcon, RadioGroup, RadioGroupSkeleton, Readout,
-  RefreshIcon, RowActions, RuleChecklist, RuledColumns, SaveBar, SceneControl, SceneFrame, SearchInput, SecretInput, SectionHeading,
-  SegmentedControl, Select, SelectBox, SelectableListHeader, SettingsLayout, SettingsRail, SettingsSection, SettingsSections, SettingsWindow,
-  SheetTable, Skeleton, Slider, SortTh, SourceListHeader, SourceRow, SourceRowSkeleton, Spinner, SplashScreen, SplitSection, StackedBar,
+  RefreshIcon, RowActions, RuleChecklist, RuledColumns, SaveBar, SceneControl, SceneFrame, SearchInput, SecretInput, SectionHeading, Described,
+  SegmentedControl, Select, SelectBox, SelectableListHeader, SettingsLayout, SettingsIntro, SettingsRail, SettingsSection, SettingsSections, SettingsWindow,
+  SheetTable, Skeleton, Slider, Fader, Knob, LevelMeter, SortTh, SourceListHeader, SourceRow, SourceRowSkeleton, Spinner, SplashScreen, SplitSection, StackedBar,
   StateMark, StatGrid, StatTile, StaticValue, StatusDot, StatusMark, StatusScreen, StepCard, StepItem, StepList, Stepper, SubAgentPanel,
   RowAlignProvider, SubNavTabs, SubmenuRow, SwitchRow, SwitchRowSkeleton, TABLE_CLASS, TD, TD_COMPACT, THEAD_TR, TR, TR_INTERACTIVE, TableCard,
   TableEmptyRow, TableErrorRow, RowOpenButton, TableFooter, TableSkeletonRows, Textarea, Th, TierBadge, Timeline, Title, Toast, ToggleSwitch, ToolCallGroup, ToolCallRow,
-  Toolbar, Tooltip, PointerTooltip, UsageRing, RingMeter, UserMenu, WorkingBadge, buttonClass, iconButton, menuRow, textLink, useFileDrop, MARK_PATHS, isMarkId,
+  Toolbar, Tooltip, PointerTooltip, UsageRing, RingMeter, UserMenu, WorkingBadge, buttonClass, DANGER_ZONE_ACTION, iconButton, menuRow, textLink, useFileDrop, MARK_PATHS, isMarkId,
   FIELD_BASE, fieldBorder, GlassFrame, AppSidebar, SidebarSection, sidebarRow, WindowControls, MODAL_SCRIM_DARK,
   SidebarChoiceRow, SidebarAppearanceRow, SidebarLanguageRow,
   type AppearancePreference, type BarListRow, type SortState,
+  useContextMenu, LevelBar, OptionalLabel, RadialMeter, RowStepper, StageMeter, Kbd, EditableText, SaveStatus, KitWordsProvider, ENGLISH_KIT_WORDS,
+  ColumnMenu, ColumnsMenu, useTableColumns, cn, type ColumnMenuLabels,
 } from '@/components/ui/kit'
 
 /**
@@ -112,8 +115,8 @@ function ComboboxDemo() {
   const [v, setV] = useState('qwen3:latest')
   return (
     <div className="w-72">
-      <Field label="Model">{(id, aria) => (
-        <Combobox id={id} {...aria} value={v} onChange={setV} options={['qwen3:latest', 'llama3.3:70b', 'gpt-oss:20b', 'mistral-small']} status="success" hint="Typed, or picked from what the provider lists."
+      <Field label="Model" hint="Typed, or picked from what the provider lists.">{(id, aria) => (
+        <Combobox id={id} {...aria} value={v} onChange={setV} options={['qwen3:latest', 'llama3.3:70b', 'gpt-oss:20b', 'mistral-small']} status="success"
           onCreate={noop} labels={{ loading: 'Loading models...', failed: 'Failed to load models', empty: 'No models found', create: q => `Use "${q}"` }} />
       )}</Field>
     </div>
@@ -121,7 +124,7 @@ function ComboboxDemo() {
 }
 
 const DATE_LABELS = {
-  placeholder: 'Select date & time', clear: 'Clear', now: 'Now', today: 'Today', done: 'Done',
+  placeholder: 'Select date and time', clear: 'Clear', now: 'Now', today: 'Today', done: 'Done',
   months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
   previousMonth: 'Previous month', nextMonth: 'Next month', hour: 'Hour', minute: 'Minute', period: 'AM or PM',
@@ -142,11 +145,46 @@ function CheckAllDemo() {
   const items = ['Connections', 'Skills', 'Agents']
   const [chosen, setChosen] = useState<string[]>(['Connections'])
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <CheckAll items={items} chosen={chosen} onChange={setChosen} label="All" />
       {items.map(i => (
         <Checkbox key={i} checked={chosen.includes(i)} onChange={on => setChosen(c => (on ? [...c, i] : c.filter(x => x !== i)))}>{i}</Checkbox>
       ))}
+    </div>
+  )
+}
+
+const COLUMN_WORDS: ColumnMenuLabels = {
+  menu: column => `Options for ${column}`, sortAsc: 'Sort ascending', sortDesc: 'Sort descending', clearSort: 'Clear the sort',
+  search: 'Search', clearFilter: 'Clear the filter', noMatch: 'No match', filtered: 'Filtered', pin: 'Pin column',
+  unpin: 'Unpin column', hide: 'Hide column', show: column => `Show ${column}`,
+}
+
+const DEMO_COLUMNS = [{ id: 'owner', label: 'Owner', fixed: true }, { id: 'tier', label: 'Tier' }, { id: 'arr', label: 'ARR' }]
+
+/** A table whose headers sort, filter, pin and hide - the state the page would hold, here in the specimen. */
+function ColumnMenuDemo({ columnsMenu = false }: { columnsMenu?: boolean }) {
+  const table = useTableColumns('proxyma-kit-gallery-columns', DEMO_COLUMNS)
+  const [dir, setDir] = useState<'asc' | 'desc' | null>('asc')
+  const [owners, setOwners] = useState<string[]>(['Lan'])
+  return (
+    <div className="space-y-3">
+      {columnsMenu && <ColumnsMenu table={table} label="Columns" />}
+      <table ref={table.tableRef} className={cn(TABLE_CLASS, table.tableClass)}>
+        <thead>
+          <tr className={THEAD_TR}>
+            {table.order.map(id => (
+              <ColumnMenu key={table.cellKey(id)} id={id} label={DEMO_COLUMNS.find(c => c.id === id)!.label} table={table} labels={COLUMN_WORDS}
+                align={id === 'arr' ? 'right' : 'left'}
+                sort={id === 'owner' ? { dir, onSort: setDir } : undefined}
+                filter={id === 'owner' ? {
+                  kind: 'choices', multiple: true, chosen: owners, onChange: setOwners,
+                  options: [{ value: 'Lan', label: 'Lan', count: 3 }, { value: 'Minh', label: 'Minh', count: 2 }],
+                } : undefined} />
+            ))}
+          </tr>
+        </thead>
+      </table>
     </div>
   )
 }
@@ -167,7 +205,7 @@ function CheckDemo() {
 function SegDemo() {
   const [seg, setSeg] = useState<'day' | 'week' | 'month'>('week')
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col items-start gap-3">
       <SegmentedControl ariaLabel="Period" value={seg} onChange={setSeg} options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} />
       <SegmentedControl ariaLabel="Period" variant="text" value={seg} onChange={setSeg} options={[{ value: 'day', label: '24h' }, { value: 'week', label: '7d' }, { value: 'month', label: '30d' }]} />
       <SegmentedControl ariaLabel="On conflict" value="month" onChange={noop} options={[{ value: 'day', label: 'Skip' }, { value: 'month', label: 'Overwrite', tone: 'warning' }]} />
@@ -222,6 +260,59 @@ function FilterRowDemo() {
 function SwitchDemo() {
   const [on, setOn] = useState(true)
   return <div className="flex items-center gap-4"><ToggleSwitch checked={on} onChange={setOn} ariaLabel="Search the web" /><ToggleSwitch size="sm" checked={!on} onChange={v => setOn(!v)} ariaLabel="Small" /><ToggleSwitch checked disabled ariaLabel="Disabled" /><ToggleSwitch checked={on} ariaLabel="A picture of a switch" /></div>
+}
+
+function KnobDemo() {
+  const [amount, setAmount] = useState(4)
+  const [warmth, setWarmth] = useState(1.5)
+  return (
+    <div className="flex gap-6">
+      <Knob label="Amount" description="How much is taken off the loudest notes. Turn it up until they sit with the rest." value={amount} min={0} max={8} step={0.5} defaultValue={4} onChange={setAmount} readout={`${amount} dB`} />
+      <Knob label="Warmth" value={warmth} min={-6} max={6} step={0.5} origin={0} defaultValue={0} onChange={setWarmth} readout={`${warmth > 0 ? '+' : ''}${warmth} dB`} />
+    </div>
+  )
+}
+
+function ContextMenuDemo() {
+  const [said, setSaid] = useState('Right-click the card, long-press it, or focus it and press Shift+F10.')
+  const menu = useContextMenu({
+    label: 'What to do with Song of the river',
+    groups: [
+      [{ label: 'Duplicate', icon: <Copy size={16} />, onSelect: () => setSaid('Duplicate') }, { label: 'Rename', icon: <PenLine size={16} />, onSelect: () => setSaid('Rename') }],
+      [{ label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: () => setSaid('Delete') }],
+    ],
+  })
+  return (
+    <div className="w-72 space-y-2">
+      <div ref={menu.ref} tabIndex={0} className="group relative rounded-lg border border-line bg-surface p-4 focus-ring">
+        <div className="font-semibold">Song of the river</div>
+        <div className="text-xs text-ink-caption">3 tracks, 7 takes</div>
+        <HoverActions className="absolute right-2 top-2">{menu.more}</HoverActions>
+        {menu.menu}
+      </div>
+      <p className="text-xs text-ink-caption">{said}</p>
+    </div>
+  )
+}
+
+function LevelBarDemo() {
+  const [level, setLevel] = useState(-3)
+  const [pan, setPan] = useState(0)
+  return (
+    <div className="w-80 space-y-2">
+      <LevelBar label="Volume" value={level} min={-40} max={12} step={0.5} defaultValue={0} meter={-12} onChange={setLevel} readout={`${level > 0 ? '+' : ''}${level} dB`} />
+      <LevelBar label="Pan" value={pan} min={-1} max={1} step={0.01} origin={0} defaultValue={0} onChange={setPan} readout={pan === 0 ? 'C' : pan < 0 ? `L${Math.round(-pan * 100)}` : `R${Math.round(pan * 100)}`} />
+    </div>
+  )
+}
+
+function FaderDemo() {
+  const [level, setLevel] = useState(-3)
+  return (
+    <Fader label="Level" value={level} min={-40} max={12} step={0.5} defaultValue={0} onChange={setLevel} readout={`${level > 0 ? '+' : ''}${level} dB`}>
+      <LevelMeter label="Out" db={-14} height={140} />
+    </Fader>
+  )
 }
 
 function SliderDemo() {
@@ -293,7 +384,7 @@ function DialogDemo({ kind }: { kind: 'form' | 'confirm' | 'notice' | 'sheet' | 
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>{label}</Button>
       {open && kind === 'form' && (
-        <DialogShell onClose={close} size="lg" ariaLabel="Add a web page">
+        <DialogShell onClose={close} size="md" ariaLabel="Add a web page">
           {requestClose => (
             <>
               <DialogHeader icon={<Globe className="text-brand-legible" />} title="Add a web page" subtitle="The page and the pages it links to." />
@@ -325,7 +416,7 @@ function DialogDemo({ kind }: { kind: 'form' | 'confirm' | 'notice' | 'sheet' | 
       )}
       {open && kind === 'confirm' && (
         <ConfirmDialog title="Delete this source?" description="Its documents leave the index. The site itself is not changed. Source:" subject="Product wiki"
-          consequences={['80 documents are removed from search', 'Conversations keep their citations']}
+          consequences={['80 documents are removed from search', { kept: 'Conversations keep their citations' }]}
           confirmLabel="Delete" cancelLabel="Cancel" onConfirm={close} onCancel={close} />
       )}
       {open && kind === 'notice' && (
@@ -335,7 +426,7 @@ function DialogDemo({ kind }: { kind: 'form' | 'confirm' | 'notice' | 'sheet' | 
       )}
       {open && kind === 'sheet' && (
         <DialogShell onClose={close} size="md" sheet ariaLabel="Conversation history">
-          <DialogHeader title="Conversation history" wrapTitle />
+          <DialogHeader title="Conversation history" subtitle="Every conversation you had, newest first." wrapTitle />
           <DialogBody><Caption>A bottom sheet below sm, a centered dialog from it.</Caption></DialogBody>
         </DialogShell>
       )}
@@ -354,7 +445,9 @@ function StatusScreenDemo() {
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>Open StatusScreen</Button>
-      {open && <StatusScreen busy title="Restarting" action={<Button variant="secondary" onClick={() => setOpen(false)}>Close (gallery only)</Button>}>Proxyma is starting again with the new network settings.</StatusScreen>}
+      {/* Portaled, as the app's StatusLayer is: the gallery's page is a glass sheet, whose backdrop blur makes it the box a
+          `fixed` screen is placed in - inside it, the screen opened far up the page, out of sight. */}
+      {open && createPortal(<StatusScreen busy title="Restarting Proxyma" action={<Button variant="secondary" onClick={() => setOpen(false)}>Close (gallery only)</Button>}>Proxyma is starting again with the new network settings.</StatusScreen>, document.body)}
     </>
   )
 }
@@ -368,13 +461,14 @@ function SplashDemo() {
         <Button variant="secondary" onClick={() => setState('slow')}>after a minute</Button>
         <Button variant="secondary" onClick={() => setState('stopped')}>stopped</Button>
       </div>
-      {state && (
+      {state && createPortal(
         <div className="fixed inset-0 z-status flex flex-col items-center justify-center gap-4 p-4">
           <div className={MODAL_SCRIM_DARK} />
           <SplashScreen className="relative" turning={state !== 'stopped'} status={state === 'stopped' ? 'Proxyma has stopped' : 'Starting'}
             detail={state === 'slow' ? 'This is taking a little longer than usual. Please wait.' : state === 'stopped' ? 'You can close this page.' : null} />
           <Button variant="secondary" className="relative" onClick={() => setState(null)}>Close (gallery only)</Button>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )
@@ -392,7 +486,7 @@ function SettingsWindowDemo() {
           active={tab} onChange={setTab} title={tab === 'retention' ? 'Data retention' : 'Appearance'}
           notice={<Callout title="Read-only">Only a Super admin changes these.</Callout>}>
           <SettingsSections intro="How long the console keeps what it is sent.">
-            <SettingsSection title="Devices"><Input label="Release idle device bindings after (days)" defaultValue="0" /></SettingsSection>
+            <SettingsSection title="Devices" caption="When a computer's license seat is freed again."><Input label="Release idle device bindings after (days)" defaultValue="0" /></SettingsSection>
           </SettingsSections>
         </SettingsWindow>
       )}
@@ -416,7 +510,7 @@ function SettingsLayoutDemo() {
           <SettingsSection title="Sub-agents" caption="Work handed to agents that run beside the main one." toggle={{ checked: on, onChange: setOn }}>
             <Field label="Step limit" hint="Each step is one model call.">{id => <Input id={id} defaultValue="40" />}</Field>
           </SettingsSection>
-          <SettingsSection title="Danger zone" tone="danger"><Button variant="danger-quiet">Reset the agent</Button></SettingsSection>
+          <SettingsSection title="Danger zone" caption="Changes here cannot be undone." tone="danger"><Button variant="danger" className={DANGER_ZONE_ACTION}>Reset the agent</Button></SettingsSection>
         </SettingsSections>
       </SettingsLayout>
     </div>
@@ -548,13 +642,17 @@ function ChatDemo() {
 }
 
 function ToolGroupDemo() {
-  const [open, setOpen] = useState(false)
   return (
-    <ToolCallGroup open={open} onToggle={() => setOpen(o => !o)} toggleLabels={{ show: 'Show 3 earlier steps', hide: 'Hide earlier steps' }}
+    <ToolCallGroup
+      words={{ more: n => `Show ${n} more`, less: 'Show less' }}
       rows={[
-        { key: 'a', shown: open, node: <ToolCallRow icon={Search} state="done" label="Searched SBOMs for libfoo" elapsed="1s" /> },
-        { key: 'b', shown: open, node: <ToolCallRow icon={FileText} state="done" label="Read advisory.md" elapsed="1s" /> },
-        { key: 'c', shown: true, node: <ToolCallRow icon={Search} state="running" label="Searching tickets for SEC-412" /> },
+        { key: 'a', node: <ToolCallRow icon={Search} state="done" label="Searched SBOMs for libfoo" elapsed="1s" /> },
+        { key: 'b', node: <ToolCallRow icon={FileText} state="done" label="Read advisory.md" elapsed="1s" /> },
+        { key: 'c', node: <ToolCallRow icon={Search} state="done" label="Searched install base" elapsed="2s" /> },
+        { key: 'd', node: <ToolCallRow icon={FileText} state="done" label="Read sbom.json" elapsed="1s" /> },
+        { key: 'e', node: <ToolCallRow icon={Search} state="done" label="Searched customers on 4.2" elapsed="1s" /> },
+        { key: 'f', node: <ToolCallRow icon={FileText} state="done" label="Read release-notes.md" elapsed="1s" /> },
+        { key: 'g', running: true, node: <ToolCallRow icon={Search} state="running" label="Searching tickets for SEC-412" /> },
       ]} />
   )
 }
@@ -715,19 +813,22 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
   ErrorBoundary: [{ title: 'A part that fails, alone', render: () => <ErrorBoundaryDemo /> }],
 
   // Text
-  Title: [{ title: 'Title 18/600', render: () => <Title>Agents</Title> }],
+  Title: [{ title: 'Title 14/600', render: () => <Title>Agents</Title> }],
   PageTitle: [{ title: 'With meta and actions', wide: true, render: () => <PageTitle className="w-full" meta="42 sources, 12,840 documents" actions={<Button><Plus size={14} />Connect</Button>}>Sources</PageTitle> }],
   PageHero: [{ title: 'The empty page greeting', wide: true, render: () => <PageHero centered className="w-full" title="What do you need done?" subtitle="Ask about anything in your sources, or hand the agent a task." /> }],
-  SectionHeading: [
-    { title: 'With caption and action', render: () => <SectionHeading className="w-80" caption="Work handed to agents that run beside the main one." action={<ToggleSwitch checked onChange={noop} ariaLabel="Sub-agents" />}>Sub-agents</SectionHeading> },
-    { title: 'Danger', render: () => <SectionHeading tone="danger" flush>Danger zone</SectionHeading> },
+  Described: [
+    { title: 'A title and its tooltip', render: () => <span className="text-sm font-medium text-ink-primary"><Described description="Brought to the loudness below: the one to publish.">Mastered</Described></span> },
   ],
-  FieldLabel: [{ title: 'Label 14/500', render: () => <FieldLabel htmlFor="x">Step limit</FieldLabel> }],
+  SectionHeading: [
+    { title: 'Group heading with its switch', render: () => <SectionHeading className="w-80" caption="Work handed to agents that run beside the main one." action={<ToggleSwitch checked onChange={noop} ariaLabel="Sub-agents" />}>Sub-agents</SectionHeading> },
+    { title: 'Danger', render: () => <SectionHeading tone="danger" caption="Changes here cannot be undone." flush>Danger zone</SectionHeading> },
+  ],
+  FieldLabel: [{ title: 'Label 13/500', render: () => <FieldLabel htmlFor="x">Step limit</FieldLabel> }],
   Caption: [{ title: 'Tones', render: () => <div className="space-y-1"><Caption>Caption 12, caption ink.</Caption><Caption tone="warning" icon={ShieldAlert}>A warning caption with its glyph.</Caption><Caption tone="danger">A danger caption.</Caption><Caption tone="success">A success caption.</Caption><Caption tone="brand">A brand caption.</Caption></div> }],
   Eyebrow: [{ title: 'What a card shows', render: () => <Eyebrow action={<Button variant="hyperlink">View all</Button>}>Requests per day</Eyebrow> }],
   InlineCode: [{ title: 'Code in prose', render: () => <Paragraph>Run <InlineCode>proxyma --reset</InlineCode> to start again.</Paragraph> }],
   Readout: [{ title: 'Figures in a sentence', render: () => <Paragraph>Spent <Readout tone="default">$12.40</Readout> on <Readout tone="caption">1,284</Readout> calls; <Readout tone="danger">3</Readout> failed.</Paragraph> }],
-  Paragraph: [{ title: 'lead, body, small', render: () => <div className="w-80 space-y-2"><Paragraph size="lead">Your knowledge, and an agent that can use it.</Paragraph><Paragraph>Body text in a dialog or a card reads at 14px in secondary ink.</Paragraph><Paragraph size="small" tone="caption">A small note under a block.</Paragraph></div> }],
+  Paragraph: [{ title: 'lead, body, small', render: () => <div className="w-80 space-y-2"><Paragraph size="lead">Your knowledge, and an agent that can use it.</Paragraph><Paragraph>Body text in a dialog or a card reads at 13px in secondary ink.</Paragraph><Paragraph size="small" tone="caption">A small note under a block.</Paragraph></div> }],
   MetaList: [{ title: 'Facts joined by a dot', render: () => <MetaList className="text-xs text-ink-caption" items={['12 items', 'synced 3 min ago', false, 'shared']} /> }],
   ExternalLink: [{ title: 'The one link out', render: () => <Paragraph>Read the <ExternalLink href="https://proxyma.ai/docs/">manual</ExternalLink> first.</Paragraph> }],
 
@@ -757,6 +858,23 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
   SegmentedControl: [{ title: 'Boxed, text, warning', render: () => <SegDemo /> }],
   ToggleSwitch: [{ title: 'Sizes and states', render: () => <SwitchDemo /> }],
   Slider: [{ title: 'With a readout', render: () => <SliderDemo /> }],
+  Knob: [{ title: 'An amount and a boost or cut', render: () => <KnobDemo /> }],
+  Fader: [{ title: 'A channel level with its meter', render: () => <FaderDemo /> }],
+  LevelMeter: [
+    { title: 'A level and a reduction', render: () => <div className="flex gap-4"><LevelMeter label="In" db={-14} /><LevelMeter label="Out" db={-2} /><LevelMeter label="Comp" db={-4} kind="reduction" /></div> },
+    { title: 'Lying along a row', render: () => <div className="w-64 space-y-2"><LevelMeter orientation="horizontal" label="Out" db={-10} readout="-10 dB" /><LevelMeter orientation="horizontal" label="GR" db={-3} kind="reduction" readout="-3 dB" /></div> },
+  ],
+  OptionalLabel: [{ title: 'A field that may be left empty', render: () => <div className="w-72"><Input label={<OptionalLabel word="optional">Email</OptionalLabel>} placeholder="you@example.com" /></div> }],
+  RowStepper: [{ title: 'The third of five', render: () => <RowStepper ids={['a', 'b', 'c', 'd', 'e']} current="c" onGo={() => undefined} labels={{ previous: 'Previous entry', next: 'Next entry', place: (n, of) => `${n} of ${of}` }} /> }],
+  EditableText: [{ title: 'A name, click to edit', render: () => <div className="w-64"><EditableText value="Morning practice" label="Song name" onCommit={() => undefined} /></div> }],
+  SaveStatus: [{ title: 'Saving, then saved', render: () => <div className="flex gap-6"><SaveStatus word="saving" /><SaveStatus word="saved" /></div> }],
+  KitWordsProvider: [{ title: 'English words', render: () => <KitWordsProvider words={ENGLISH_KIT_WORDS}><SaveStatus word="saved" /></KitWordsProvider> }],
+  ColumnMenu: [{ title: 'Sorted, filtered, with its menu', render: () => <ColumnMenuDemo /> }],
+  ColumnsMenu: [{ title: 'The columns, to show or hide', render: () => <ColumnMenuDemo columnsMenu /> }],
+  RadialMeter: [{ title: 'A level, a reduction, both', render: () => <div className="flex gap-4"><RadialMeter label="Out" level={-9} /><RadialMeter label="Compressor" reduction={-4} /><RadialMeter label="Limiter" level={-2} reduction={-3} /></div> }],
+  Kbd: [{ title: 'Keys in a shortcut list', render: () => <div className="flex items-center gap-2"><Kbd>Space</Kbd><Kbd>Ctrl+D</Kbd><Kbd>?</Kbd></div> }],
+  StageMeter: [{ title: 'A level and a reduction in one bar', render: () => <div className="flex gap-4"><StageMeter label="Compressor" level={-12} reduction={-4} /><StageMeter label="Out" level={-6} /><StageMeter label="Expander" reduction={-8} /></div> }],
+  LevelBar: [{ title: 'A track volume with its meter, and a pan', render: () => <LevelBarDemo /> }],
   Divider: [{ title: 'Horizontal and vertical', render: () => <div className="w-72 space-y-3"><Divider /><div className="flex items-center gap-3 h-6"><Caption>Left</Caption><Divider vertical /><Caption>Right</Caption></div></div> }],
   CopyButton: [{ title: 'Icon, labelled, minted on demand', render: () => <div className="flex flex-wrap items-center gap-3"><CopyButton getText={() => 'copied'} label="Copy" copiedLabel="Copied" /><CopyButton variant="button" getText={() => 'copied'} label="Copy command" copiedLabel="Copied" /><CopyButton icon={Globe} status getText={async () => 'https://example/shared/x'} label="Copy share link" tooltip="A read-only link to this conversation" copiedLabel="Share link copied" /></div> }],
   CopyField: [{ title: 'A value to copy', render: () => <div className="w-80"><CopyField label="Deployment code" value="PXM-7F3A-2C91-D04E" copyLabel="Copy code" copiedLabel="Copied" hint="Send it to us to get an air-gapped trial key." /></div> }],
@@ -835,17 +953,17 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
 
   // Surfaces and states
   Card: [
-    { title: 'Subtle, outline, solid, danger, highlighted', wide: true, render: () => <div className="grid sm:grid-cols-2 gap-3 w-full"><Card><CardHeader title="Subtle" readout="7 days" /><Caption>The app's card.</Caption></Card><Card variant="outline"><CardHeader title="Outline" /><Caption>Border only - the site's cards.</Caption></Card><Card variant="solid"><CardHeader title="Solid" /><Caption>Over a picture.</Caption></Card><Card tone="danger"><SectionHeading tone="danger" flush>Danger zone</SectionHeading><Caption>Deletes everything.</Caption></Card><Card highlighted><CardHeader title="Highlighted" /><Caption>A brand border, never a glow.</Caption></Card><Card interactive tabIndex={0}><CardHeader title="Interactive" /><Caption>Opens something.</Caption></Card></div> },
+    { title: 'Subtle, outline, solid, danger, highlighted', wide: true, render: () => <div className="grid sm:grid-cols-2 gap-3 w-full"><Card><CardHeader title="Subtle" caption="Calls made in the last week." readout="7 days" /><Caption>The app's card.</Caption></Card><Card variant="outline"><CardHeader title="Outline" caption="Pricing for one team." /><Caption>Border only - the site's cards.</Caption></Card><Card variant="solid"><CardHeader title="Solid" caption="The newest upload on the channel." /><Caption>Over a picture.</Caption></Card><Card tone="danger"><SectionHeading tone="danger" caption="Changes here cannot be undone." flush>Danger zone</SectionHeading><Caption>Deletes everything.</Caption></Card><Card highlighted><CardHeader title="Highlighted" caption="The plan most teams choose." /><Caption>A brand border, never a glow.</Caption></Card><Card interactive tabIndex={0}><CardHeader title="Interactive" caption="Opens the source and its documents." /><Caption>Opens something.</Caption></Card></div> },
     { title: 'States of a record', wide: true, render: () => <div className="grid sm:grid-cols-3 gap-3 w-full"><Card state="proposed"><Eyebrow>Proposed</Eyebrow><Caption>Not confirmed yet.</Caption></Card><Card state="agent"><Eyebrow>From the agent</Eyebrow><Caption>Proposed by the agent.</Caption></Card><Card state="confirmed"><Eyebrow>Confirmed</Eyebrow><Caption>A person decided it.</Caption></Card></div> },
   ],
-  CardHeader: [{ title: 'Eyebrow, readout, actions', render: () => <Card className="w-80"><CardHeader title="Requests per day" readout="1,284" actions={<Button variant="hyperlink">Export</Button>} divided /><CardBody><Caption>The body.</Caption></CardBody></Card> }],
+  CardHeader: [{ title: 'Title, caption, readout, actions', render: () => <Card className="w-80"><CardHeader title="Requests per day" caption="Calls the server answered each day." readout="1,284" actions={<Button variant="hyperlink">Export</Button>} divided /><CardBody><Caption>The body.</Caption></CardBody></Card> }],
   CardBody: [{ title: 'A padded body', render: () => <Card padding="none" className="w-80"><CardBody><Caption>CardBody pads a padding-none card.</Caption></CardBody></Card> }],
-  ChartCard: [{ title: 'One chart in a card', wide: true, render: () => <div className="grid sm:grid-cols-2 gap-3 w-full"><ChartCard title="Calls per day" readout="1,284"><div className="h-full rounded-md bg-brand-accent/20" /></ChartCard><ChartCard title="Latency" readout="p95 1.2s"><div className="h-full rounded-md bg-chart-2/20" /></ChartCard></div> },
-    { title: 'A ranked list beside a chart', wide: true, render: () => <div className="grid sm:grid-cols-2 gap-3 w-full"><ChartCard title="Active time"><div className="h-full rounded-md bg-brand-accent/20" /></ChartCard><ChartCard title="Features used" readout="2,524 calls" flow><BarList label="Features used" rows={[...['Indexing', 'Chat', 'Search', 'Settings', 'Files', 'Key accounts', 'Administration', 'Connections'].map((label, i): BarListRow => ({ key: label, label, value: 1284 - i * 150 })), { key: 'other', label: 'Other', value: 147, muted: true }]} /></ChartCard></div> }],
+  ChartCard: [{ title: 'One chart in a card', wide: true, render: () => <div className="grid sm:grid-cols-2 gap-3 w-full"><ChartCard title="Calls per day" caption="Model calls made each day this month." readout="1,284"><div className="h-full rounded-md bg-brand-accent/20" /></ChartCard><ChartCard title="Latency" caption="How long answers took to arrive." readout="p95 1.2s"><div className="h-full rounded-md bg-chart-2/20" /></ChartCard></div> },
+    { title: 'A ranked list beside a chart', wide: true, render: () => <div className="grid sm:grid-cols-2 gap-3 w-full"><ChartCard title="Active time" caption="Hours the app was in use each day."><div className="h-full rounded-md bg-brand-accent/20" /></ChartCard><ChartCard title="Features used" caption="Which parts of the app were used most." readout="2,524 calls" flow><BarList label="Features used" rows={[...['Indexing', 'Chat', 'Search', 'Settings', 'Files', 'Key accounts', 'Administration', 'Connections'].map((label, i): BarListRow => ({ key: label, label, value: 1284 - i * 150 })), { key: 'other', label: 'Other', value: 147, muted: true }]} /></ChartCard></div> }],
   StatTile: [{ title: 'Label over figure', wide: true, render: () => <StatGrid className="w-full"><StatTile label="Sources" value={42} /><StatTile label="Documents" value={12840} sub="+320 this week" /><StatTile label="Spend this month" value="$12.40" /><StatTile label="Errors" value={3} selected onSelect={noop} /></StatGrid> }],
   StatGrid: [{ title: 'Three across', wide: true, render: () => <StatGrid columns={3} className="w-full"><StatTile label="Seats" value={25} /><StatTile label="In use" value={18} /><StatTile label="Loading" value={0} loading /></StatGrid> }],
   FilterTiles: [{ title: 'Tiles that are the filter', wide: true, render: () => <FilterTilesDemo /> }],
-  Callout: [{ title: 'Tones', wide: true, render: () => <div className="w-full space-y-3"><Callout title="Read-only">Only a super admin can change this page.</Callout><Callout tone="info" title="Note">Indexing runs in the background.</Callout><Callout tone="warning" title="Restart needed" actions={<><Button size="sm">Restart now</Button><Button variant="quiet">Later</Button></>}>The proxy change takes effect after a restart.</Callout><Callout tone="danger" title="The key was refused">Check that it has not expired.</Callout><Callout tone="success" title="Connected">The test reached the server.</Callout></div> }],
+  Callout: [{ title: 'Tones', wide: true, render: () => <div className="w-full space-y-3"><Callout title="Read-only">Only a super admin can change this page.</Callout><Callout tone="info" title="Note">Indexing runs in the background.</Callout><Callout tone="warning" title="Restart Proxyma to apply" actions={<><Button size="sm">Restart Proxyma</Button><Button variant="quiet">Later</Button></>}>The proxy change takes effect once Proxyma starts again.</Callout><Callout tone="danger" title="The key was refused">Check that it has not expired.</Callout><Callout tone="success" title="Connected">The test reached the server.</Callout></div> }],
   Banner: [{ title: 'The strip above a page', wide: true, render: () => <div className="w-full space-y-2"><Banner tone="info" title="Public sandbox -" action={<button type="button" className={textLink()}>Sign in</button>} onDismiss={noop} dismissLabel="Dismiss">everything is deleted every night.</Banner><Banner tone="warning">Maintenance mode is on.</Banner><Banner tone="neutral" icon={null}>A neutral banner with no glyph.</Banner></div> }],
   EmptyState: [{ title: 'A sentence and one action', render: () => <EmptyState className="w-80" title="No skills yet" action={<Button size="sm"><Plus size={14} />Add skill</Button>}>A skill teaches the agent a procedure. Add one and it can be loaded with /.</EmptyState> }],
   LoadingState: [{ title: 'A region loading', render: () => <LoadingState label="Loading preview" /> }],
@@ -946,7 +1064,7 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
     { title: 'A bottom sheet on a phone', render: () => <DialogDemo kind="sheet" /> },
   ],
   DialogHeader: [{ title: 'Divided header (static)', wide: true, render: () => <div className={box}><DialogHeader icon={<Globe className="text-brand-legible" />} title="Add a web page" subtitle="The page and the pages it links to." actions={<ActionMenu label="More" groups={[[{ label: 'Duplicate', onSelect: noop }]]} />} /></div> }],
-  DialogTitle: [{ title: '18/600', render: () => <DialogTitle>Delete this source?</DialogTitle> }],
+  DialogTitle: [{ title: '14/600', render: () => <DialogTitle>Delete this source?</DialogTitle> }],
   DialogDescription: [{ title: 'Body and caption', render: () => <div className="w-80 space-y-2"><DialogDescription>Its documents leave the index.</DialogDescription><DialogDescription tone="caption">Fields below are optional.</DialogDescription></div> }],
   DialogBody: [{ title: 'Padded body (static)', wide: true, render: () => <div className={box}><DialogBody><Caption>The dialog's padded body.</Caption></DialogBody></div> }],
   DialogFooter: [{ title: 'Actions with a status at the start', wide: true, render: () => <div className={box}><DialogFooter start={<InlineNotice tone="success">Reachable.</InlineNotice>}><Button variant="secondary">Cancel</Button><Button>Add</Button></DialogFooter></div> }],
@@ -957,7 +1075,7 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
     <Popover placement="bottom-start" trigger={({ open, toggle, ref }) => <button ref={ref} type="button" className={buttonClass('secondary')} onClick={toggle} aria-haspopup="menu" aria-expanded={open}>Popover menu</button>}>
       {close => (
         <>
-          <MenuGroup label="Sources">
+          <MenuGroup label="Sources" caption="What the assistant reads.">
             <MenuRow icon={<Folder />} title="Local folder" description="Index a folder on this machine" onSelect={close} />
             <MenuRow icon={<Globe />} title="Web page" onSelect={close} />
             <MenuRow icon={<Users />} title="Microsoft 365" trailing="lock" tone="locked" onSelect={close} />
@@ -969,9 +1087,10 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
   ) }],
   MenuRow: [{ title: 'Rows in a static panel', render: () => <div className="w-64 surface-float border rounded-lg shadow-float overflow-hidden" role="menu" aria-label="Rows"><MenuGroup><MenuRow icon={<KeyRound />} title="Ask" description="Asks before each change" trailing="check" role="menuitemradio" onSelect={noop} /><MenuRow icon={<ShieldAlert />} title="Auto" onSelect={noop} /><MenuRow title="Delete" tone="danger" onSelect={noop} /></MenuGroup></div> }],
   MenuEmpty: [{ title: 'A menu with no rows', render: () => <div className="w-64 surface-float border rounded-lg shadow-float overflow-hidden"><MenuEmpty>No skills yet.</MenuEmpty></div> }],
+  PointerMenu: [{ title: 'The right-click menu of an item', render: () => <ContextMenuDemo /> }],
   ActionMenu: [{ title: 'The "more" menu', render: () => <ActionMenu label="More actions" groups={[[{ label: 'Sync now', icon: <RefreshCw size={15} />, onSelect: noop }, { label: 'Configure', onSelect: noop }], [{ label: 'Delete', danger: true, onSelect: noop }]]} /> }],
   MenuSurface: [{ title: 'An account menu', render: () => <MenuSurfaceDemo /> }],
-  MenuGroup: [{ title: 'Groups with a caption', render: () => <div className="w-64 surface-float border rounded-lg shadow-float overflow-hidden"><MenuGroup label="Files"><button type="button" className={menuRow()}>Upload</button></MenuGroup><MenuGroup label="Web"><button type="button" className={menuRow()}>Web page</button></MenuGroup></div> }],
+  MenuGroup: [{ title: 'Groups with a caption', render: () => <div className="w-64 surface-float border rounded-lg shadow-float overflow-hidden"><MenuGroup label="Files" caption="Folders and files on this computer."><button type="button" className={menuRow()}>Upload</button></MenuGroup><MenuGroup label="Web" caption="What this group holds."><button type="button" className={menuRow()}>Web page</button></MenuGroup></div> }],
   MenuIdentity: [{ title: 'Who is signed in', render: () => <div className="w-64 surface-float border rounded-lg shadow-float overflow-hidden"><MenuIdentity>anna.weber@northwind.example</MenuIdentity></div> }],
   SubmenuRow: [{ title: 'A row that opens choices', render: () => <SubmenuDemo /> }],
   SubNavTabs: [{ title: 'Sub-page tabs (arrows move)', wide: true, render: () => <TabsDemo /> }],
@@ -982,7 +1101,7 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
   ActivityLine: [{ title: 'Running, done, waiting', wide: true, render: () => <div className="space-y-1"><ActivityLine icon={Brain} state="running" label="Thinking" elapsed="4s" /><ActivityLine icon={FileSearch} state="done" label="Searched 3 sources" elapsed="12s" open={false} onToggle={noop} /><ActivityLine icon={Brain} state="running" label="Waiting for the model" note="retry 2" noteTone="warning" elapsed="18s" /></div> }],
   ActivityFeed: [{ title: 'A scrolling box of lines', render: () => <ActivityFeed className="w-80">{['Read release-notes.md', 'Searched tickets', 'Read advisory.md', 'Searched SBOMs', 'Read sbom.json', 'Searched install base', 'Wrote the report'].map((l, i) => <ActivityLine key={i} icon={FileSearch} state="done" label={l} />)}</ActivityFeed> }],
   ToolCallRow: [{ title: 'A tool call', wide: true, render: () => <div className="space-y-1"><ToolCallRow icon={Search} state="running" label="Searching install base for DX-400" /><ToolCallRow icon={Search} state="done" label="Searched install base" elapsed="2s" onOpen={noop} /><ToolCallRow icon={FileText} state="failed" label="Read sbom-dx400.json" error="File not found in the index" onOpen={noop} /></div> }],
-  ToolCallGroup: [{ title: 'Folded calls', wide: true, render: () => <ToolGroupDemo /> }],
+  ToolCallGroup: [{ title: 'The five latest, and more above', wide: true, render: () => <ToolGroupDemo /> }],
   SubAgentPanel: [{ title: 'A sub-agent at work', wide: true, render: () => <SubAgentDemo /> }],
   PromptCard: [
     { title: 'Approve a write', wide: true, render: () => <PromptCard icon={PenLine} tone="warning" title="Creating SEC-412 in Jira" ariaLabel="Approve this change" status="Denied automatically in 0:42" actions={<><Button variant="secondary">Allow for this conversation</Button><Button>Allow once</Button><Button variant="danger-quiet" className="ml-2">Deny</Button></>}><Caption>Project: SEC - Priority: Highest</Caption></PromptCard> },
@@ -1066,7 +1185,7 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
   GlassFrame: [{ title: 'The glass shell', wide: true, render: () => (
     <div className={`${box} h-[320px] relative overflow-hidden isolate app-field`}>
       <GlassFrame sidebar={<AppSidebar ariaLabel="Main" folded={false} head={<div className="px-2.5 h-11 flex items-center font-semibold">Proxyma</div>} foot={<button type="button" className={sidebarRow()}>Settings</button>}><button type="button" className={sidebarRow({ active: true })}>Chat</button><button type="button" className={sidebarRow()}>Sources</button></AppSidebar>}>
-        <div className="p-6 space-y-3"><Caption>The page: a glass sheet inside the frame, teal light in two corners.</Caption><Card className="max-w-sm"><Caption>A card: glass on the glass, no blur of its own.</Caption></Card></div>
+        <div className="p-6 space-y-3"><Caption>The page: a glass sheet inside the frame.</Caption><Card className="max-w-sm"><Caption>A card: glass on the glass, no blur of its own.</Caption></Card></div>
       </GlassFrame>
     </div>
   ) }],
@@ -1075,16 +1194,16 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
       labels={{ minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close' }} />
   ) }],
   AppSidebar: [{ title: 'The sidebar', render: () => (
-    <div className={`${box} h-[280px] flex app-glass rounded-[22px] p-2`}>
+    <div className={`${box} h-[280px] flex app-glass rounded-2xl p-2`}>
       <AppSidebar ariaLabel="Main" folded={false} head={<div className="px-2.5 h-11 flex items-center font-semibold">Proxyma</div>} foot={<button type="button" className={sidebarRow()}>Settings</button>}>
         <button type="button" className={sidebarRow()}>New chat</button>
         <button type="button" className={sidebarRow({ active: true })}>Constellations</button>
-        <SidebarSection title="Recent chats" />
+        <SidebarSection title="Recent chats" caption="Your latest conversations." />
         <button type="button" className={sidebarRow()}>Quarterly revenue by region</button>
       </AppSidebar>
     </div>
   ) }],
-  SidebarSection: [{ title: 'A sidebar heading', render: () => <div className="w-60"><SidebarSection title="Recent chats" /></div> }],
+  SidebarSection: [{ title: 'A sidebar heading', render: () => <div className="w-60"><SidebarSection title="Recent chats" caption="Your latest conversations." /></div> }],
 
   // Screens and settings
   Page: [{ title: 'The page column', wide: true, render: () => <div className={box}><Page><PageHeader title="Sources" meta="42 sources" /><Caption>A page's content in the header's width, with the page rhythm.</Caption></Page></div> }],
@@ -1102,12 +1221,18 @@ export const SPECIMENS: Record<string, KitSpecimen[]> = {
   ) }],
   FormAlert: [{ title: 'A form verdict', render: () => <div className="w-80 space-y-2"><FormAlert>The email or password is wrong.</FormAlert><FormAlert tone="success">We sent a reset link.</FormAlert><FormAlert tone="info">The link expires in an hour.</FormAlert></div> }],
   OrDivider: [{ title: 'Or', render: () => <div className="w-72"><OrDivider label="or" /></div> }],
-  BootScreen: [{ title: 'Starting, and unreachable', wide: true, render: () => <div className="grid sm:grid-cols-2 gap-3 w-full"><div className={`${box} h-48`}><BootScreen logo={<Logo />} label="Starting" /></div><div className={`${box} h-48`}><BootScreen logo={<Logo />} message="The server cannot be reached. It may be restarting." action={<Button variant="secondary">Try again</Button>} /></div></div> }],
+  BootScreen: [{ title: 'Starting, and unreachable', wide: true, render: () => <div className="grid sm:grid-cols-2 gap-3 w-full"><div className={`${box} h-48`}><BootScreen logo={<Logo />} label="Starting" /></div><div className={`${box} h-48`}><BootScreen logo={<Logo />} message="Proxyma cannot be reached. It may be starting again." action={<Button variant="secondary">Try again</Button>} /></div></div> }],
   StatusScreen: [{ title: 'Restarting', render: () => <StatusScreenDemo /> }],
   SplashScreen: [{ title: 'The desktop splash', render: () => <SplashDemo /> }],
   SettingsLayout: [{ title: 'The settings window, inside', wide: true, render: () => <SettingsLayoutDemo /> }],
   SettingsRail: [{ title: 'Grouped rail', wide: true, render: () => <SettingsLayoutDemo /> }],
   SettingsSections: [{ title: 'Ruled sections', wide: true, render: () => <SettingsLayoutDemo /> }],
+  SettingsIntro: [{ title: 'Over a grid of cards', render: () => (
+    <div className="space-y-6 pt-6">
+      <SettingsIntro>Whose video it is: the name, the logo, the colors and the titles.</SettingsIntro>
+      <div className="grid gap-4 sm:grid-cols-2"><Card>First</Card><Card>Second</Card></div>
+    </div>
+  ) }],
   SettingsSection: [{ title: 'A section with a switch', wide: true, render: () => <SettingsLayoutDemo /> }],
   SaveBar: [{ title: 'Pending changes', wide: true, render: () => <div className={box}><SaveBar dirty saving={false} status={null} onCancel={noop} onSave={noop} labels={{ cancel: 'Cancel', save: 'Save', saving: 'Saving...' }} /></div> }],
   SettingsWindow: [{ title: 'The whole window', render: () => <SettingsWindowDemo /> }],

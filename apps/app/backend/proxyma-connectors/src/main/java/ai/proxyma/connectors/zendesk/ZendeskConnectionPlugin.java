@@ -149,7 +149,7 @@ public class ZendeskConnectionPlugin implements ConnectionPlugin {
             if (e.status() == 404) {
                 // The subdomain sentence only when the subdomain is what was used.
                 if (connection.hasBaseUrl()) {
-                    return ConnectionTestResult.failed("Zendesk has nothing at {address}. Check the connection's address.",
+                    return ConnectionTestResult.failed("No Zendesk account found at {address}. Check the connection's address.",
                             "address", ZendeskApi.accountUrl(connection));
                 }
                 return ConnectionTestResult.failed("Zendesk has no account at that subdomain. Check the subdomain.");

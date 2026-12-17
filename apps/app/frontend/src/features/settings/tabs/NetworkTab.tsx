@@ -3,7 +3,7 @@ import {
   Callout, Field, FormStack, InlineCode, ListEditor, Presence, RadioGroupSkeleton, SettingsSection,
   SettingsSections,
 } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { useSettings } from '../hooks/useSettings'
 import { useSettingGroup } from '../hooks/useSettingGroup'
 import { TabFieldsSkeleton, useResolved, useSettingsSaver } from '../pages/shared'
@@ -49,15 +49,17 @@ export function NetworkTab({ trackChange, pending }: TabProps) {
   if (isLoading) return <NetworkTabSkeleton />
 
   return (
-    <SettingsSections>
-      {/* One sub-section: the mode and whatever it reveals belong together. The restart it needs is
-          said here, and again by the banner once it is saved. */}
+    <SettingsSections intro={t('How Proxyma reaches the internet.')}>
+      {/* One group: the mode and whatever it reveals belong together, each a field under its own name (the add-ons'
+          grammar, 2026-12-12). The restart it needs is the mode's tooltip, and said again by the banner once it is saved. */}
       <SettingsSection
-        title={t('Proxy mode')}
-        caption={t('How outgoing traffic is routed. Changes apply after Proxyma restarts.')}
+        title={t('Proxy')}
+        caption={t('The proxy for outgoing traffic.')}
       >
         <div className="space-y-6" {...group.bind}>
           <ChoiceField
+            label={t('Proxy mode')}
+            hint={t('How outgoing traffic is routed. Changes apply after Proxyma restarts.')}
             value={mode}
             onChange={edit('mode', savedMode)}
             options={PROXY_MODES}
@@ -74,12 +76,16 @@ export function NetworkTab({ trackChange, pending }: TabProps) {
             <FormStack>
               <SettingText
                 label={t('HTTPS proxy')}
+                hint={t('The proxy for HTTPS traffic.')}
+                wide
                 value={group.value('proxy', 'https-proxy', savedHttps)}
                 onCommit={edit('https-proxy', savedHttps)}
                 placeholder="http://proxy.example.com:8080"
               />
               <SettingText
                 label={t('HTTP proxy')}
+                hint={t('The proxy for HTTP traffic.')}
+                wide
                 value={group.value('proxy', 'http-proxy', savedHttp)}
                 onCommit={edit('http-proxy', savedHttp)}
                 placeholder="http://proxy.example.com:8080"
@@ -87,6 +93,7 @@ export function NetworkTab({ trackChange, pending }: TabProps) {
               <SettingText
                 label={t('No proxy')}
                 hint={t('Comma-separated hosts that skip the proxy.')}
+                wide
                 value={group.value('proxy', 'no-proxy', savedNoProxy)}
                 onCommit={edit('no-proxy', savedNoProxy)}
                 placeholder="localhost,127.0.0.1,::1"

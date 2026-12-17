@@ -76,7 +76,7 @@ final class GitLabSession implements ConnectorSession {
     GitLabSession(SourceContext context) {
         this.context = context;
         this.path = GitLabConnectorPlugin.path(context.config());
-        if (path.isEmpty()) throw new ConnectorException("A GitLab source needs the path of its project or group.");
+        if (path.isEmpty()) throw new ConnectorException("A GitLab source needs the path of the project or group.");
         this.api = GitLabApi.client(context.http(), context.connection());
     }
 
@@ -89,10 +89,10 @@ final class GitLabSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 404) {
-                return AccessCheck.failed("GitLab has no project or group " + path + ", or the token cannot see it.");
+                return AccessCheck.failed("GitLab has no project or group " + path + ", or the token cannot see that project or group.");
             }
             if (e.status() == 401) {
-                return AccessCheck.failed("GitLab did not accept the token. Replace it in Settings > Connections.");
+                return AccessCheck.failed("GitLab did not accept the token; replace the token in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {
@@ -315,7 +315,7 @@ final class GitLabSession implements ConnectorSession {
         if (head.status() == 404 || head.status() == 410) throw api.failure(head);
         String size = head.ok() ? head.header("X-Gitlab-Size") : null;
         if (size != null && size.trim().matches("\\d+") && Long.parseLong(size.trim()) > MAX_DOC_BYTES) {
-            throw new ConnectorException(file + " is larger than 1 MB, so it is not read as documentation.");
+            throw new ConnectorException(file + " is not read as documentation because the file is larger than 1 MB.");
         }
         return api.stream(base + "/raw", Map.of("ref", branch), Map.of());
     }

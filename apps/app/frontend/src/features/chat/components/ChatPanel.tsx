@@ -5,6 +5,7 @@ import { ChatComposer } from './ChatComposer'
 import { ChatHistoryModal } from './ChatHistoryModal'
 import { useAgentTranscript } from './AgentTranscriptDialog'
 import { AgentTranscriptContext } from './agentTranscriptContext'
+import { ToolCardContext, type ToolCardRenderer } from './toolCardContext'
 import { useChat } from '../hooks/useChat'
 import { useAttachmentUploader } from '../hooks/useAttachmentUploader'
 import { bindsBeforeSend, withPanelSkills } from '../utils/panelSend'
@@ -116,6 +117,19 @@ export interface ChatPanelProps {
    */
   outbox?: { id: number; text: string } | null
   onOutboxTaken?: (id: number) => void
+  /**
+   * The page's own card for a call of its module's tools, drawn in the call's place in the thread (toolCardContext.ts) - the
+   * Karaoke song assistant's proposals. Keep it stable between renders.
+   */
+  toolCard?: ToolCardRenderer
+  /**
+   * A message here is words and files, nothing else: the chat of a product of its own inside the app - a YouTube channel's
+   * assistant (the maintainer, 2026-12-14: "don't show and don't allow to use anything not related to this add-on e.g.
+   * skills, sources, connectors"). An attach button in the + menu's place, files pasted and dropped as anywhere, and "/"
+   * and "@" are typed as they are; what an older draft had picked is not sent. The server takes no more either
+   * (ChatModule.ownToolSetsOnly, takesFiles).
+   */
+  plainMessages?: boolean
 }
 
 /**
@@ -127,7 +141,9 @@ export interface ChatPanelProps {
 export function ChatPanel(props: ChatPanelProps) {
   return (
     <ChatInstanceProvider instanceKey={props.instanceKey} surface={props.surface}>
-      <ChatPanelBody {...props} />
+      <ToolCardContext.Provider value={props.toolCard ?? null}>
+        <ChatPanelBody {...props} />
+      </ToolCardContext.Provider>
     </ChatInstanceProvider>
   )
 }
@@ -142,6 +158,7 @@ function ChatPanelBody({
   instanceKey, conversationId, skillMentions, onConversationCreated, onNewConversation, onOpenConversation, history,
   onConversationDeleted, header, emptyTitle, emptyDescription, suggestions = NO_NAMES, placeholder, className, readOnly = false,
   mailText = false, personOnly = false, hiddenTools, refresh = null, agentWorking, outbox = null, onOutboxTaken,
+  plainMessages = false,
 }: ChatPanelProps) {
   const { t } = useTranslation()
   // A phone-length placeholder: the long one is cut on a phone (the mobile audit, 2026-11-16).
@@ -255,7 +272,7 @@ function ChatPanelBody({
     const msg = text.trim()
     if (!msg) return
     const done = attachments.filter(a => a.status === 'done').map(a => a.fileName!)
-    void deliver(msg, mentions, done, done, picked).then(sent => {
+    void (plainMessages ? deliver(msg, NO_NAMES, done, done) : deliver(msg, mentions, done, done, picked)).then(sent => {
       if (!sent) return
       setText('')
       setMentions([])
@@ -335,6 +352,7 @@ function ChatPanelBody({
           mailText={mailText}
           personOnly={personOnly}
           hiddenTools={hiddenTools}
+          onAnswerTold={readOnly ? undefined : async text => { await deliver(text) }}
         />
       )}
       </FadeSwap>
@@ -345,13 +363,14 @@ function ChatPanelBody({
           onSend={handleSend}
           onStop={stop}
           streaming={streaming}
-          placeholder={placeholder ?? (phone ? t('Ask anything') : t('Type @ to mention a source or / to use a skill'))}
-          mentions={mentions}
+          placeholder={placeholder ?? (phone || plainMessages ? t('Ask anything') : t('Type @ to mention a source or / to use a skill'))}
+          plainMessages={plainMessages}
+          mentions={plainMessages ? NO_NAMES : mentions}
           onMentionsChange={setMentions}
           attachments={attachments}
           onFiles={uploader.handleFiles}
           onRemoveAttachment={uploader.removeAttachment}
-          skillMentions={picked}
+          skillMentions={plainMessages ? NO_NAMES : picked}
           onSkillMentionsChange={setPicked}
           conversationId={serverKnows ? openId : undefined}
           condensing={condensing}

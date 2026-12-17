@@ -102,19 +102,19 @@ export function AccountTab() {
       setConfirmingDelete(false)
       addToast(res.mode === 'sso-data-only'
         ? t('Your data has been deleted.')
-        : t('Your account will be deleted in {days} days unless you recover it.',
+        : t('Your account will be deleted in {days} days unless you recover the account.',
             { days: res.graceDays }),
         'success')
       queryClient.invalidateQueries({ queryKey: ['me'] })
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to request account deletion.'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not request account deletion'), e), 'danger'),
   })
 
   if (!user) return null
   const role = roleLabel(user.role, t)
 
   return (
-    <SettingsSections>
+    <SettingsSections intro={t('Who you are signed in as, what you use, and your data.')}>
       {/* Who you are, and the one thing you do with it here - sign out - on the same row. Under it,
           how you sign in, where SSO is the way. */}
       <List>
@@ -143,7 +143,7 @@ export function AccountTab() {
       </List>
 
       {quotaEnabled && (
-        <SettingsSection title={t('Usage')} gap="list">
+        <SettingsSection title={t('Usage')} caption={t('How much of your storage and AI allowance is used.')} gap="list">
           <FormStack>
             {/* Each quota fades in over its skeleton as it arrives (FadeSwap), rather than the
                 bone being swapped for the line in one frame. */}
@@ -173,7 +173,7 @@ export function AccountTab() {
                     the two can't drift - see formatSessionReset for why spend, not the
                     timestamp, decides which state this is in. */}
                 <QuotaLine
-                  label={t('Session token quota')}
+                  label={t('5-hour spending limit')}
                   used={tokenQuota.fiveHourSpendUsd}
                   idle={formatSessionReset(tokenQuota.fiveHourSpendUsd, tokenQuota.fiveHourResetsAt, t)}
                 >
@@ -186,7 +186,7 @@ export function AccountTab() {
                   />
                 </QuotaLine>
                 <QuotaLine
-                  label={t('Weekly token quota')}
+                  label={t('Weekly spending limit')}
                   used={tokenQuota.weeklySpendUsd}
                   idle={t('Resets {at}', { at: dates.dateTime(tokenQuota.weeklyResetsAt) })}
                 >
@@ -199,7 +199,7 @@ export function AccountTab() {
                   />
                 </QuotaLine>
                 <QuotaLine
-                  label={t('Monthly token quota')}
+                  label={t('Monthly spending limit')}
                   used={tokenQuota.currentCycleSpendUsd}
                   idle={t('Resets {at}', { at: dates.dateTime(tokenQuota.cycleResetsAt) })}
                 >

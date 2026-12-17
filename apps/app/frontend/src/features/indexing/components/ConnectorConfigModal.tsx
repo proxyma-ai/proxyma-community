@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import {
   Button, Caption, DialogBody, DialogFooter, DialogHeader, DialogNotice, Divider, FormStack, InlineNotice,
-  Input, Presence,
+  Input, Presence, OptionalLabel,
 } from '@/components/ui/kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { keys } from '@/services/queryKeys'
@@ -119,6 +119,12 @@ export function ConnectorConfigModal({ type, onClose }: Props) {
       if ((values[f.key] ?? '').trim() === '') errors[f.key] = t('Required')
     }
     if (type === 'webpage') {
+      // The address is checked on its field (the 2026-12-09 UX audit): "example.com" or a typo went
+      // to the server, whose answer came only after a save. The rule is the server's (ConnectorService) and fieldForm.ts's for a URL field.
+      const url = (values.seedUrl ?? '').trim()
+      if (url !== '' && !/^https?:\/\/[^\s/?#]+/i.test(url)) {
+        errors.seedUrl = t('Must start with http:// or https://')
+      }
       const depth = Number(crawl.maxDepth)
       const pages = Number(crawl.maxPages)
       if (!Number.isInteger(depth) || depth < 0 || depth > limits.maxDepth) {
@@ -169,7 +175,7 @@ export function ConnectorConfigModal({ type, onClose }: Props) {
       // This caller already has the source (ConnectorService.asNewSource) - said in the reader's
       // language from the name the server returns, never as its English sentence.
       if (ax.response?.status === 409 && ax.response.data?.error === 'already_registered') {
-        setError(t('"{name}" is already one of your sources. Open it on the Sources page to sync it or change its settings.', { name: ax.response.data.name ?? '' }))
+        setError(t('"{name}" is already one of your sources. Sync or configure the source on the Sources page.', { name: ax.response.data.name ?? '' }))
         return
       }
       if (ax.response?.status === 409 && ax.response.data?.error === 'duplicate') {
@@ -178,7 +184,7 @@ export function ConnectorConfigModal({ type, onClose }: Props) {
       }
       // The server's own sentence - a rejected crawl bound, a malformed seed URL (a ProblemDetail's
       // `detail`) - never a machine code or axios's "Request failed with status code 400".
-      setError(apiErrorText(e) ?? t('Failed to register'))
+      setError(apiErrorText(e) ?? t('Could not add source'))
     } finally { setSaving(false) }
   }
 
@@ -190,7 +196,7 @@ export function ConnectorConfigModal({ type, onClose }: Props) {
       closable={!saving}
       dirty={dirty}
       initialFocus="first-field"
-      size="lg"
+      size="md"
       ariaLabel={title}
     >
       {requestClose => (<>
@@ -198,6 +204,10 @@ export function ConnectorConfigModal({ type, onClose }: Props) {
           // The type's mark before the title, as on the source's card once it exists.
           icon={<SourceTypeMark type={type} size={20} className="text-brand-legible" />}
           title={title}
+          // What this type reads, in the catalog's words - a site is crawled, a share is a file server's folder.
+          subtitle={duplicateMatch
+            ? t('You can use the shared copy instead of adding your own.')
+            : descriptor?.description ? t(descriptor.description) : t('Choose what the assistant reads from this service.')}
         />
 
         <DialogBody className="flex-1 flex flex-col justify-center">
@@ -206,7 +216,7 @@ export function ConnectorConfigModal({ type, onClose }: Props) {
               {/* One sentence with the name in its slot, so a language can put the name where it goes. */}
               <p>
                 <Rich
-                  text={t('Another user already shares {name}. Skip to use their copy for free.')}
+                  text={t('Another user already shares {name}. Skip to use the shared copy at no extra cost.')}
                   parts={{ name: <span className="text-ink-primary">{duplicateMatch.matchedConnectorName}</span> }}
                 />
               </p>
@@ -253,8 +263,8 @@ export function ConnectorConfigModal({ type, onClose }: Props) {
               {type === 'webpage' && (
                 <>
                   <Input
-                    label={t('Name (optional)')}
-                    placeholder={t("Defaults to the page's own title")}
+                    label={<OptionalLabel word={t('optional')}>{t('Name')}</OptionalLabel>}
+                    placeholder={t("Defaults to the page title")}
                     value={wpName}
                     onChange={e => setWpName(e.target.value)}
                   />

@@ -418,6 +418,10 @@ public class ChromaStoreService implements VectorStoreService {
     @Override
     public void upsert(String collectionId, List<Document> documents) {
         if (documents == null || documents.isEmpty()) return;
+        // ChromaDB never answered (api() has waited for it): said as that, rather than as the builder's own check
+        // ("ChromaApi must not be null") under the collection's id, which is what an item showed (the UI review,
+        // 2026-12-06).
+        if (api() == null) throw new IllegalStateException(Failures.INDEX_NOT_RUNNING);
         // `add` embeds before it stores, so it takes a slot of the embedding limit - the one the
         // setting has always described and, until 2026-10-01, this store never honored.
         embeddingConcurrency.acquire();
@@ -430,12 +434,11 @@ public class ChromaStoreService implements VectorStoreService {
             // hence Failures.describe on the log line, which otherwise named only the operation and
             // sent every such investigation to the wrong component.
             //
-            // The THROWN message stays the operation alone, deliberately: the cause travels on the
-            // exception, and whoever reports it joins the two (see Failures' own contract, and
-            // SyncService.markFailed, which is what puts this in front of a user). Appending the
-            // cause here as well would have it printed twice.
+            // The THROWN message is what an item shows (SyncService.markFailed): the operation in a person's words and
+            // the reason, one sentence the page translates with the reason inside it. The collection's id stays in the
+            // log. The cause is not said twice: Failures.describe skips a cause the message already quotes.
             log.error("[Chroma] upsert failed collection={}: {}", collectionId, Failures.describe(e));
-            throw new RuntimeException("ChromaDB upsert failed for collection " + collectionId, e);
+            throw new RuntimeException(Failures.indexWriteFailed(Failures.describe(e)), e);
         } finally {
             embeddingConcurrency.release();
         }

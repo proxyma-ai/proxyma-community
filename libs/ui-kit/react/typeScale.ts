@@ -14,12 +14,13 @@
  *   paragraph a person reads rather than scans. UI size, looser leading.
  * - `lead`      14/20 400 - the paragraph that opens a page or a site section, a step up from body.
  * - `label`     13/18 500 - the name of a field, a switch row, a list item.
- * - `option`    13/18 400 - UI text: a radio or checkbox choice, field text, a row's quieter line.
+ * - `option`    13/18 400 - UI text: a radio or checkbox choice, a row's quieter line.
  * - `caption`   12/16 400 caption ink - everything that explains.
  * - `eyebrow`   12/16 500 caption ink, sentence case - the label inside a card naming what it shows.
  * - `code`      12/18 mono - a code block, a command (inline code is 0.9em of its sentence).
  *
- * Buttons are 13/18 600 (`buttonClass.ts`). NO WEIGHT 700 BELOW THE PAGE TITLE: a bold label beside
+ * Buttons are 12/16 600 in a 28px box (`buttonClass.ts`, the glass kit's control since 2026-12-06), and
+ * so is a field's text at 400 (`field.ts`). NO WEIGHT 700 BELOW THE PAGE TITLE: a bold label beside
  * a semibold heading read as the heading. Numbers are the UI face with tabular figures
  * (`.data-readout`), never the code face.
  *
@@ -27,9 +28,14 @@
  * imports, so `node --test` and any app can read it.
  */
 export const TEXT = {
+  /** H1: a page's title. */
   pageTitle: 'text-page font-semibold text-ink-primary',
-  title: 'text-lg font-semibold text-ink-primary',
+  /** H2: a dialog's title, a settings tab's, a sign-in card's. */
+  heading: 'text-heading font-semibold text-ink-primary',
+  /** H3: a section of a page, a group of a dialog or a settings tab (SectionHeading). */
   section: 'text-section font-semibold text-ink-primary',
+  /** H4: a group inside a group, a card's, a panel's, a popover's or a bar's title. */
+  title: 'text-lg font-semibold text-ink-primary',
   body: 'text-base text-ink-secondary',
   lead: 'text-lg text-ink-secondary',
   label: 'text-sm font-medium text-ink-primary',

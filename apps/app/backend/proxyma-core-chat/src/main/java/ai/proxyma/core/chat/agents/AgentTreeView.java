@@ -22,7 +22,7 @@ import java.util.Map;
  * agent text is.
  *
  * <p>THE MAIN AGENT HAS A ROW TOO ({@link #main}, the maintainer's feedback of 2026-11-03: "Main agent
- * must have Idle status. Its cost and run time must be shown."). It has no AgentNode - it is the
+ * must have Idle status. Its cost and run time must be shown."); the Help Center's languages are no AgentNode - it is the
  * conversation the user opened - so what it is doing comes from the chat's own in-memory state, what
  * it spent is its own conversation's (every deployed agent spends on a conversation of its own), and
  * its run time is the wall clock of its turns, read off its stored messages ({@link #workedOf}).

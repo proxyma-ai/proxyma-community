@@ -65,8 +65,7 @@ public final class ApiResponse {
                 String path = uri == null ? null : uri.getRawPath();
                 if (isWebPage()) {
                     String name = service == null ? "The service" : service;
-                    throw new ConnectorHttpException(name + " answered with a web page instead of its API. "
-                            + "Check the connection's address.", status, path, e);
+                    throw new ConnectorHttpException(name + " answered with a web page instead of an API response; check the connection's address.", status, path, e);
                 }
                 throw new ConnectorHttpException("The service answered with something that is not JSON.", status, path, e);
             }

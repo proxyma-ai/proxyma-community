@@ -103,8 +103,13 @@ export function Collapse({ open, children, className, id }: {
  * `boxed` draws the line and its body in a bordered panel (an FAQ item, a decision row). Hover is
  * colour only, never a fill.
  */
-export function Disclosure({ summary, meta, open: controlled, defaultOpen = false, onToggle, boxed, children, className, summaryClassName }: {
+export function Disclosure({ summary, preview, meta, open: controlled, defaultOpen = false, onToggle, boxed, children, className, summaryClassName }: {
   summary: ReactNode
+  /**
+   * What is inside, in one line, under the title while it is closed - "3 rules, the newest yesterday" - so a closed
+   * section still says what it holds (from the review of a third-party kit, 2026-12-05). Gone while open.
+   */
+  preview?: ReactNode
   /** Quiet trailing detail before the chevron - an elapsed time, a lock. */
   meta?: ReactNode
   open?: boolean
@@ -124,7 +129,8 @@ export function Disclosure({ summary, meta, open: controlled, defaultOpen = fals
     onToggle?.(next)
   }
   return (
-    <div className={cn(boxed && 'rounded-lg border surface-card shadow-card', className)}>
+    // `boxed` draws no box since 2026-12-09 (no cards, no boxes): a hairline over and under it.
+    <div className={cn(boxed && 'border-y border-line/45', className)}>
       <button
         type="button"
         aria-expanded={open}
@@ -137,7 +143,17 @@ export function Disclosure({ summary, meta, open: controlled, defaultOpen = fals
           summaryClassName,
         )}
       >
-        <span className="flex-1 min-w-0">{summary}</span>
+        <span className="flex-1 min-w-0">
+          {summary}
+          {preview != null && (
+            <span aria-hidden={open} className={cn('grid transition-[grid-template-rows,opacity] duration-base ease-out motion-reduce:transition-none',
+              open ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100')}>
+              <span className="min-h-0 overflow-hidden">
+                <span className="block truncate pt-0.5 text-xs text-ink-caption">{preview}</span>
+              </span>
+            </span>
+          )}
+        </span>
         {meta && <span className="shrink-0 text-xs text-ink-caption">{meta}</span>}
         <DisclosureChevron open={open} className="text-ink-caption" />
       </button>

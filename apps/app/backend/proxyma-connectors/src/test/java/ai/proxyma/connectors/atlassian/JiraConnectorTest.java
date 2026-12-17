@@ -238,7 +238,7 @@ class JiraConnectorTest {
             try (ConnectorSession s = session(dataCenter(), null)) {
                 Listing listing = s.list(ListRequest.full());
                 drain(listing);
-                assertThat(listing.getErrorMessage()).isEqualTo("Jira is limiting how often it is asked. The next sync will try again.");
+                assertThat(listing.getErrorMessage()).isEqualTo("Jira is limiting how often Proxyma can ask; the next sync will try again.");
             }
         }
 
@@ -489,8 +489,8 @@ class JiraConnectorTest {
             try (ConnectorSession s = new JiraSession(SourceContext.of(ConnectorType.JIRA, config, empty, ConnectorHttp.direct()), null)) {
                 Listing listing = s.list(ListRequest.full());
                 drain(listing);
-                assertThat(listing.getErrorMessage()).isEqualTo("This connection has no email address or API token. "
-                        + "Add them in Settings > Connections.");
+                assertThat(listing.getErrorMessage()).isEqualTo("This connection has no email address or API token; add the email address and API token in Settings "
+                        + "> Connections.");
             }
             assertThat(api.requests()).isEmpty();
         }

@@ -2,8 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { MarkdownField } from '@/components/ui/MarkdownField'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Button, Caption, DialogBody, DialogHeader, FieldSkeleton, InlineCode, ListRow,
-  Presence, RadioGroupSkeleton, SettingsSection, SettingsSections, Skeleton, SwitchRow,
+  Button, Caption, DialogBody, DialogHeader, FadeSwap, FieldSkeleton, InlineCode, ListRow,
+  Presence, RadioGroupSkeleton, SettingsSection, SettingsSections, Skeleton, SwitchRow, cn,
 } from '@/components/ui/kit'
 import { configApi } from '@/services/configApi'
 import { settingsApi } from '../services/settingsApi'
@@ -25,7 +25,7 @@ import type { TabProps } from '../pages/shared'
 import { ChoiceField, ProviderModelRow, useModelComboboxLabels, useProviderInstances } from '../components/settingsParts'
 import { useProviderModels } from '../hooks/useProviderModels'
 import { Combobox, FormColumns, IconButton, Select } from '@/components/ui/kit'
-import { SaveStatus } from '@/components/ui/SaveStatus'
+import { SaveStatus } from '@/components/ui/kit'
 import { X } from 'lucide-react'
 
 // - Agents tab: the main agent, then the agents it deploys -
@@ -140,6 +140,7 @@ function AgentToneField({ trackChange, pending }: TabProps) {
   return (
     <ChoiceField
       label={t('Response tone')}
+      hint={t('How the agent words answers.')}
       value={tone}
       onChange={v => trackChange('chat', 'tone', v)}
       options={TONES}
@@ -154,6 +155,7 @@ function AgentIterationsField({ trackChange, pending }: TabProps) {
   return (
     <ChoiceField
       label={t('Max agent iterations')}
+      hint={t('How many steps the agent may take for one message.')}
       value={maxIterations}
       onChange={v => trackChange('chat', 'max-iterations', v)}
       options={MAX_AGENT_ITERATIONS_OPTIONS}
@@ -221,14 +223,16 @@ export function ChatTab({ trackChange, pending }: TabProps) {
   if (isLoading) return <ChatTabSkeleton showSystemPrompt={canReadSystemPrompt} />
 
   return (
-    <SettingsSections>
+    <SettingsSections intro={t('The model that answers you, and the agents that model may deploy.')}>
       {/* The main agent's own section, headed like the Deployed agents one under it: the tab is
           two kinds of agent, and only one of them was named. */}
       <SettingsSection title={t('Main agent')} caption={t('The agent that answers in your conversations.')}>
         <ProviderModelRow
           role="chat"
           providerLabel="Agent provider"
+          providerHint={t('The service that runs the agent.')}
           modelLabel="Agent model"
+          modelHint={t('The model that writes the answers.')}
           modelPlaceholder="gemma4:31b"
           trackChange={trackChange}
           pending={pending}
@@ -238,6 +242,7 @@ export function ChatTab({ trackChange, pending }: TabProps) {
 
         <ChoiceField
           label={t('Max output tokens')}
+          hint={t('The longest answer one model call may write.')}
           value={maxTokens}
           onChange={v => trackChange('chat', 'max-output-tokens', v)}
           options={[unsetChoice(unsetLimit('output', limits?.maxOutputTokens)), ...MAX_OUTPUT_TOKENS_OPTIONS]}
@@ -247,6 +252,7 @@ export function ChatTab({ trackChange, pending }: TabProps) {
 
         <ChoiceField
           label={t('Context window')}
+          hint={t('How much of the conversation the agent keeps in view.')}
           value={contextWindow}
           onChange={v => trackChange('chat', 'memory-max-tokens', v)}
           options={[unsetChoice(unsetLimit('context', limits?.contextWindow)), ...CONTEXT_WINDOW_OPTIONS]}
@@ -454,7 +460,7 @@ function SubAgentSection({ trackChange, pending }: TabProps) {
       {/* No row padding in a stack of fields, as on Updates: the stack spaces it. */}
       <SwitchRow
         className="py-0"
-        title={t('Agents may message their siblings')}
+        title={t('Agents may message sibling agents')}
         caption={t('Agents deployed by the same agent can message each other.')}
         checked={peerMessaging}
         onChange={v => trackChange('sub-agent', 'peer-messaging', String(v))}
@@ -464,6 +470,7 @@ function SubAgentSection({ trackChange, pending }: TabProps) {
 
       <ChoiceField
         label={t('Max deployed agent iterations')}
+        hint={t('How many steps a deployed agent may take for one task.')}
         value={maxIterations}
         onChange={v => trackChange('sub-agent', 'max-iterations', v)}
         // An agent with no limit hands that on (SubAgentSettings.maxIterations).
@@ -532,7 +539,7 @@ function SystemPromptModal({ onClose, readOnly = false }: { onClose: () => void;
       setStatus('saved')
     } catch (e) {
       setStatus(null)
-      addToast(withReason(t('Failed to save system prompt'), e), 'danger')
+      addToast(withReason(t('Could not save system prompt'), e), 'danger')
     }
   }
   // Leaving the editor - or the dialog closing - saves it.
@@ -562,12 +569,13 @@ function SystemPromptModal({ onClose, readOnly = false }: { onClose: () => void;
       onClose={onClose}
       // A fixed height, so the dialog does not change size as the prompt loads; the editor is
       // its one scrolling region.
-      size="xl"
+      size="lg"
       fill
       ariaLabel={t('System prompt')}
     >
       <DialogHeader
         title={t('System prompt')}
+        subtitle={t('The standing instructions the agent starts every chat with.')}
         actions={!readOnly && (
           <div className="flex items-center gap-3">
             {/* The quiet word that the prompt was written, as beside the Settings window's title. */}
@@ -590,7 +598,7 @@ function SystemPromptModal({ onClose, readOnly = false }: { onClose: () => void;
         ) : (
           <Caption>
             <InlineCode>{'{{PRODUCT_NAME}}'}</InlineCode>{' '}
-            {t("becomes this deployment's name. Keep it as it is.")}
+            {t("becomes this deployment's name; do not change the placeholder.")}
             {/* One sentence with its two markers as slots, so a translation orders it its own way. */}
             {hasLegacyMarkers && (<>
               {' '}
@@ -608,13 +616,23 @@ function SystemPromptModal({ onClose, readOnly = false }: { onClose: () => void;
             reader cannot change it, so it must not look like a box waiting to be typed in. The
             wrapper hears the editor's focus leaving, which is when the prompt is saved. */}
         <div className="flex-1 min-h-0 flex flex-col" {...leave}>
-          <MarkdownField
-            fill
-            value={value}
-            disabled={readOnly}
-            aria-label={t('System prompt')}
-            onChange={setValue}
-          />
+          {/* The editor's box, loading, until the prompt is here - never an empty editor that fills a moment later (the
+              maintainer, 2026-12-10: "use skeleton loading"). */}
+          <FadeSwap swapKey={seeded} className="flex-1 min-h-0 flex flex-col">
+            {seeded ? (
+              <MarkdownField
+                fill
+                value={value}
+                disabled={readOnly}
+                aria-label={t('System prompt')}
+                onChange={setValue}
+              />
+            ) : (
+              <div className="flex-1 min-h-0 rounded-md border border-line p-3 space-y-2" aria-hidden="true">
+                {['w-3/4', 'w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-4/5', 'w-3/5', 'w-2/3'].map((w, i) => <Skeleton key={i} className={cn('h-3.5', w)} />)}
+              </div>
+            )}
+          </FadeSwap>
         </div>
       </DialogBody>
       {/* No footer: nothing waits for a Save, and a dialog closes on its backdrop and on Escape - a

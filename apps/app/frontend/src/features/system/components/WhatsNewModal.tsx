@@ -39,6 +39,7 @@ export function WhatsNewModal({ version, entry, onClose }: Props) {
         titleId="whats-new-title"
         icon={<Sparkles className="text-brand-legible" aria-hidden="true" />}
         title={t("What's new in {version}", { version })}
+        subtitle={t('The main changes in this update.')}
       />
 
       <DialogBody className="space-y-4">
@@ -49,7 +50,7 @@ export function WhatsNewModal({ version, entry, onClose }: Props) {
             were on is not what "read more" should cost. In the body since the footer went: its
             one button was "Got it", which only closed the panel - and a dialog closes on its
             backdrop and Escape (and this one on Enter too). */}
-        <ExternalLink href="https://proxyma.ai/docs/release-notes/">{t('All release notes')}</ExternalLink>
+        <p><ExternalLink href="https://proxyma.ai/docs/release-notes/">{t('All release notes')}</ExternalLink></p>
       </DialogBody>
     </ModalShell>
   )

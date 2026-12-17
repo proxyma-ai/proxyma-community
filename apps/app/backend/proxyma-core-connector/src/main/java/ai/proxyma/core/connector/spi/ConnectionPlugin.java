@@ -25,6 +25,16 @@ public interface ConnectionPlugin {
      */
     ConnectionTestResult test(ResolvedCredentials connection, ConnectorHttp http);
 
+    /**
+     * WHO THE CONNECTION SIGNS IN AS, with the picture the service shows for them (2026-12-09: a YouTube connection's row
+     * in Settings is drawn as its channel) - read right after a sign-in, and by the hourly pass for a connection that has
+     * none yet (ConnectionNaming). Empty for a service that shows no such account, which is every one that does not
+     * override this. One cheap call; MUST NOT throw - a failure is empty, and the connection keeps what it had.
+     */
+    default Optional<AccountIdentity> identity(ResolvedCredentials connection, ConnectorHttp http) {
+        return Optional.empty();
+    }
+
     /** How the service signs in with OAuth2, where it does - else null. */
     default OAuth2Spec oauth2() {
         return null;
@@ -72,6 +82,15 @@ public interface ConnectionPlugin {
      */
     default long dailyUnits() {
         return 0;
+    }
+
+    /**
+     * Whether a request STARTS an upload the service counts apart from its units - YouTube's videos.insert, which since its
+     * own allowance came (read 2026-12-07) costs 1 unit from a bucket of 100 uploads a day for a project. A built-in
+     * client's share of those is spent by it (BuiltInQuota.spendUpload); the bytes of the upload that follow are not.
+     */
+    default boolean startsUpload(HttpMethod method, URI uri) {
+        return false;
     }
 
     /**

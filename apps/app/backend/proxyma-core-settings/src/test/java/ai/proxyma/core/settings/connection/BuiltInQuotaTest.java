@@ -65,6 +65,29 @@ class BuiltInQuotaTest {
     }
 
     @Test
+    @DisplayName("uploads are a share of their own: counted apart from the units, refused past it, kept across a restart")
+    void uploadsApart() {
+        MockEnvironment withUploads = new MockEnvironment()
+                .withProperty("proxyma.oauth.builtin.youtube.daily-units", "100")
+                .withProperty("proxyma.oauth.builtin.youtube.daily-uploads", "2");
+        BuiltInQuota quota = new BuiltInQuota(withUploads, store(), at("2026-12-07T12:00:00Z"));
+        assertThat(quota.spendUpload(ConnectionProtocol.YOUTUBE)).isTrue();
+        assertThat(quota.spendUpload(ConnectionProtocol.YOUTUBE)).isTrue();
+        assertThat(quota.spendUpload(ConnectionProtocol.YOUTUBE)).isFalse();
+        assertThat(quota.uploadsToday(ConnectionProtocol.YOUTUBE)).isEqualTo(2);
+        // The units are untouched by uploads, and spent on their own.
+        assertThat(quota.spentToday(ConnectionProtocol.YOUTUBE)).isZero();
+        assertThat(quota.spend(ConnectionProtocol.YOUTUBE, 50)).isTrue();
+        assertThat(table).containsEntry("builtin-oauth-usage.uploads.youtube", "2026-12-07 2");
+
+        BuiltInQuota restarted = new BuiltInQuota(withUploads, store(), at("2026-12-07T13:00:00Z"));
+        assertThat(restarted.spendUpload(ConnectionProtocol.YOUTUBE)).isFalse();
+        // Without a share named, nothing is counted or refused.
+        BuiltInQuota none = new BuiltInQuota(env, store(), at("2026-12-07T12:00:00Z"));
+        assertThat(none.spendUpload(ConnectionProtocol.YOUTUBE)).isTrue();
+    }
+
+    @Test
     @DisplayName("a new Pacific day starts at zero - midnight in Los Angeles, not in UTC - and the count outlives a restart")
     void pacificDayAndRestart() {
         // 07:30 UTC on 9 November is still 8 November in Los Angeles (PST, UTC-8).

@@ -42,7 +42,7 @@ export function DateTimePicker({ value, onChange, placeholder, dateOnly, id, cla
       // browser got "Sep 8, 2026" above a calendar reading "Thang 9".
       locale={locale}
       labels={{
-        placeholder: placeholder ?? (dateOnly ? t('Select a date') : t('Select date & time')),
+        placeholder: placeholder ?? (dateOnly ? t('Select a date') : t('Select date and time')),
         clear: t('Clear'),
         now: t('Now'),
         today: t('Today'),

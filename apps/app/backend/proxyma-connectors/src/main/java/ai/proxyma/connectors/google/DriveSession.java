@@ -117,10 +117,10 @@ final class DriveSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.isNotFound() && "folder".equals(asking)) {
-                return AccessCheck.failed("Google Drive has no folder " + folder + ", or the connection's account cannot see it.");
+                return AccessCheck.failed("Google Drive has no folder " + folder + ", or the connection's account cannot see that folder.");
             }
             if (e.isNotFound() && asking != null) {
-                return AccessCheck.failed("Google Drive has no shared drive " + asking + ", or the connection's account cannot see it.");
+                return AccessCheck.failed("Google Drive has no shared drive " + asking + ", or the connection's account cannot see that shared drive.");
             }
             return AccessCheck.failed(GoogleApi.refusal(e, "Google Drive API"));
         } catch (ConnectorAuthException e) {
@@ -176,7 +176,7 @@ final class DriveSession implements ConnectorSession {
         query.put("supportsAllDrives", "true");
         if (corpus.driveId() != null) query.put("driveId", corpus.driveId());
         String token = api.getJson("drive/v3/changes/startPageToken", query).path("startPageToken").asText("");
-        if (token.isBlank()) throw new ConnectorException("Google Drive did not say where its changes start.");
+        if (token.isBlank()) throw new ConnectorException("Google Drive did not say where the change list starts.");
         return token;
     }
 
@@ -443,7 +443,7 @@ final class DriveSession implements ConnectorSession {
         String export = exportType(mime);
         if (export != null) return export(fileId, mime, export, size);
         if (mime.startsWith(GOOGLE_APPS)) throw new ItemGoneException("Google Drive does not export " + name + " as text.");
-        if (size > DOWNLOAD_LIMIT) throw new ConnectorException("This file is larger than 100 MB, so it was not indexed.");
+        if (size > DOWNLOAD_LIMIT) throw new ConnectorException("This file is larger than 100 MB, so the file was not indexed.");
         try {
             return api.stream("drive/v3/files/" + ApiClient.segment(fileId),
                     Map.of("alt", "media", "supportsAllDrives", "true"), Map.of("Accept", "*/*"));
@@ -471,6 +471,6 @@ final class DriveSession implements ConnectorSession {
     }
 
     private static ConnectorException tooLargeToExport() {
-        return new ConnectorException("Google Drive exports files of up to 10 MB, and this one is larger, so it was not indexed.");
+        return new ConnectorException("This file was not indexed: Google Drive exports files of up to 10 MB, and this file is larger.");
     }
 }

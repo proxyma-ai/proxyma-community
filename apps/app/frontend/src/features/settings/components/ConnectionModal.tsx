@@ -3,12 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, LogIn, Lock } from 'lucide-react'
 import {
   BrandMark, Button, Callout, Caption, Checkbox, CopyField, DialogBody, DialogFooter, DialogHeader, ExternalLink, FadeSwap, Field,
-  FieldSkeleton, FormColumns, FormStack, InlineNotice, Input, Presence, SecretInput, Select, StaticValue, SwitchRow, Tooltip,
+  FieldSkeleton, FormColumns, FormStack, InlineNotice, Input, Presence, SecretInput, Select, StaticValue, SwitchRow, SwitchRowSkeleton, Tooltip,
 } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { SecretAutosave, quietly } from '@/components/ui/AutosaveFields'
 import { useAutosave } from '@/components/ui/useAutosave'
-import { SaveStatus } from '@/components/ui/SaveStatus'
+import { SaveStatus } from '@/components/ui/kit'
 import { protocolMarkId } from '@/features/indexing/utils/sourceMarks'
 import { ModalShell, useFormDirty } from '@/components/ui/ModalShell'
 import { keys } from '@/services/queryKeys'
@@ -267,7 +267,7 @@ function ConnectionAdder({ presetProtocol, ownClient: startOwn = false, presetWr
       ariaLabel={t('Add connection')}
     >
       {requestClose => (<>
-        <DialogHeader title={t('Add connection')} />
+        <DialogHeader title={t('Add connection')} subtitle={t('The service address, sign-in method and agent permissions.')} />
         <DialogBody>
           {/* Two columns from `lg` - where the server is and how to reach it on the left, what the
               agent may do with it on the right - so the form fits a normal window without
@@ -364,7 +364,7 @@ function ConnectionAdder({ presetProtocol, ownClient: startOwn = false, presetWr
                 <CopyField
                   label={t('Redirect address')}
                   value={window.location.origin + CALLBACK_PATH}
-                  hint={t('Add it as a redirect address on your OAuth client at {service}.', { service: serviceLabel })}
+                  hint={t('Add this address as a redirect address on your OAuth client at {service}.', { service: serviceLabel })}
                   copyLabel={t('Copy')}
                   copiedLabel={t('Copied')}
                 />
@@ -386,14 +386,14 @@ function ConnectionAdder({ presetProtocol, ownClient: startOwn = false, presetWr
               <div>
                 <SwitchRow
                   title={t('Allow agent to use')}
-                  caption={t("Offer this server's tools to the agent. Each call asks first, unless in Auto.")}
+                  caption={t("Offers this server's tools to the agent. Each call asks for approval first, except in Auto.")}
                   checked={allowRead}
                   onChange={setAllowRead}
                 />
                 {mayShare && (
                   <SwitchRow
                     title={t('Share with everyone')}
-                    caption={t('Every user can use its tools.')}
+                    caption={t("Every user can use this server's tools.")}
                     checked={mcp.shared}
                     onChange={v => updateMcp({ shared: v })}
                   />
@@ -750,11 +750,20 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
       ariaLabel={t('Edit connection')}
     >
       {() => (<>
-        <DialogHeader title={t('Edit connection')} actions={<SaveStatus word={saveStatus} />} />
+        <DialogHeader title={t('Edit connection')} subtitle={t('The service address, sign-in method and agent permissions.')} actions={<SaveStatus word={saveStatus} />} />
         <DialogBody>
           <FadeSwap swapKey={!!shown}>
           {!shown ? (
-            <div aria-hidden="true" className="space-y-4"><FieldSkeleton /><FieldSkeleton /><FieldSkeleton /></div>
+            // Shaped like the form that is coming - where the service is and how to sign in on the left, what agents may do
+            // on the right - so the dialog opens at its height (the maintainer, 2026-12-10).
+            <FormColumns from="lg" density="columns" className="items-start">
+              <FormStack className="min-w-0">
+                <FormColumns className="items-start"><FieldSkeleton /><FieldSkeleton /></FormColumns>
+                <FieldSkeleton />
+                <FieldSkeleton />
+              </FormStack>
+              <div className="min-w-0"><SwitchRowSkeleton /><SwitchRowSkeleton /><SwitchRowSkeleton /></div>
+            </FormColumns>
           ) : (
           <FormColumns from="lg" density="columns" className="items-start">
             <FormStack className="min-w-0">
@@ -827,7 +836,7 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
                   <Caption tone="warning">{setupMissing}</Caption>
                 ) : clientChanged ? (
                   <Callout tone="warning" actions={signInButton}>
-                    {t('The sign-in was for the old client. Sign in again with the new one.')}
+                    {t('The sign-in used the previous OAuth client. Sign in again with the new client.')}
                   </Callout>
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -849,13 +858,13 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
                 </FadeSwap>
               </Presence>
               <Presence show={signsIn && !isMcp && !!browserSignIn.wait}>
-                <Caption>{t('Your browser opened for the sign-in.')}</Caption>
+                <Caption>{t('Sign-in opened in your browser.')}</Caption>
               </Presence>
               <Presence show={signsIn && !isMcp && !setupMissing && !builtIn && connection.protocol !== 'MICROSOFT_365'}>
                 <CopyField
                   label={t('Redirect address')}
                   value={window.location.origin + CALLBACK_PATH}
-                  hint={t('Add it as a redirect address on your OAuth client at {service}.', { service: serviceLabel })}
+                  hint={t('Add this address as a redirect address on your OAuth client at {service}.', { service: serviceLabel })}
                   copyLabel={t('Copy')}
                   copiedLabel={t('Copied')}
                 />
@@ -869,7 +878,7 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
                 <InlineNotice tone="danger" icon={AlertTriangle}>{error ?? ''}</InlineNotice>
               </Presence>
               <Presence show={isMcp && signInLost && !signedInOf(current)}>
-                <InlineNotice tone="warning">{t('Sign in again to use its tools.')}</InlineNotice>
+                <InlineNotice tone="warning">{t("Sign in again to use this server's tools.")}</InlineNotice>
               </Presence>
             </FormStack>
 
@@ -887,14 +896,14 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
               <div>
                 <SwitchRow
                   title={t('Allow agent to use')}
-                  caption={t("Offer this server's tools to the agent. Each call asks first, unless in Auto.")}
+                  caption={t("Offers this server's tools to the agent. Each call asks for approval first, except in Auto.")}
                   checked={shown.allowRead}
                   onChange={allowRead => quietly(commit({ allowRead }))}
                 />
                 {mayShare && (
                   <SwitchRow
                     title={t('Share with everyone')}
-                    caption={t('Every user can use its tools.')}
+                    caption={t("Every user can use this server's tools.")}
                     checked={shown.mcp.shared}
                     onChange={shared => quietly(commitMcp({ shared }))}
                   />
@@ -910,7 +919,7 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
                 onChange={on => { if (on) quietly(commit({ isDefault: true })) }}
                 disabled={current.isDefault}
                 hint={current.isDefault
-                  ? t('To change it, make another connection the default.')
+                  ? t('To change the default connection, make another connection the default.')
                   : t('Used by the agent and by sources with no connection set.')}
               >
                 {t('Use as default for {service}', { service: serviceLabel })}

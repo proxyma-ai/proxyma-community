@@ -46,3 +46,13 @@ test('a side panel neither side can hold opens under its row, inside the window 
   // Near the window's foot it moves up to stay inside it.
   assert.equal(place(rect(700, 740, 16, 300), { width: 256, height: 120 }, 'right-start').top, 812 - 120 - EDGE)
 })
+
+test('a panel ending at a button near the left edge stays inside the window', () => {
+  at(390, 844)
+  // 320px wide, its button ending at 293: ending there it would start at -27.
+  const p = place(rect(790, 818, 265, 293), { width: 320, height: 300 }, 'bottom-end')
+  assert.equal(p.right, 390 - 320 - EDGE)
+  // With the room, it ends where its button does.
+  at(1280, 720)
+  assert.equal(place(rect(100, 130, 900, 928), { width: 320, height: 300 }, 'bottom-end').right, 1280 - 928)
+})

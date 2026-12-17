@@ -213,7 +213,7 @@ test('the status says why it ended in words, and is the status word alone withou
   assert.equal(agentStatusTitle('STOPPED', 'BUDGET', t), 'Stopped - budget spent')
   assert.equal(agentStatusTitle('STOPPED', 'RUN_LIMIT', t), 'Stopped - run limit reached')
   assert.equal(agentStatusTitle('STOPPED', 'USER', t), 'Stopped by you')
-  assert.equal(agentStatusTitle('STOPPED', 'PARENT', t), 'Stopped by its parent agent')
+  assert.equal(agentStatusTitle('STOPPED', 'PARENT', t), 'Stopped by the parent agent')
   assert.equal(agentStatusTitle('FAILED', 'RATE_LIMITED', t), 'Failed - rate limited')
   assert.equal(agentStatusTitle('FAILED', 'ERROR', t), 'Failed')
   assert.equal(agentStatusTitle('STOPPED', null, t), 'Stopped')

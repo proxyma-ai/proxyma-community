@@ -101,3 +101,30 @@ export function balanceColumns(heights: readonly number[], columns: number): num
 export function switchedOffTypes<T extends { offered: boolean; order: number }>(types: readonly T[]): T[] {
   return types.filter(t => !t.offered).sort((a, b) => a.order - b.order)
 }
+
+/**
+ * WHAT EACH CATEGORY HOLDS, under its heading in the Connect menu (the maintainer, 2026-12-06: every section title has a
+ * short subtitle, "menus too"). One for every category the server's catalog names (`Category` in proxyma-core-connector,
+ * held to this list by connectMenu.test.ts); English, passed through t().
+ */
+export const CATEGORY_CAPTIONS: Record<string, string> = {
+  FILES: 'Folders and files on this computer.',
+  WEB: 'Websites and the pages they link to.',
+  DOCS: 'Wikis and shared documents.',
+  CODE: 'Repositories and their history.',
+  TICKETS: 'Issues, tasks and projects.',
+  CHAT: 'Team chat and its channels.',
+  EMAIL: 'Mailboxes and their messages.',
+  CALENDAR: 'Events on a calendar.',
+  STORAGE: 'Files kept in a cloud drive.',
+  CRM: 'Customers, contacts and deals.',
+  SUPPORT: 'Support tickets and help articles.',
+  MEETINGS: 'Meeting recordings and transcripts.',
+  SOCIAL: 'Channels and the comments on them.',
+  OTHER: 'Your own sources, and anything else.',
+}
+
+/** A category's caption; one the page was not told about reads as Other's. */
+export function categoryCaption(category: string): string {
+  return CATEGORY_CAPTIONS[category] ?? CATEGORY_CAPTIONS.OTHER
+}

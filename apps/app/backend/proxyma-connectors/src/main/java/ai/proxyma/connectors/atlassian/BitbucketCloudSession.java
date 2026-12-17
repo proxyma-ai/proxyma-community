@@ -76,7 +76,7 @@ final class BitbucketCloudSession implements ConnectorSession {
         this.repository = repo == null ? "" : repo.strip();
         int slash = repository.indexOf('/');
         if (slash <= 0 || slash == repository.length() - 1) {
-            throw new ConnectorException("A Bitbucket Cloud source needs its repository as workspace/repository.");
+            throw new ConnectorException("A Bitbucket Cloud source needs the repository as workspace/repository.");
         }
         this.repoPath = "repositories/" + ApiClient.segment(repository.substring(0, slash)) + "/"
                 + ApiClient.segment(repository.substring(slash + 1));
@@ -95,8 +95,8 @@ final class BitbucketCloudSession implements ConnectorSession {
                     String email = connection.username();
                     String token = connection.secret("token") != null ? connection.secret("token") : connection.soleSecret();
                     if (email == null || email.isBlank() || token == null || token.isBlank()) {
-                        throw new ConnectorAuthException("This connection has no email address or API token. "
-                                + "Add them in Settings > Connections.");
+                        throw new ConnectorAuthException("This connection has no email address or API token; add the email address and API token in Settings "
+                                + "> Connections.");
                     }
                     return "Basic " + Base64.getEncoder().encodeToString((email.strip() + ":" + token.strip())
                             .getBytes(StandardCharsets.UTF_8));
@@ -114,10 +114,10 @@ final class BitbucketCloudSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 404) {
-                return AccessCheck.failed("Bitbucket has no repository " + repository + ", or the credential cannot see it.");
+                return AccessCheck.failed("Bitbucket has no repository " + repository + ", or the credential cannot see that repository.");
             }
             if (e.status() == 401) {
-                return AccessCheck.failed("Bitbucket did not accept the credential. Replace it in Settings > Connections.");
+                return AccessCheck.failed("Bitbucket did not accept the credential; replace the credential in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {

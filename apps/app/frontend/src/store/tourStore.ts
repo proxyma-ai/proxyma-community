@@ -11,8 +11,11 @@ export const PRODUCT_TOUR = 'product'
 interface TourState {
   active: boolean
   stepIndex: number
+  /** Where this run began: a page's own help button starts at the steps about that page, and the count is of those. */
+  firstStep: number
   tour: string
-  start: (tour?: string) => void
+  /** `stepIndex`: where to begin - a page's own help button starts its walkthrough at the steps about that page. */
+  start: (tour?: string, stepIndex?: number) => void
   next: () => void
   skip: () => void
   finish: () => void
@@ -21,8 +24,9 @@ interface TourState {
 export const useTourStore = create<TourState>((set) => ({
   active: false,
   stepIndex: 0,
+  firstStep: 0,
   tour: PRODUCT_TOUR,
-  start: (tour = PRODUCT_TOUR) => set({ active: true, stepIndex: 0, tour }),
+  start: (tour = PRODUCT_TOUR, stepIndex = 0) => set({ active: true, stepIndex, firstStep: stepIndex, tour }),
   next: () => set(s => ({ stepIndex: s.stepIndex + 1 })),
   // Skip and finish both end the tour immediately - kept as two actions (rather than one) so the
   // calling component can tell, if it ever needs to, whether the user bailed early or completed

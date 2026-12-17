@@ -96,6 +96,13 @@ public final class WriteToolRegistry {
     // No settings switch gates it (McpGuardService lets it through to the pause).
     public static final Set<String> TEAM_NAMES = Set.of("removeTeamAgent");
 
+    // The Karaoke video song assistant starting an export of the person's songs (proxyma-ee-karaoke, KaraokeAssistantExports;
+    // the plan of 2026-12-09, phase 2): saved to their folder and uploaded to YouTube, always private - but hundreds of
+    // megabytes and an upload, so it asks first, showing the songs, the tones and where they go. Declared here, as the
+    // key-account writes are, so the declaration cannot be missing on a build that has the tool. No settings switch gates it
+    // (McpGuardService lets it through to the pause); the module checks the song conversation and each song on every call.
+    public static final Set<String> KARAOKE_NAMES = Set.of("exportSongs");
+
     // Tools that write only inside the conversation's own workspace. NOT write tools - no approval,
     // the maintainer's choice - but still kept from an agent that runs outside any conversation,
     // which has no workspace.
@@ -136,6 +143,7 @@ public final class WriteToolRegistry {
         all.addAll(SOURCE_CONTENT_NAMES);
         all.addAll(COMMAND_NAMES);
         all.addAll(TEAM_NAMES);
+        all.addAll(KARAOKE_NAMES);
         return Set.copyOf(all);
     }
 

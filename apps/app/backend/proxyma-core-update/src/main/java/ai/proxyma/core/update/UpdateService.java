@@ -36,6 +36,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Predicate;
@@ -436,7 +437,7 @@ public class UpdateService implements ApplicationContextAware {
     }
 
     /** Set by the launcher on the application JVM. A contract with ProxymaLauncher. */
-    static final String PARTS_DIR_PROPERTY = "proxyma.parts.dir";
+    static final String PARTS_DIR_PROPERTY = PartsStore.DIR_PROPERTY;
 
     /**
      * How this copy of Proxyma can update itself.
@@ -550,15 +551,19 @@ public class UpdateService implements ApplicationContextAware {
                 devAllowed, release.tag());
         if (!isNewer(manifest.version(), currentVersion)) {
             throw new IOException("Proxyma " + manifest.version() + " is not newer than this installation ("
-                    + currentVersion + ") - refusing it");
+                    + currentVersion + "), so the update was refused");
         }
         checkCancelled();
 
         // The total BEFORE the stage: a poll between the two would otherwise see a transfer of 0 B.
+        // The parts every installation needs, and the add-on parts this one installed on request
+        // (an add-on's engine): an add-on part nobody asked for is never downloaded here.
+        List<PartsManifest.Part> parts = new java.util.ArrayList<>(store.missing(manifest));
+        parts.addAll(store.wantedMissing(manifest));
         downloadedBytes = 0;
-        downloadTotalBytes = store.missing(manifest).stream().mapToLong(PartsManifest.Part::size).sum();
+        downloadTotalBytes = parts.stream().mapToLong(PartsManifest.Part::size).sum();
         downloadStage = DownloadStage.TRANSFERRING;
-        new PartsFetcher(store, transport).installMissing(manifest,
+        new PartsFetcher(store, transport).install(manifest, parts,
                 (part, done, total) -> downloadedBytes = done, () -> cancelRequested);
         checkCancelled();
         store.stage(manifest);

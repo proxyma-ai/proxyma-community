@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { MarkdownField } from './MarkdownField'
 import { cn } from '@/components/ui/kit/cn'
-import { settle } from './clickToEdit'
+import { settle } from './kit'
 
 /**
  * A BOX OF MARKDOWN EDITED WHERE IT IS READ - the markdown counterpart of EditableText (the maintainer,

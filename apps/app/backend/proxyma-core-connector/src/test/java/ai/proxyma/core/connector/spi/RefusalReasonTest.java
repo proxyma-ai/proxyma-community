@@ -44,11 +44,11 @@ class RefusalReasonTest {
 
         assertThatThrownBy(() -> client(RefusalReason.GOOGLE).getJson("threads"))
                 .isInstanceOfSatisfying(ConnectorHttpException.class, e -> assertThat(e.status()).isEqualTo(403))
-                .hasMessage("YouTube refused access with the connection's credential. Check that its account may read this. "
+                .hasMessage("YouTube refused access with the connection's credential; check that the connection's account may read the content. "
                         + "YouTube said: commentsDisabled (The video identified by the <code>videoId</code> parameter has "
                         + "disabled comments.)");
         assertThatThrownBy(() -> client(null).getJson("threads")).hasMessage(
-                "YouTube refused access with the connection's credential. Check that its account may read this.");
+                "YouTube refused access with the connection's credential; check that the connection's account may read the content.");
     }
 
     @Test
@@ -64,11 +64,11 @@ class RefusalReasonTest {
         assertThatThrownBy(() -> client.getJson("bad")).hasMessage(
                 "YouTube refused the request (400). YouTube said: invalidParameter (Invalid value for maxResults)");
         assertThatThrownBy(() -> client.getJson("signin")).hasMessage(
-                "YouTube refused the connection's credential. Replace it, or sign in again, in Settings > Connections.");
+                "YouTube refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
         assertThatThrownBy(() -> client.getJson("none")).hasMessage(
-                "YouTube refused access with the connection's credential. Check that its account may read this.");
+                "YouTube refused access with the connection's credential; check that the connection's account may read the content.");
         assertThatThrownBy(() -> client.getJson("page")).hasMessage(
-                "YouTube refused access with the connection's credential. Check that its account may read this.");
+                "YouTube refused access with the connection's credential; check that the connection's account may read the content.");
     }
 
     @Test

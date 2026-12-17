@@ -231,7 +231,7 @@ public class ConnectionOAuthController {
     public Mono<ResponseEntity<?>> saveClient(@PathVariable String protocol, @RequestBody ClientRequest request) {
         if (!multiUser) {
             return Mono.just(ResponseEntity.badRequest().body(Map.of("error",
-                    "Each connection brings its own OAuth client in this edition.")));
+                    "In this edition, each connection needs a separate OAuth client.")));
         }
         return CallerRoles.isSuperAdmin(true).flatMap(allowed -> {
             if (!allowed) {

@@ -55,7 +55,7 @@ export function ReConsentModal({ user }: Props) {
     // The server's own message where there is one - the case that matters is a version mismatch,
     // which happens when this tab was open across a deploy that bumped the constant. "Reload and
     // accept the current version" is the actionable thing to say there; a generic failure is not.
-    onError: err => setError(apiErrorText(err) ?? t('Could not record your acceptance. Please try again.')),
+    onError: err => setError(apiErrorText(err) ?? t('Could not record your acceptance. Try again.')),
   })
 
   // The one sign-out (useSignOut), the menu's and Settings' too.
@@ -83,7 +83,8 @@ export function ReConsentModal({ user }: Props) {
         <DialogDescription className="mt-2">
           {firstTime
             ? t('Please review and accept our terms to continue.')
-            : t('Our terms have changed. Please review and accept them to continue.')}
+            // Not the title said again before the request (the 2026-12-09 UX audit).
+            : t('Please review and accept the new terms to continue.')}
         </DialogDescription>
 
         {/* The same component the signup and setup forms use, so the gate cannot end up asking

@@ -9,7 +9,7 @@ const catalog = {
   'File exceeds maximum allowed size of {0}MB': 'TOO LARGE - THE LIMIT IS {0}MB',
   'Could not fetch {0}: {1}': 'NO FETCH OF {0}: {1}',
   'Could not fetch {0} because {1}, so nothing was crawled.': 'NOTHING CRAWLED AT {0}, BECAUSE {1}.',
-  'The address {0} no longer serves a web page - it now returns {1}.': 'NO PAGE AT {0} ANY MORE - IT RETURNS {1}.',
+  'The address {0} no longer serves a web page; the address now returns {1}.': 'NO PAGE AT {0} ANY MORE - IT RETURNS {1}.',
   "'{0}' is used by {1}. Remove {2} from Sources first.": "{1} USES '{0}'. REMOVE {2} FIRST.",
   // The page's own strings name their gaps, and are not templates for anything the server says.
   '{count} sources': '{count} SOURCES',
@@ -58,7 +58,7 @@ test('a named gap is the page own string and is never matched against server tex
 
 test('characters that mean something in a pattern are matched as themselves', () => {
   assert.equal(
-    translateServerText('The address https://a.example/x?y=1 no longer serves a web page - it now returns application/pdf.', catalog),
+    translateServerText('The address https://a.example/x?y=1 no longer serves a web page; the address now returns application/pdf.', catalog),
     'NO PAGE AT https://a.example/x?y=1 ANY MORE - IT RETURNS application/pdf.')
   // The dot in the template is a dot: this near-miss is not the sentence.
   assert.equal(translateServerText('A provider needs a nameX', catalog), 'A provider needs a nameX')

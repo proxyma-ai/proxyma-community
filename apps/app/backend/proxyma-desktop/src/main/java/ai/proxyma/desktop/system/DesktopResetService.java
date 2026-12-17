@@ -45,6 +45,9 @@ import java.util.List;
  *       browser, several hundred megabytes between them. Wiping those would turn "start over" into
  *       a long re-download on a machine that may be offline, for no benefit: neither holds user
  *       data.</li>
+ *   <li>{@code karaoke/} and {@code studio/}, the songs, templates and recordings of Karaoke video
+ *       and Flute studio: the person's own work, which nothing can fetch again. The dialog says
+ *       they are kept (ResetPage).</li>
  *   <li>{@code logs/}, which is what someone reads to find out why they needed the reset.</li>
  * </ul>
  */

@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Code2, Scale } from 'lucide-react'
-import { LinkRow, List, SettingsSection } from '@/components/ui/kit'
+import { Field } from '@/components/ui/kit'
 import { useTranslation } from '@/i18n'
 import { configApi } from '@/services/configApi'
 import { COMMUNITY_LICENSE_URL, communitySource } from '@/config/openSource'
+import { LinkList } from './shared'
 
 // About's source-code offer, COMMUNITY edition (Desktop and the Home Server). Proxyma Community is
 // AGPL-3.0-only, and section 13 of that license has a program its users reach over a network offer
@@ -17,6 +18,9 @@ import { COMMUNITY_LICENSE_URL, communitySource } from '@/config/openSource'
 // its own tag, and a development build says its own source is not published (communitySource).
 //
 // Enterprise Server renders nothing here (index.server.tsx): it is not open source.
+//
+// A ROW of About's "Proxyma" group (the add-ons' grammar, 2026-12-12), not a section of its own: its title, what it
+// offers as the title's tooltip, and the two links under it.
 export function SourceCodeSection() {
   const { t } = useTranslation()
   // The ['config'] query AboutTab and ThemeProvider already hold, so this issues no request.
@@ -28,25 +32,25 @@ export function SourceCodeSection() {
       ? t('Free software under the GNU AGPL v3. This development build is not published.')
       : t('Free software under the GNU AGPL v3. Each release has public source.')
   return (
-    <SettingsSection title={t('Source code')} caption={caption} gap="list">
-      <List>
-        <LinkRow
-          icon={Code2}
-          title={source.kind === 'release'
+    <Field label={t('Source code')} hint={caption}>
+      <LinkList links={[
+        {
+          icon: Code2,
+          title: source.kind === 'release'
             ? t('Proxyma Community {version} on GitHub', { version: config?.version ?? '' })
-            : t('Proxyma Community on GitHub')}
-          description={source.kind === 'release'
+            : t('Proxyma Community on GitHub'),
+          description: source.kind === 'release'
             ? t('The source code of this version, to read, build or change.')
-            : t('The source code of each release, to read, build or change.')}
-          href={source.url}
-        />
-        <LinkRow
-          icon={Scale}
-          title={t('GNU Affero General Public License v3')}
-          description={t('The license this edition is under, and what it lets you do.')}
-          href={COMMUNITY_LICENSE_URL}
-        />
-      </List>
-    </SettingsSection>
+            : t('The source code of each release, to read, build or change.'),
+          href: source.url,
+        },
+        {
+          icon: Scale,
+          title: t('GNU Affero General Public License v3'),
+          description: t('The license for this edition and what the license permits.'),
+          href: COMMUNITY_LICENSE_URL,
+        },
+      ]} />
+    </Field>
   )
 }

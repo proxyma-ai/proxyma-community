@@ -45,7 +45,7 @@ public class ServerConnectionTester implements ConnectionTester {
             ConnectionProtocol.BITBUCKET, ConnectionProtocol.SVN);
 
     static final String PAGE_NOT_API =
-            "The server answered with a page instead of its API. Check the URL is the server's own address.";
+            "The server answered with a web page instead of the API; check that the URL is the server's own address.";
     static final String NOT_SVN =
             "That address answered, but not as a Subversion repository. Use the repository's root URL.";
 
@@ -63,7 +63,7 @@ public class ServerConnectionTester implements ConnectionTester {
 
     @Override
     public Result test(ResolvedConnection c) {
-        if (!c.hasBaseUrl()) return Result.failed("Set the server URL first.");
+        if (!c.hasBaseUrl()) return Result.failed("Enter the server URL first.");
         if (c.credential() == null) {
             return Result.failed(c.protocol() == ConnectionProtocol.SVN
                     ? "Enter a username and password first." : "Enter an access token first.");
@@ -92,8 +92,8 @@ public class ServerConnectionTester implements ConnectionTester {
             if (status == 401) return Result.failed(c.protocol() == ConnectionProtocol.SVN
                     ? "{service} did not accept the username or password." : "{service} did not accept the token.",
                     "service", service);
-            if (status == 403) return Result.failed("{service} refused this account (403).", "service", service);
-            if (status == 404) return Result.failed("Nothing answered at that URL (404). Check it is the server's root address.");
+            if (status == 403) return Result.failed("{service} denied access to this account.", "service", service);
+            if (status == 404) return Result.failed("No server found at the URL. Check that the URL is the server's root address.");
             return Result.failed("{service} answered {status}.", "service", service, "status", String.valueOf(status));
         } catch (Exception e) {
             Result certificate = certificateProblem(e);
@@ -193,16 +193,16 @@ public class ServerConnectionTester implements ConnectionTester {
             if (t instanceof java.security.cert.CertificateExpiredException) {
                 String m = t.getMessage();
                 return m != null && m.startsWith("NotAfter: ")
-                        ? Result.failed("The server's certificate expired on {date}. Its administrator has to renew it.",
+                        ? Result.failed("The server's certificate expired on {date}; the server's administrator has to renew the certificate.",
                                 "date", m.substring("NotAfter: ".length()))
-                        : Result.failed("The server's certificate has expired. Its administrator has to renew it.");
+                        : Result.failed("The server's certificate has expired; the server's administrator has to renew the certificate.");
             }
             if (t instanceof java.security.cert.CertificateNotYetValidException) {
                 return Result.failed("The server's certificate is not valid yet. Check this computer's date and time.");
             }
             if (t.getMessage() != null && t.getMessage().contains("PKIX path building failed")) {
-                return Result.failed("This computer does not trust the server's certificate. If your company uses "
-                        + "its own certificate authority, add it in Settings > Network.");
+                return Result.failed("This computer does not trust the server's certificate; if your company uses a private certificate "
+                        + "authority, add the certificate authority in Settings > Network.");
             }
         }
         return null;

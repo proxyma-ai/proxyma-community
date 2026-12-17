@@ -69,6 +69,11 @@ describe('plurals', () => {
     assert.equal(translate(catalogs, 'en', 'one turn left|{count} turns left', { count: 0 }), '0 turns left');
   });
 
+  test('a count is printed in the reader\'s digits, the plural chosen from the number', () => {
+    assert.equal(translate(catalogs, 'en', 'one turn left|{count} turns left', { count: 6120 }), '6,120 turns left');
+    assert.equal(translate(catalogs, 'vi', 'one turn left|{count} turns left', { count: 6120 }), 'còn 6.120 lượt');
+  });
+
   test('Vietnamese needs one form and simply omits the separator', () => {
     assert.equal(translate(catalogs, 'vi', 'one turn left|{count} turns left', { count: 1 }), 'còn 1 lượt');
     assert.equal(translate(catalogs, 'vi', 'one turn left|{count} turns left', { count: 5 }), 'còn 5 lượt');

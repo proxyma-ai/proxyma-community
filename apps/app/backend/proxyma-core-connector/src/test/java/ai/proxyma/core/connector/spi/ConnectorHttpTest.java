@@ -120,7 +120,7 @@ class ConnectorHttpTest {
         ApiClient client = http.client(api.baseUrl()).service("GitHub").rateLimit(RateLimitHint.RESET_HEADERS).build();
 
         assertThatThrownBy(() -> client.getJson("limited"))
-                .hasMessage("GitHub is limiting how often it is asked. The next sync will try again.");
+                .hasMessage("GitHub is limiting how often Proxyma can ask; the next sync will try again.");
         assertThat(waits).isEmpty();
         assertThat(api.requests("/limited")).hasSize(1);
     }
@@ -134,9 +134,9 @@ class ConnectorHttpTest {
         api.on("GET", "/d").status(422).json("{'message':'Validation Failed'}");
 
         assertThatThrownBy(() -> client().getJson("a")).hasMessage(
-                "Fake refused the connection's credential. Replace it, or sign in again, in Settings > Connections.");
+                "Fake refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
         assertThatThrownBy(() -> client().getJson("b")).hasMessage(
-                "Fake refused access with the connection's credential. Check that its account may read this.");
+                "Fake refused access with the connection's credential; check that the connection's account may read the content.");
         assertThatThrownBy(() -> client().getJson("c"))
                 .isInstanceOfSatisfying(ConnectorHttpException.class, e -> assertThat(e.isNotFound()).isTrue());
         assertThatThrownBy(() -> client().getJson("d")).hasMessage("Fake refused the request (422).");
@@ -150,7 +150,7 @@ class ConnectorHttpTest {
         // Served as text, but a page all the same - a proxy that labels everything text/plain.
         api.on("GET", "/untyped").body("\n  <html><body>Jira</body></html>".getBytes(StandardCharsets.UTF_8), "text/plain");
         api.on("GET", "/text").text("OK");
-        String page = "Fake answered with a web page instead of its API. Check the connection's address.";
+        String page = "Fake answered with a web page instead of an API response; check the connection's address.";
 
         assertThatThrownBy(() -> client().getJson("html")).isInstanceOfSatisfying(ConnectorHttpException.class, e -> {
             assertThat(e).hasMessage(page);
@@ -162,7 +162,7 @@ class ConnectorHttpTest {
         // A client with no service name still says something whole.
         ApiClient unnamed = http.client(api.baseUrl()).build();
         assertThatThrownBy(() -> unnamed.getJson("html"))
-                .hasMessage("The service answered with a web page instead of its API. Check the connection's address.");
+                .hasMessage("The service answered with a web page instead of an API response; check the connection's address.");
         assertThat(client().get("html").isWebPage()).isTrue();
         assertThat(client().get("text").isWebPage()).isFalse();
     }
@@ -245,7 +245,7 @@ class ConnectorHttpTest {
     @DisplayName("a path that climbs out of the API is refused before anything is sent")
     void dotSegmentsAreRefused() {
         assertThatThrownBy(() -> client().getJson("repos/a/../../admin"))
-                .hasMessageContaining("climbs out of the service's API");
+                .hasMessageContaining("points outside the service's API");
         assertThat(api.requests()).isEmpty();
     }
 
@@ -280,7 +280,7 @@ class ConnectorHttpTest {
         assertThat(refused.text()).contains("insufficientPermissions");
         assertThat(api.requests("/secret")).hasSize(1);
         assertThatThrownBy(() -> client.requireOk(refused)).hasMessage(
-                "Drive refused access with the connection's credential. Check that its account may read this.");
+                "Drive refused access with the connection's credential; check that the connection's account may read the content.");
     }
 
     @Test
@@ -310,7 +310,7 @@ class ConnectorHttpTest {
         ApiClient client = http.client(api.baseUrl()).service("Notion").rateLimit(blocked).build();
 
         assertThatThrownBy(() -> client.getJson("blocked"))
-                .hasMessage("Notion is limiting how often it is asked. The next sync will try again.");
+                .hasMessage("Notion is limiting how often Proxyma can ask; the next sync will try again.");
         assertThat(api.requests("/blocked")).hasSize(1);
         assertThat(waits).isEmpty();
     }

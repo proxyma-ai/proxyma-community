@@ -207,7 +207,7 @@ public class BitbucketConnector implements ConnectorPlugin {
             "The repository must be given as <projectKey>/<repoSlug>.";
     // The same sentence as the connection's Test, so the two share one translation.
     private static final String PAGE_NOT_API =
-            "The server answered with a page instead of its API. Check the URL is the server's own address.";
+            "The server answered with a web page instead of the API; check that the URL is the server's own address.";
 
     // 401 and 403 are two different problems with two different fixes, and used to share one
     // sentence ("authentication failed. Check access token.") - which sent the owner of a perfectly
@@ -215,8 +215,8 @@ public class BitbucketConnector implements ConnectorPlugin {
     // is the token itself: wrong, expired or revoked. A 403 is Bitbucket knowing exactly who is
     // asking and refusing that account this repository.
     private static final String TOKEN_REJECTED =
-            "Bitbucket did not accept the access token - it may be wrong, expired or revoked. "
-            + "Check it in Settings > Connections > Bitbucket.";
+            "Bitbucket did not accept the access token, which may be wrong, expired or revoked; check the token "
+                    + "in Settings > Connections > Bitbucket.";
 
     // Null parts for the call sites that only hold a URL; "this repository" still says WHERE the
     // permission is missing, which is the half of the sentence the user needs.
@@ -1486,8 +1486,8 @@ public class BitbucketConnector implements ConnectorPlugin {
             JsonNode prNode = objectMapper.readTree(prBody);
             String state = prNode.path("state").asText("");
             if (!"OPEN".equalsIgnoreCase(state)) {
-                throw new IllegalStateException("Pull request PR-" + prId + " is " + state
-                        + ", not OPEN - it cannot be merged.");
+                throw new IllegalStateException("Cannot merge pull request PR-" + prId + ": the pull request is " + state
+                        + ", not OPEN.");
             }
             int version = prNode.path("version").asInt(-1);
 

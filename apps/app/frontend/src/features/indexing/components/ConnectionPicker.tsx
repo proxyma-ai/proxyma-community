@@ -133,8 +133,8 @@ export function ConnectionPicker({ choice, disabled, addInFooter }: {
       {/* None yet, or the list to choose from - the one fades into the other when a connection is added. */}
       <FadeSwap swapKey={choice.options.length === 0 ? 'none' : 'list'}>
       {choice.options.length === 0 ? (
-        <EmptyState className="py-0" action={!addInFooter ? addLink : undefined}>
-          {t('No {service} connection yet.', { service })}
+        <EmptyState className="py-0" action={!addInFooter ? addLink : undefined} title={t('No {service} connection yet.', { service })}>
+          {t('Connect {service}, then choose what the assistant reads.', { service })}
         </EmptyState>
       ) : (
         <>
@@ -158,7 +158,7 @@ export function ConnectionPicker({ choice, disabled, addInFooter }: {
             )}
           </Field>
           <Presence show={choice.missing} className="mt-3">
-            <Callout tone="warning">{t('Its connection was deleted. Choose another one to sync it again.')}</Callout>
+            <Callout tone="warning">{t('Cannot sync the source because the connection was deleted; choose another connection.')}</Callout>
           </Presence>
           {/* Only a sign-in makes such a connection usable, and it is this user's to do - unless the
               deployment itself is not set up for the service, which only an administrator can fix. */}
@@ -183,7 +183,7 @@ export function ConnectionPicker({ choice, disabled, addInFooter }: {
                   <p className="mt-1 text-ink-caption">{serverText(selected.statusDetail)}</p>
                 </Presence>
                 <Presence show={!!browserSignIn.wait}>
-                  <p className="mt-1 text-ink-caption">{t('Your browser opened for the sign-in.')}</p>
+                  <p className="mt-1 text-ink-caption">{t('Sign-in opened in your browser.')}</p>
                 </Presence>
               </Callout>
             ))}

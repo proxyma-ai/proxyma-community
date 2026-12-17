@@ -212,18 +212,18 @@ class ClickUpConnectorTest {
             assertThat(s.verifyAccess()).isEqualTo(AccessCheck.verified());
         }
         try (ConnectorSession s = session(Map.of("workspace", "Nowhere"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("ClickUp has no workspace Nowhere, or the connection cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("ClickUp has no workspace Nowhere, or the connection cannot see that workspace.");
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).isEmpty();
             assertThat(listing.hasErrored()).isTrue();
         }
         try (ConnectorSession s = session(Map.of("workspace", "Acme", "lists", "404"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("ClickUp has no list 404, or the connection cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("ClickUp has no list 404, or the connection cannot see that list.");
         }
         api.reset();
         api.on("GET", "/team").status(401).json("{'err':'Token invalid','ECODE':'OAUTH_025'}");
         try (ConnectorSession s = session(Map.of("workspace", "Acme"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("ClickUp did not accept the token. Replace it in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("ClickUp did not accept the token; replace the token in Settings > Connections.");
         }
     }
 
@@ -248,7 +248,7 @@ class ClickUpConnectorTest {
         try (ConnectorSession s = session(Map.of("workspace", "9001"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("ClickUp is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("ClickUp is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 

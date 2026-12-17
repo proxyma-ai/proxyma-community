@@ -90,4 +90,7 @@ export interface SettingsEdition {
   // Enterprise Server's Microsoft 365 app registration (super admin only). Nothing on Desktop and
   // the Home Server, which have no such service.
   ServiceSetupSection: ComponentType<TabProps>
+  // About's trademark notices an edition's own parts ask for - the official Desktop's ASIO notice, wherever its
+  // release carries Flute studio's engine. Optional: the Community editions have none.
+  TrademarksSection?: ComponentType
 }

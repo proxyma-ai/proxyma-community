@@ -618,7 +618,7 @@ public class ConnectorService {
             throw new IllegalArgumentException("Give the folder's full path - \"" + folderPath + "\" is not one.");
         }
         if (path.getFileName() == null) {
-            throw new IllegalArgumentException("A whole drive cannot be added as one folder - choose a folder on it.");
+            throw new IllegalArgumentException("Cannot add a whole drive as a folder; choose a folder on the drive.");
         }
     }
 
@@ -740,7 +740,7 @@ public class ConnectorService {
     public UUID registerWebPage(String seedUrl, String name, Integer maxDepth, Integer maxPages,
                                 Boolean sameDomainOnly, Boolean renderJs, String includePattern, String userId) {
         if (seedUrl == null || !seedUrl.matches("(?i)^https?://.+")) {
-            throw new IllegalArgumentException("seedUrl must be a full http:// or https:// address");
+            throw new IllegalArgumentException("Enter a full address that starts with http:// or https://.");
         }
         // Bounded by the product-wide ceiling, the same on every tier since the two-tier model.
         int depth = requireInRange("Crawl depth", maxDepth, WebCrawlConnector.DEFAULT_MAX_DEPTH,
@@ -952,9 +952,9 @@ public class ConnectorService {
         // and the connector checks it again before each command it runs.
         if (!SvnUrls.isUnder(connection.baseUrl(), url)) {
             throw new IllegalArgumentException("That repository URL is not on the server of the SVN connection \""
-                    + connection.name() + "\" (" + SvnUrls.canonical(connection.baseUrl()) + "), and its saved "
-                    + "credential is only sent there. Use a path below that server, or add a connection to the "
-                    + "repository's own server in Settings > Connections and register it through that.");
+                    + connection.name() + "\" (" + SvnUrls.canonical(connection.baseUrl()) + "), and the connection's saved credential is sent only to that server; use a path below that server, "
+                            + "or add a connection to the repository's server in Settings > Connections and register the "
+                            + "repository through the new connection.");
         }
         // svn runs as its own process, outside the shared client's per-hop check, so on the public
         // sandbox this is the application's only look at where it will go - and there it also refuses
@@ -975,8 +975,8 @@ public class ConnectorService {
                     : connectorRepository.findByConnectorTypeAndNameIgnoreCase(ConnectorType.SVN, name))
                     .filter(existing -> !sameUrl(repositoryOf(existing), url))
                     .ifPresent(existing -> {
-                        throw new IllegalArgumentException("An SVN source named \"" + name + "\" already exists for "
-                                + repositoryOf(existing) + ". Remove it first, or register this repository under a different name.");
+                        throw new IllegalArgumentException("Cannot register this repository: an SVN source named \"" + name + "\" already exists for "
+                                + repositoryOf(existing) + "; remove the existing source or use a different name.");
                     });
 
             // Check 3 is registerConnector()'s own probe (SvnConnector.verifyAccess), which reports an
@@ -1559,7 +1559,7 @@ public class ConnectorService {
         Map<String, String> next = ConfigValidator.validate(descriptor.fields(), given, stored);
         ConnectorPlugin plugin = catalog.plugin(r.getConnectorType()).orElse(null);
         if (plugin != null && !Objects.equals(plugin.identity(stored), plugin.identity(next))) {
-            throw new IllegalArgumentException("That would make it a different source. Add it as a new source instead.");
+            throw new IllegalArgumentException("That change would make a different source; add a new source instead.");
         }
         String json = ConfigJson.write(next);
         if (json != null && json.length() > MAX_CONFIG_CHARS) {
@@ -1654,8 +1654,8 @@ public class ConnectorService {
             String repo = repositoryOf(r);
             if (repo == null || !SvnUrls.isUnder(target.baseUrl(), repo)) {
                 throw new IllegalArgumentException("This repository is not on the server of the SVN connection \""
-                        + target.name() + "\" (" + SvnUrls.canonical(target.baseUrl()) + "), and its saved "
-                        + "credential is only sent there. Choose a connection to the repository's own server.");
+                        + target.name() + "\" (" + SvnUrls.canonical(target.baseUrl()) + "), and the connection's saved credential is sent only to that server; choose a connection to the "
+                                + "repository's own server.");
             }
             r.setConnectionId(target.id());
             return true;

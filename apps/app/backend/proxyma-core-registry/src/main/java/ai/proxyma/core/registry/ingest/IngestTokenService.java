@@ -90,13 +90,13 @@ public class IngestTokenService implements IngestTokenCheck {
     public RegisteredConnector authenticate(UUID sourceId, String authorization) {
         String raw = bearer(authorization);
         if (raw == null) {
-            throw new IngestAuthException("This endpoint takes the source's ingest token: send it as "
-                    + "\"Authorization: Bearer pxm_...\". Create one on the source's page in Proxyma.", 401);
+            throw new IngestAuthException("This endpoint takes the source's ingest token: send the token as \"Authorization: Bearer pxm_...\", "
+                    + "and create a token on the source's page in Proxyma.", 401);
         }
         IngestToken token = SHAPE.matcher(raw).matches() ? tokens.findByTokenHash(sha256(raw)).orElse(null) : null;
         if (token == null) {
-            throw new IngestAuthException("This is not an ingest token of any custom source, or it was revoked. "
-                    + "Create one on the source's page in Proxyma.", 401);
+            throw new IngestAuthException("This token is not an ingest token of any custom source, or the token was revoked; create a new "
+                    + "token on the source's page in Proxyma.", 401);
         }
         if (!token.getConnectorId().equals(sourceId)) {
             throw new IngestAuthException("This token belongs to another source.", 403);

@@ -25,6 +25,9 @@ export function ChatHistoryModal({ activeId, onSelect, onClose, source, onDelete
       // on its side) it takes nearly the whole height, since 70% of 375px is four rows.
       size="md"
       sheet
+      // ITS FINAL SIZE FROM THE FIRST FRAME (the maintainer, 2026-12-10: "Modals should have it's supposed final size"): the
+      // sheet's full height (the kit's `fill`, held to the sheet's own ceiling), so the list arriving does not grow it.
+      fill
     >
         {/* The retention rule sits under the title, where it is read before the list rather than
             under the last row (maintainer's feedback, 2026-10-03 - it was a footer, and covered the
@@ -33,7 +36,7 @@ export function ChatHistoryModal({ activeId, onSelect, onClose, source, onDelete
             under it are inset to the same line (ChatSessionList). */}
         <DialogHeader
           title={t('Conversation history')}
-          subtitle={t('Kept for 7 days after last use. Pin one to keep it.')}
+          subtitle={t('Deleted 7 days after last use unless pinned.')}
         />
         {/* The one region that scrolls: the list itself (ChatSessionList). */}
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col">

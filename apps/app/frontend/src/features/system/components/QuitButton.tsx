@@ -136,7 +136,7 @@ export function QuitDialogs() {
         <ConfirmDialog
           icon={Power}
           title={t('Quit Proxyma?')}
-          description={t('Indexing and chats stop until you start Proxyma again. Nothing indexed is lost.')}
+          description={t('Indexing, chats and add-ons stop until Proxyma starts again. Indexed content is kept.')}
           cancelLabel={t('Cancel')}
           confirmLabel={t('Quit')}
           onCancel={cancel}

@@ -73,7 +73,7 @@ final class TrelloSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("Trello did not accept the API key and token. Replace them in Settings > Connections.");
+                return AccessCheck.failed("Trello did not accept the API key and token; replace the API key and token in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {
@@ -262,7 +262,7 @@ final class TrelloSession implements ConnectorSession {
         }
         if (!missing.isEmpty()) {
             throw new ConnectorException("Trello has no board " + String.join(", ", missing)
-                    + ", or the connection cannot see it.");
+                    + ", or the connection cannot see that board.");
         }
         return boards = out;
     }

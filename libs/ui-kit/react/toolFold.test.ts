@@ -2,28 +2,36 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { toolFold } from './toolFold.ts'
+import { TOOLS_SHOWN, toolFold } from './toolFold.ts'
 
-describe('which tool calls a group draws', () => {
-  test('every running call is drawn, however many run at once, and none can be folded away', () => {
-    assert.deepEqual(toolFold([false, false, false, false, false], false), { shown: [true, true, true, true, true], foldable: false })
+const done = (n: number) => Array.from({ length: n }, () => false)
+
+describe('which calls of a run are drawn', () => {
+  test('up to five calls, every one is drawn and there is nothing to show more of', () => {
+    assert.equal(TOOLS_SHOWN, 5)
+    assert.deepEqual(toolFold([], false), { shown: [], hidden: 0 })
+    assert.deepEqual(toolFold(done(1), false), { shown: [true], hidden: 0 })
+    assert.deepEqual(toolFold(done(5), false), { shown: [true, true, true, true, true], hidden: 0 })
   })
 
-  test('a call folds away as it finishes, while the others run', () => {
-    assert.deepEqual(toolFold([false, true, false, true], false), { shown: [true, false, true, false], foldable: true })
+  test('past five, the five latest are drawn and the rest are counted', () => {
+    assert.deepEqual(toolFold(done(8), false), {
+      shown: [false, false, false, true, true, true, true, true], hidden: 3,
+    })
   })
 
-  test('once all are finished, the last one alone is left, with the chevron', () => {
-    assert.deepEqual(toolFold([true, true, true], false), { shown: [false, false, true], foldable: true })
+  test('an earlier call still running stays drawn, and is not counted as hidden', () => {
+    assert.deepEqual(toolFold([false, true, false, false, false, false, false, true], false), {
+      shown: [false, true, false, true, true, true, true, true], hidden: 2,
+    })
+    // Every one at work: none is hidden, so no row offers more.
+    assert.equal(toolFold(Array.from({ length: 9 }, () => true), false).hidden, 0)
   })
 
-  test('opened, every call is drawn', () => {
-    assert.deepEqual(toolFold([true, false, true], true).shown, [true, true, true])
-  })
-
-  test('one call has nothing to fold, finished or not', () => {
-    assert.deepEqual(toolFold([true], false), { shown: [true], foldable: false })
-    assert.deepEqual(toolFold([true], true), { shown: [true], foldable: false })
-    assert.deepEqual(toolFold([], false), { shown: [], foldable: false })
+  test('opened, every call is drawn, and the count stays so it can be folded again', () => {
+    const open = toolFold(done(8), true)
+    assert.ok(open.shown.every(Boolean))
+    assert.equal(open.hidden, 3)
+    assert.equal(toolFold(done(4), true).hidden, 0)
   })
 })

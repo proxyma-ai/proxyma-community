@@ -81,7 +81,7 @@ export function RestartBanner({ onRestartNow, onRestartLater, message }: {
         </>
       )}
     >
-      {message ?? t('Settings saved. Restart Proxyma to apply them.')}
+      {message ?? t('Settings saved; restart Proxyma to apply the changes.')}
     </Callout>
   )
 }

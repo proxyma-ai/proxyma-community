@@ -3,8 +3,9 @@
 import type { ReactNode } from 'react'
 import { useId } from 'react'
 import { cn } from './cn'
+import { FieldFrameContext } from './fieldFrame'
 import { fieldWords } from './field'
-import { FIELD_BODY, FIELD_HEAD, FIELD_STACK, FieldHint, FieldNote } from './Input'
+import { FIELD_BODY, FIELD_HEAD, FIELD_STACK, FieldHint, FieldNote, FieldTitle } from './Input'
 import { TEXT } from './typeScale'
 
 /** What `Field` hands its render function to tie a control to its words. */
@@ -83,12 +84,12 @@ export function Field({ label, id, description, hint, error, aside, layout = 'st
         <div className="grid grid-cols-1 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-4">
           {(label || above) && (
             <div className="min-w-0">
-              {label && <label htmlFor={fieldId} className={cn(TEXT.label, 'block')}>{label}</label>}
-              {above && <FieldHint id={words.hintId} className={cn(label && 'mt-1', 'mb-0')}>{above}</FieldHint>}
+              {label ? <FieldTitle htmlFor={fieldId} label={label} hint={above ?? undefined} hintId={words.hintId} />
+                : above && <FieldHint id={words.hintId} className="mb-0">{above}</FieldHint>}
             </div>
           )}
           <div className="min-w-0 flex items-center gap-2">
-            {control}
+            <FieldFrameContext.Provider value>{control}</FieldFrameContext.Provider>
             {aside && <span className="text-xs text-ink-caption data-readout">{aside}</span>}
           </div>
         </div>
@@ -101,17 +102,19 @@ export function Field({ label, id, description, hint, error, aside, layout = 'st
     <div className={cn('flex flex-col min-w-0', head && FIELD_STACK, className)}>
       {head && (
         <div className={FIELD_HEAD}>
-          {(label || aside) && (
-            <div className={cn('flex items-baseline justify-between gap-3', above ? 'mb-1' : 'mb-2')}>
-              {label && <label htmlFor={fieldId} className={TEXT.label}>{label}</label>}
-              {aside && <span className="text-xs text-ink-caption data-readout">{aside}</span>}
-            </div>
-          )}
-          {above && <FieldHint id={words.hintId}>{above}</FieldHint>}
+          {/* Its hint is the name's tooltip (FieldTitle, 2026-12-11); a field with no name keeps its words over the control. */}
+          {label ? <FieldTitle htmlFor={fieldId} label={label} hint={above ?? undefined} hintId={words.hintId} aside={aside} />
+            : (
+              <>
+                {aside && <div className="mb-2 flex justify-end"><span className="text-xs text-ink-caption data-readout">{aside}</span></div>}
+                {above && <FieldHint id={words.hintId}>{above}</FieldHint>}
+              </>
+            )}
         </div>
       )}
       <div className={FIELD_BODY}>
-        {control}
+        {/* A click-to-edit text here is this field's box (fieldFrame.ts). */}
+        <FieldFrameContext.Provider value>{control}</FieldFrameContext.Provider>
         <FieldNote id={words.noteId} error={error} hint={below} />
       </div>
     </div>
@@ -165,14 +168,25 @@ export function FormStack({ children, className }: { children: ReactNode; classN
 
 /**
  * A VALUE THAT CANNOT BE CHANGED HERE, where a control would be - a connection's service once it is
- * saved: at the field's height and the option size, in primary ink, with its mark. Not a disabled
- * control: a greyed select reads as "not yet", and this is "not ever".
+ * saved, a song's kind, a file it is made from: under its title in a box of a field's height, on a tint
+ * rather than a field's fill and edge (2026-12-11, the add-ons' read-only boxes, in the kit "the same
+ * way"), so it does not read as something to type in. Not a disabled control: a greyed select reads as
+ * "not yet", and this is "not ever". What can be done with it stands beside the box.
  */
 export function StaticValue({ icon, children, className }: { icon?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <p className={cn(TEXT.option, 'flex items-center gap-2 py-2 text-ink-primary', className)}>
+    <div className={cn(TEXT.option, 'flex min-h-7 min-w-0 items-center gap-2 rounded-md bg-ink-caption/5 px-2.5 py-1 text-ink-primary', className)}>
       {icon}
       {children}
-    </p>
+    </div>
   )
+}
+
+/**
+ * A FIELD'S NAME WITH THE WORD THAT SAYS IT MAY BE LEFT EMPTY, dimmed after it (the maintainer, 2026-12-04: "Use dim
+ * text, no ()"): "Email optional", the second word in caption ink. Given as a field's `label`; `word` is translated.
+ */
+export function OptionalLabel({ children, word }: { children: ReactNode; word: string }) {
+  // One box: in a label laid out as a flex row the space between the two was dropped ("Note for the assistantoptional").
+  return <span>{children} <span className="font-normal text-ink-caption">{word}</span></span>
 }

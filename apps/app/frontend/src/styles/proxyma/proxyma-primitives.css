@@ -38,11 +38,12 @@
     font-family: var(--font-ui);
     color: rgb(var(--ink-secondary));
     background: rgb(var(--canvas));
-    /* The preset's `sm` step, 14/20 - UI text. This is the default for anything that never names
-       a size of its own, so letting it drift from the scale would leave unstyled text a pixel
-       off everything around it. */
-    font-size: 14px;
-    line-height: 1.25rem;
+    /* The preset's `sm` step, 13/18 - UI text (15/20 on a touch screen in an app shell, through the
+       same variables). This is the default for anything that never names a size of its own, so
+       letting it drift from the scale leaves unstyled text a pixel off everything around it - it
+       stayed 14/20 for five weeks after the scale's base became 13 (2026-10-31). */
+    font-size: var(--text-sm, 13px);
+    line-height: var(--leading-sm, 18px);
     margin: 0;
     -webkit-font-smoothing: antialiased;
   }
@@ -159,15 +160,24 @@ html[data-app-shell] #root {
 
 @layer components {
   /* Emphasis on text inputs, select triggers and cards: the BORDER changes color on hover and
-     focus, and nothing else. Was .focus-border, a box-shadow halo, until 2026-09-26 - there is no
-     glow anywhere now (see --focus-line). */
+     focus. It was a box-shadow halo until 2026-09-26; a field adds `.focus-glow` below, the glass
+     kit's soft NEUTRAL shadow (since 2026-12-06), and a card takes the border alone. */
   .focus-border {
-    transition: border-color var(--motion-fast) var(--ease-in-out);
+    transition: border-color var(--motion-fast) var(--ease-in-out), box-shadow var(--motion-fast) var(--ease-in-out);
   }
-  .focus-border:hover,
+  /* The glass kit's (2026-12-06): under the pointer the edge darkens; with focus it takes the accent. */
+  .focus-border:hover {
+    border-color: var(--hover-line);
+  }
   .focus-border:focus-within,
   .focus-border:focus-visible {
     border-color: var(--focus-line);
+  }
+  /* A FIELD'S FOCUS (the glass kit's, 2026-12-06): a soft neutral shadow around the accent edge -
+     a text field, a dropdown's trigger, the composer. Never a colored halo. */
+  .focus-glow:focus-within,
+  .focus-glow:focus-visible {
+    box-shadow: var(--focus-shadow);
   }
 
   /* Focus ring for raw <button>/<a> elements that do not go through the Button component.
@@ -188,6 +198,15 @@ html[data-app-shell] #root {
     }
   }
 
+  /* A 24px TARGET WHATEVER THE POINTER (WCAG 2.2 2.5.8; the add-ons review of 2026-12-10): a control drawn under 24px - a
+     small segmented option (20px), a text button as tall as its words - gets an invisible box at least 24px each way, centered,
+     so the drawing stays as laid out. `::before`, so it sits beside `tap-area`'s 44px `::after` on glass. */
+  .hit-24 { position: relative; }
+  .hit-24::before {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%);
+  }
+
   .focus-ring {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-solid focus-visible:ring-offset-2;
     /* The card plane: most controls sit on a card, a bar or a dialog, not on the page itself. */
@@ -203,20 +222,21 @@ html[data-app-shell] #root {
      field - the landing site - gets the solid planes from the same classes, which is why every
      glass rule below is scoped to the shell. The classes, bottom up:
 
-       .app-field      the field: one flat cool color, fixed behind the app (the body of
+       .app-field      the field: one flat neutral color, fixed behind the app (the body of
                        an app shell; ProxymaBackground in one)
        .app-glass      the frame from `lg`, holding the sidebar (GlassFrame)
-       .app-sheet      the PAGE: a translucent pane, blurred, with a teal light in its
-                       bottom-right corner (GlassFrame's sheet; the page below `lg`; a console's)
-       .surface-card   a card on the sheet: translucent, a light edge, a highlight along its top
-                       (in --shadow-card) - and NO blur, which on dozens of cards is a GPU cost and
-                       reads muddy. A card in a card is a well (.kit-card .kit-card)
+       .app-sheet      the PAGE: a translucent pane, blurred (GlassFrame's sheet; the page below
+                       `lg`; a console's). Its corner light is off since 2026-12-06 (alpha 0).
+       .surface-card   a card on the sheet: a shade lighter than the page, a hairline edge and the
+                       barely-there card shadow - and NO blur, which on dozens of cards is a GPU cost
+                       and reads muddy. A card in a card is a step lighter (.kit-card .kit-card)
        .surface-float  what floats - a menu, popover, list, tooltip, toast, dialog, the composer:
                        the most opaque glass and the strongest blur, so its text stays crisp
        .header-bar     the header bar below `lg`
+       .dock-bar       a bar docked at a page's foot - Flute studio's console: the header bar's glass
        .modal-scrim    under a dialog: darkened and blurred
 
-     ONLY the frame, the sheet, the bar, the scrim and what floats blur, at most 24px, and no row
+     ONLY the frame, the sheet, the bar, the scrim and what floats blur, at most 28px, and no row
      of a scrolling list carries a blur of its own. The blur is turned off - and every plane drawn
      solid - for a reader who asks for less transparency and in a browser without backdrop-filter.
 
@@ -235,7 +255,7 @@ html[data-app-shell] #root {
   html[data-app-shell] body,
   :where(html[data-app-shell]) .proxyma-background {
     /* ONE flat color (the maintainer, 2026-10-30: the gradient belongs to the content area, not the
-       whole app) - the only light is the sheet's, in its bottom-right corner. */
+       whole app) - and no light on the sheet either since 2026-12-06 (`--sheet-accent-alpha` 0). */
     background: rgb(var(--field-base));
   }
 
@@ -362,22 +382,36 @@ html[data-app-shell] #root {
     backdrop-filter: blur(var(--blur-float));
   }
 
+  /* A DIALOG IS NEARLY SOLID (2026-12-06): at the glass kit's 74% over the darkened scrim a dialog read as gray, its
+     white cards as holes in it. What floats over the page keeps the glass; a dialog over the scrim is its plane at 94%. */
+  :where(html[data-app-shell]) .surface-float.float-dialog {
+    background-color: rgb(var(--float) / max(var(--float-alpha), 0.94));
+  }
+
   /* A PANEL HANGING FROM THE HEADER BAR - the phone menu, the account menu - is OPAQUE (2026-11-16, the mobile pass):
      the bar's own backdrop-filter makes it the panel's backdrop root, so the panel's blur saw nothing and the page
-     read through the menu's rows as sharp text. Its float color, solid; what floats anywhere else stays glass. */
-  :where(html[data-app-shell]) .header-bar .surface-float {
+     read through the menu's rows as sharp text. Its float color, solid; what floats anywhere else stays glass.
+     So is one opened from a docked bar, and from the FRAME - the sidebar's language, appearance and account menus
+     (2026-12-06, the maintainer, of the language menu over the page: "This is transparent, not glass"): the frame blurs
+     too, and a menu it opens reaches over the page it cannot see. The gradient background's frame does not blur. */
+  :where(html[data-app-shell]) .header-bar .surface-float,
+  :where(html[data-app-shell]) .dock-bar .surface-float,
+  :where(html[data-app-shell]:not([data-backdrop='gradient'])) .app-glass .surface-float {
     background-color: rgb(var(--float));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
   /* A fixed page HEADER: solid outside an app shell (the landing site's bar, content scrolling
-     under it hidden); a glass bar in one. */
-  .header-bar {
+     under it hidden); a glass bar in one. A bar docked at a page's foot is the same glass (2026-12-06:
+     Flute studio's console was a see-through fill, "transparent, not glass"). */
+  .header-bar,
+  .dock-bar {
     position: relative;
     background-color: rgb(var(--surface));
   }
-  :where(html[data-app-shell]) .header-bar {
+  :where(html[data-app-shell]) .header-bar,
+  :where(html[data-app-shell]) .dock-bar {
     background-color: rgb(var(--bar) / var(--bar-alpha));
     border-color: var(--glass-edge);
     -webkit-backdrop-filter: blur(var(--blur-bar));
@@ -401,17 +435,55 @@ html[data-app-shell] #root {
   /* LESS TRANSPARENCY, OR NO BACKDROP BLUR: no blur anywhere but the scrim's, and every plane its
      solid equivalent (the tokens swap the colors). */
   @media (prefers-reduced-transparency: reduce) {
-    .app-glass, .app-sheet, .surface-float, .surface-card, .header-bar {
+    .app-glass, .app-sheet, .surface-float, .surface-card, .header-bar, .dock-bar {
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
     }
   }
 
+  /* THE RANGE (Slider, since 2026-12-06): drawn by the kit, not the browser. `accent-color` colored only the knob and
+     the filled part, and Chromium drew the empty track white on a dark page. A 4px track in the control's edge, the part
+     up to the value in the brand's fill (`--range-fill`, which Slider sets), and a white knob ringed in it - the knob
+     20px on glass. Keyboard and touch stay the native input's. */
+  .kit-range {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    /* The fill runs from --range-lo (the start, or a Slider's `origin`) to --range-fill (the value), the rest the track. */
+    --range-track: linear-gradient(to right, rgb(var(--edge)) 0 var(--range-lo, 0%), rgb(var(--brand-solid)) var(--range-lo, 0%) var(--range-fill, 0%), rgb(var(--edge)) var(--range-fill, 0%) 100%);
+    --range-knob: 14px;
+  }
+  @media (pointer: coarse) { .kit-range { --range-knob: 20px; } }
+  .kit-range::-webkit-slider-runnable-track { height: 4px; border-radius: 9999px; background: var(--range-track); }
+  /* Firefox draws the same gradient, so a fill from an origin reads alike there; its own progress, always from the start, is unused. */
+  .kit-range::-moz-range-track { height: 4px; border-radius: 9999px; background: var(--range-track); }
+  .kit-range::-moz-range-progress { background: transparent; }
+  .kit-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--range-knob);
+    height: var(--range-knob);
+    margin-top: calc((4px - var(--range-knob)) / 2);
+    border-radius: 9999px;
+    background: rgb(var(--thumb));
+    border: 2px solid rgb(var(--brand-solid));
+    box-shadow: var(--shadow-card);
+  }
+  .kit-range::-moz-range-thumb {
+    width: var(--range-knob);
+    height: var(--range-knob);
+    box-sizing: border-box;
+    border-radius: 9999px;
+    background: rgb(var(--thumb));
+    border: 2px solid rgb(var(--brand-solid));
+    box-shadow: var(--shadow-card);
+  }
+
   /* Numeric readouts: counts, sizes, percentages, dates, IDs. The UI face with TABULAR figures
      (since 2026-10-28), so digits do not jitter as values change and a column of them aligns,
      while a figure and the word beside it stay one face. It drew its digits in Consolas (the
-     `Proxyma Figures` face) from 2026-10-05 until then, and a caption mixed two digit faces. Space
-     Grotesk carries a `tnum` feature, so the figures really are fixed-width. */
+     `Proxyma Figures` face) from 2026-10-05 until then, and a caption mixed two digit faces. Inter
+     carries a `tnum` feature, so the figures really are fixed-width. */
   .data-readout {
     font-family: var(--font-readout);
     font-variant-numeric: tabular-nums;
@@ -439,6 +511,37 @@ html[data-app-shell] #root {
   .hscroll-fade[data-cut-start] { --hscroll-fade-start: 1.5rem; }
   .hscroll-fade[data-cut-end] { --hscroll-fade-end: 1.5rem; }
 
+  /* PINNED COLUMNS (the kit's useTableColumns, 2026-12-13): a pinned column's cells stay at the table's left while the
+     rest scroll sideways under them - `data-pin` is the cell's place among the pinned, `--pin-N` its offset, measured
+     from the header (tableColumns.tsx). The cells take the plane they stand on, solid, so what scrolls under them is
+     hidden: the page's canvas, or a dialog's glass as it composites over the page. No fade on the left while a column
+     is pinned - it would wash the pinned words - and a hairline after the last pinned column while something is under
+     it, the same line as the rows'. Not on a phone, where the table stacks. */
+  table.kit-pins { --pin-fill: rgb(var(--canvas)); }
+  .surface-float table.kit-pins { --pin-fill: color-mix(in srgb, rgb(var(--float)) calc(var(--float-alpha) * 100%), rgb(var(--canvas))); }
+  @media (min-width: 640px) {
+    table.kit-pins > * > tr > [data-pin] { position: sticky; z-index: 1; background-color: var(--pin-fill); }
+    table.kit-pins > * > tr > [data-pin='0'] { left: var(--pin-0, 0px); }
+    table.kit-pins > * > tr > [data-pin='1'] { left: var(--pin-1, 0px); }
+    table.kit-pins > * > tr > [data-pin='2'] { left: var(--pin-2, 0px); }
+    table.kit-pins > * > tr > [data-pin='3'] { left: var(--pin-3, 0px); }
+    table.kit-pins > * > tr > [data-pin='4'] { left: var(--pin-4, 0px); }
+    table.kit-pins > * > tr > [data-pin='5'] { left: var(--pin-5, 0px); }
+    table.kit-pins > * > tr > [data-pin='6'] { left: var(--pin-6, 0px); }
+    table.kit-pins > * > tr > [data-pin='7'] { left: var(--pin-7, 0px); }
+    /* A row's hover and focus tint over the pinned cells' fill too, as over the rest of the row. */
+    table.kit-pins > tbody > tr.cursor-pointer:focus-within > [data-pin] {
+      background-image: linear-gradient(rgb(var(--ink-caption) / 0.05), rgb(var(--ink-caption) / 0.05));
+    }
+    .hscroll-fade[data-cut-start]:has(> table.kit-pins) { --hscroll-fade-start: 0px; }
+    .hscroll-fade[data-cut-start] > table.kit-pins > * > tr > [data-pin-last] { box-shadow: inset -1px 0 0 rgb(var(--line)); }
+  }
+  @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+    table.kit-pins > tbody > tr.cursor-pointer:hover > [data-pin] {
+      background-image: linear-gradient(rgb(var(--ink-caption) / 0.05), rgb(var(--ink-caption) / 0.05));
+    }
+  }
+
   /* The same for a box that scrolls DOWN (the kit's ActivityFeed): once anything is scrolled off
      its top, the top fades out like the answer under the pinned question (.pin-fade). */
   .feed-fade[data-cut-start] {
@@ -454,7 +557,7 @@ html[data-app-shell] #root {
    durations and curves are the --motion-* and --ease-* tokens, and every keyframe and transition
    below takes them. Overlays arrive with a fade and a small scale or rise and leave with a quicker
    fade; content that swaps fades in; colors that answer the pointer ease. Nothing bounces, nothing
-   glows, and nothing animates a blur.
+   glows but a field's focus shadow (eased with its border), and nothing animates a blur.
 
    WHEN is decided in react/motion.ts: usePresence (a panel kept while it leaves), useExitGhost (a
    dialog its caller unmounts at once), useFadeOnChange / FadeSwap, installMotion and
@@ -779,34 +882,46 @@ html:not([data-motion-ready]) *::after {
    heading and its cards sit on the page, the cards with their own line and shadow.
    UNLAYERED and late on purpose: the selectors tie with Tailwind's space-y-* on specificity, so
    source order hands them the margin. */
-.settings-sections > :not([hidden]):not(:is(p, a):first-child):not(:has(.kit-card)) {
-  background-color: rgb(var(--surface));
-  border: 1px solid rgb(var(--line));
-  border-radius: 12px;
-  box-shadow: var(--shadow-card);
-  padding: 1.5rem;
+/* NO BOXES since 2026-12-09 (the maintainer: "Avoid to use cards/boxes. Infact, review all and every pages"): a section is
+   its heading and its content on the page, the next one 2.5rem on past a hairline - never a card round it. */
+/* THE LINE IS THE HEADING'S, since 2026-12-11 (the add-ons' groups, in the kit "the same way"): a section's heading carries a
+   hairline 8px under it (SectionHeading `rule`), so sections are set apart by space alone - 2.5rem - and no line between them. */
+.settings-sections > :not([hidden]) ~ :not([hidden]):not(:is(p, a):first-child) {
+  margin-top: 2.5rem;
+  padding-top: 0;
+  border-top: 0;
 }
-/* ...and in an app shell the card is GLASS, as .surface-card is (since 2026-10-29). */
-:where(html[data-app-shell]) .settings-sections > :not([hidden]):not(:is(p, a):first-child):not(:has(.kit-card)) {
-  background-color: rgb(var(--card) / var(--card-alpha));
-  border-color: var(--card-edge);
+/* A SECTION THAT IS ITS HEADING AND A SWITCH, NOTHING UNDER IT (SettingsSection with no body in sight, SignpostSection), HALF
+   AS FAR FROM ITS NEIGHBOURS (the maintainer, 2026-12-11: "tighten the spacing of the switch-only sections and keep them well
+   aligned and balanced with the other elements"): 1.25rem over it where a section with fields keeps 2.5rem (1rem and 1.5rem on
+   a phone) - each its heading and the line under it, so three switches in a row read as one list, not three islands. The gap
+   eases as a switch shows or hides its fields. */
+.settings-sections > [data-settings-section] {
+  transition: margin-top var(--motion-base) var(--ease-out), padding-top var(--motion-base) var(--ease-out);
 }
-.settings-sections > :not([hidden]) ~ :not([hidden]) {
+/* Only from one switch-only section to the next: a section of fields before one keeps its own 2.5rem. */
+.settings-sections > [data-settings-section]:not(:has(> [data-section-body]:not(:empty))) + [data-settings-section]:not(:has(> [data-section-body]:not(:empty))) {
+  margin-top: 1.25rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-sections > [data-settings-section] { transition: none; }
+}
+/* ...but under a tab's introduction, no line: the introduction is the tab's, not a section of it. */
+.settings-sections > :is(p, a):first-child + :not([hidden]):not([hidden]):not([hidden]):not([hidden]) {
   margin-top: 1.5rem;
+  padding-top: 0;
+  border-top: 0;
 }
 /* A CARD INSIDE A CARD (cardClass marks its cards `kit-card`) - rare now that a section holding
-   cards is no card - is a WELL: sunk into the card that holds it, the well's fill, no line, no
-   shadow. A `TableCard flush` inside a card is that card's own content - no fill, line, shadow or
-   padding of its own, its columns on the card's text edge. */
-.kit-card .kit-card {
+   cards is no card - groups what is in it, so it is a layer ABOVE the card that holds it: one step
+   lighter (the lift tint over it), its own line, no shadow (the maintainer, 2026-12-05: "The group
+   background is higher layer ..., so it should be brighter, not darker. Check all possible layer in
+   the app"). Over a near-white card in Light the lift is barely lighter, and its line draws it. A `TableCard
+   flush` inside a card is that card's own content - no fill, line, shadow or padding of its own, its
+   columns on the card's text edge. */
+.kit-card:not(.kit-card-flat) .kit-card:not(.kit-card-flat) {
   box-shadow: none;
-  background-color: rgb(var(--sunk) / var(--sunk-alpha));
-  border-color: transparent;
-}
-/* In an app shell the well is a translucent SHADE of the glass card it is sunk into (--well), so the
-   card's glass still shows through it. */
-:where(html[data-app-shell]) .kit-card .kit-card {
-  background-color: rgb(var(--well) / var(--well-alpha));
+  background-color: rgb(var(--lift) / var(--lift-alpha));
 }
 .kit-card .kit-card-flush {
   background-color: transparent;
@@ -815,10 +930,26 @@ html:not([data-motion-ready]) *::after {
   padding-left: 0;
   padding-right: 0;
 }
+/* ...and runs to that card's sides, as a table in a card of its own does (the maintainer, 2026-12-06: "Use the glass
+   kit's table header style properly, edge to edge"): out by the card's own padding (a `md` card's 24px from `sm`), its
+   first and last columns padded back by as much (TABLE_EDGE), so the words stay on the card's text edge and the head's
+   fill and the rules cross the card. Not on a phone, where a table is rows on the page. */
+@media (min-width: 640px) {
+  .kit-card.sm\:px-6 .kit-card-flush { margin-inline: -1.5rem; }
+}
+/* A LIST WHOSE ROWS OPEN SOMETHING (TR_INTERACTIVE) has its hover fill reach PAST the text (2026-12-16, a song's row in the
+   Karaoke video list: "When hover, the padding is not good" - the fill hugged the words, its icon on the fill's edge), as a
+   phone's rows already do: the table's card hangs 12px past the page's text edge on each side and its first and last columns
+   pad themselves back by as much, so the words stay on the edge. On the page only - a flush table inside a card is that card's. */
+@media (min-width: 640px) {
+  :root[data-app-shell] .kit-list-card.table-flush:not(.kit-card .kit-card-flush):has(tbody > tr.row-opens) { margin-inline: -0.75rem; }
+  :root[data-app-shell] .kit-list-card.table-flush:not(.kit-card .kit-card-flush):has(tbody > tr.row-opens) :is(th, td):first-child { padding-left: 0.75rem; }
+  :root[data-app-shell] .kit-list-card.table-flush:not(.kit-card .kit-card-flush):has(tbody > tr.row-opens) :is(th, td):last-child { padding-right: 0.75rem; }
+}
 :not([hidden]) ~ .settings-subsection:not([hidden]) {
   margin-top: 2rem;
   padding-top: 2rem;
-  border-top: 1px solid rgb(var(--line) / 0.45);
+  border-top: 1px solid rgb(var(--line) / var(--hairline-alpha, 0.45));
 }
 /* ON A PHONE A SECTION IS NO CARD (the mobile audit, 2026-11-16: grey page, glass card, bordered field and rules - four
    grouping devices at once - and a card's text 16px in from the page's title): its heading and its content sit on the
@@ -836,8 +967,12 @@ html:not([data-motion-ready]) *::after {
      phone had its rule): the repeated :not([hidden]) only raises the rank. */
   .settings-sections > :not([hidden]) ~ :not([hidden]):not([hidden]):not([hidden]) {
     margin-top: 1.5rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid rgb(var(--line) / 0.6);
+    padding-top: 0;
+    border-top: 0;
+  }
+  /* A switch-only section on a phone: 1rem either side of its hairline (the rule above, at the phone's rhythm). */
+  .settings-sections > [data-settings-section]:not(:has(> [data-section-body]:not(:empty))) + [data-settings-section]:not(:has(> [data-section-body]:not(:empty))) {
+    margin-top: 1rem;
   }
   /* The tab's title stands 8px over its description on a phone (SettingsLayout); a tab that opens on a section keeps
      24px over it. */
@@ -884,121 +1019,13 @@ html:not([data-motion-ready]) *::after {
    (a check mark's 3.5) is kept. */
 svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
 
-/* THE COMPOSER'S EDGE AND ITS LIGHT (ComposerShell; the maintainer, 2026-10-31, after Gemini's prompt box,
-   replacing the turning conic light of 2026-09-27 and, the same day, a static border and then a star waiting
-   at the corner on focus). The edge has NO border and NO light at rest, under the pointer or focused - the
-   frame is its glass and its float shadow, and the whole of it takes a text cursor.
-   ON A SEND ONE light crosses the TOP EDGE once, "charging and then shooting" (the maintainer, 2026-11-02;
-   it was two comets running the whole border to the bottom-right):
-   - CHARGE, the first 350ms: a small glow appears ON the top-left corner's curve and brightens from nothing
-     to full where it is.
-   - SHOT, the last 280ms: it leaves for the top-right corner on an ease-in curve - slow off the mark, then a
-     rush - fading out as it goes (still plain past the middle, gone on arrival), its tail growing behind it.
-   It lights the border itself (the BAND: seen only through a 2px ring at the edge, by a mask) inside a soft
-   glow that spills either side of the edge (the HALO, the same light blurred, behind the frame). The head
-   starts and stops ON a corner's curve (6px in from the side, where the 12px curve is 1.6px down), so its
-   glow wraps the corner rather than sitting off it. The one light in the product; the rule against glow
-   holds everywhere else. Reduced motion shows no light. */
-.composer-light { isolation: isolate; }
-.composer-band,
-.composer-halo {
-  position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  pointer-events: none;
-}
-.composer-band {
-  z-index: 3;
-  padding: 2px;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
-.composer-halo { z-index: -1; filter: blur(10px); }
-/* The spot is a zero-height line as wide as the run (corner curve to corner curve), so translating it by its
-   own width carries the head, drawn at its left end, exactly to the top-right curve. */
-.composer-spot {
-  position: absolute;
-  top: 1.5px;
-  left: 6px;
-  width: calc(100% - 12px);
-  height: 0;
-  opacity: 0;
-  animation: composer-shot-travel 630ms both, composer-shot-fade 630ms both;
-}
-/* The head (::before) is a round glow centered on the spot's left end; the tail (::after) ends there and
-   reaches back to the left, its length grown from nothing by the shot. A LIGHT in either appearance: the
-   accent at its brightest in Light, where the legible teal is a dark ink and would run as a dark streak;
-   the pale legible teal at its heart in Dark. */
-.composer-spot::before,
-.composer-spot::after {
-  content: '';
-  position: absolute;
-}
-.composer-spot::before { animation: composer-shot-charge 630ms both; }
-.composer-spot::after {
-  transform-origin: 100% 50%;
-  animation: composer-shot-tail 630ms both;
-}
-.composer-band .composer-spot::before { left: -14px; top: -14px; width: 28px; height: 28px; }
-.composer-band .composer-spot::after { left: -200px; top: -4px; width: 200px; height: 8px; }
-.composer-halo .composer-spot::before { left: -24px; top: -20px; width: 48px; height: 40px; }
-.composer-halo .composer-spot::after { left: -180px; top: -12px; width: 180px; height: 24px; }
-.composer-band .composer-spot::before {
-  background: radial-gradient(closest-side, rgb(var(--brand-accent)), rgb(var(--brand-accent) / 0.7) 40%, rgb(var(--brand-accent) / 0));
-}
-.composer-band .composer-spot::after {
-  background: radial-gradient(farthest-side at 100% 50%, rgb(var(--brand-accent)), rgb(var(--brand-accent) / 0.6) 30%, rgb(var(--brand-accent) / 0));
-}
-:root[data-mode="dark"] .composer-band .composer-spot::before {
-  background: radial-gradient(closest-side, rgb(var(--brand-legible)), rgb(var(--brand-accent) / 0.75) 40%, rgb(var(--brand-accent) / 0));
-}
-:root[data-mode="dark"] .composer-band .composer-spot::after {
-  background: radial-gradient(farthest-side at 100% 50%, rgb(var(--brand-legible)), rgb(var(--brand-accent) / 0.65) 30%, rgb(var(--brand-accent) / 0));
-}
-.composer-halo .composer-spot::before,
-.composer-halo .composer-spot::after {
-  background: radial-gradient(closest-side, rgb(var(--brand-accent) / 0.75), rgb(var(--brand-accent) / 0));
-}
-.composer-halo .composer-spot::after {
-  background: radial-gradient(farthest-side at 100% 50%, rgb(var(--brand-accent) / 0.6), rgb(var(--brand-accent) / 0));
-}
-:root:not([data-mode="dark"]) .composer-halo .composer-spot::before {
-  background: radial-gradient(closest-side, rgb(var(--brand-accent) / 0.45), rgb(var(--brand-accent) / 0));
-}
-:root:not([data-mode="dark"]) .composer-halo .composer-spot::after {
-  background: radial-gradient(farthest-side at 100% 50%, rgb(var(--brand-accent) / 0.35), rgb(var(--brand-accent) / 0));
-}
-/* 350ms of 630 is 55.556%: the charge, held at the corner; then the 280ms shot. */
-@keyframes composer-shot-travel {
-  0%, 55.556% { transform: translateX(0); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.5); }
-  100% { transform: translateX(100%); }
-}
-/* In the shot the light fades as it goes - keyed to the DISTANCE (about 1 - d^2.5 at each step of the travel
-   curve above), so it is still plain past the middle of the edge and gone at the top-right corner. A fade
-   keyed to time alone, on an ease-in travel, was out before the light was halfway across. */
-@keyframes composer-shot-fade {
-  0% { opacity: 0; animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); }
-  55.556% { opacity: 1; animation-timing-function: linear; }
-  82.222% { opacity: 0.93; animation-timing-function: linear; }
-  91.111% { opacity: 0.71; animation-timing-function: linear; }
-  95.556% { opacity: 0.46; animation-timing-function: linear; }
-  97.778% { opacity: 0.27; animation-timing-function: linear; }
-  100% { opacity: 0; }
-}
-/* The glow swells a little as it charges, and keeps its size in the shot. */
-@keyframes composer-shot-charge {
-  0% { transform: scale(0.5); animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); }
-  55.556%, 100% { transform: scale(1); }
-}
-/* No tail while it charges; in the shot it grows with the distance, on the travel's own curve. */
-@keyframes composer-shot-tail {
-  0%, 55.556% { transform: scaleX(0); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.5); }
-  100% { transform: scaleX(1); }
-}
-@media (prefers-reduced-motion: reduce) { .composer-band, .composer-halo { display: none; } }
+/* THE COMPOSER'S EDGE (ComposerShell; the maintainer, 2026-10-31, after Gemini's prompt box). NO border and
+   NO light at rest, under the pointer or focused - the frame is its glass and its float shadow, and the whole
+   of it takes a text cursor. Nothing plays on a send (2026-12-13, the maintainer: "Remove the send effect on
+   the chat input"): the light that charged at the top-left corner and shot along the top edge is gone, and the
+   message appearing in the thread is what says it was sent. */
 .composer-sweep { cursor: text; }
-/* The frame's own edge is transparent: the light above is all the border the composer shows. */
+/* The frame's own edge is transparent: the float shadow is all the edge the composer shows. */
 .composer-sweep.focus-border {
   border-color: transparent;
   box-shadow: var(--shadow-float);
@@ -1145,8 +1172,10 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
 /* ONE MINIMUM SIZE FOR EVERY DIALOG (maintainer, 2026-09-29), phone-safe: DialogShell marks its
    panel `data-dialog-panel`, keyed on `surface-float` too so a bare tour wrapper is left alone. The
    panel is a column and the BODY takes the extra height - `data-dialog-body`, or (for markup that
-   predates it) the child before a bordered or right-pushed footer, else the last child. */
-[data-dialog-panel].surface-float {
+   predates it) the child before a bordered or right-pushed footer, else the last child. The minimums are a FLOOR UNDER
+   the panel's own (:where, no weight): a dialog's size (DIALOG_MIN_HEIGHT) and the Settings windows say more, and this
+   rule outweighed them - an add-on's Settings tab of one row was a strip 16rem tall (2026-12-11). */
+:where([data-dialog-panel].surface-float) {
   display: flex;
   flex-direction: column;
   min-width: min(28rem, calc(100% - 2rem));
@@ -1211,6 +1240,16 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
        band across their last fields). Its header and footer stay pinned (sticky, below). */
     overflow-y: auto !important;
   }
+  /* A BOTTOM SHEET (DialogShell's `sheet`) is at most 85% of the screen, or exactly that with `fill` - on the visible
+     viewport, so the on-screen keyboard does not cover its composer. From `sm` it is a dialog at its ladder step. */
+  [data-dialog-sheet].surface-float {
+    min-height: 0 !important;
+    max-height: 85dvh !important;
+  }
+  [data-dialog-sheet="fill"].surface-float {
+    height: calc(var(--app-height, 100dvh) * 0.85) !important;
+    max-height: none !important;
+  }
   [data-dialog-page] [data-dialog-head],
   [data-dialog-page] [data-dialog-foot] {
     position: sticky;
@@ -1222,6 +1261,60 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
   /* Its buttons share the row in equal parts, as a phone's paired actions do (2026-11-18: Cancel and Create stood
      at their words' width at the right). */
   [data-dialog-page] [data-dialog-foot] > :is(button, a) { flex: 1 1 0; justify-content: center; }
+}
+
+/* A TABLE THAT STACKS BY ITS PART OF THE PAGE (TABLE_NARROW, 2026-12-06): its rows stack as a phone's do - each a block,
+   each cell a line under its label - while the size container round it is under the ladder's `xl` (48rem), whatever the
+   window. A key account's tab beside the assistant's panel is 704px wide at 1440 and 544px at 1280: its tables scrolled
+   sideways there, or squeezed a plan's actions to three lines (the UI review). The card stays a card, a row is padded as its edges are, its facts two to a line, and its actions sit at
+   its top right.
+   BEFORE the phone's rules and no more specific than them (`:where`), so on a phone theirs decide. Not nested in a
+   `@media`: autoprefixer fails on an `@container` inside one. */
+@container (max-width: 47.99rem) {
+  table.table-stack:where(.table-stack-narrow),
+  table.table-stack:where(.table-stack-narrow) > tbody,
+  table.table-stack:where(.table-stack-narrow) > tbody > tr,
+  table.table-stack:where(.table-stack-narrow) > tbody > tr > td { display: block; width: 100%; }
+  table.table-stack:where(.table-stack-narrow) > thead { display: none; }
+  /* Two facts to a line: a desktop's narrow part is wider than a phone, and one fact a line made a plan's row six lines. */
+  table.table-stack:where(.table-stack-narrow) > tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1rem;
+    padding: 0.75rem 1.5rem;
+  }
+  table.table-stack:where(.table-stack-narrow) > tbody > tr > td {
+    padding: 0.25rem 0;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  table.table-stack:where(.table-stack-narrow) > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-family: var(--font-ui, inherit);
+    font-size: 0.75rem;   /* the caption step, 12/16 */
+    font-weight: 400;
+    line-height: 1rem;
+    color: rgb(var(--ink-caption));
+  }
+  /* The row's name spans it, on the row's edge: the table's first-column edge padding (TABLE_EDGE) is for columns. */
+  table.table-stack:where(.table-stack-narrow) > tbody > tr > td:not([data-label]):first-child {
+    grid-column: 1 / -1;
+    padding: 0 2rem 0.375rem 0;
+  }
+  table.table-stack:where(.table-stack-narrow) > tbody > tr > td:not([data-label]):last-child:not(:first-child) {
+    position: absolute;
+    top: 0.75rem;
+    right: 1.5rem;
+    width: auto;
+    padding: 0;
+  }
+  table.table-stack:where(.table-stack-narrow) > tbody > tr > td:empty { display: none; }
+  .overflow-x-auto:has(> table.table-stack-narrow) { overflow: visible !important; }
 }
 
 /* A DATA TABLE STACKS ON A PHONE (TABLE_CLASS): below `sm` each row is a block and each cell a
@@ -1281,7 +1374,7 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
      fill hugged the words): the row hangs 12px past the column on each side and pads itself back, its text on the column. */
   .table-flush table.table-stack > tbody > tr,
   table.table-stack.table-flush > tbody > tr,
-  .kit-list-card table.table-stack > tbody > tr { margin-inline: -0.75rem; padding-inline: 0.75rem; border-radius: 0.5rem; width: auto; }
+  .kit-list-card table.table-stack > tbody > tr { margin-inline: -0.75rem; padding-inline: 0.75rem; border-radius: 0; width: auto; }
   /* A LIST ON A PHONE IS ROWS ON THE PAGE (the maintainer, 2026-11-17: "On mobile, lists should refer to this [the Skills
      list], instead of putting items into a rounded corners table"): a table's card and the Sources list's box lose
      their fill, edge, corners, shadow and side padding there - the rows and the rules between them stand on the page,
@@ -1298,7 +1391,7 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
      shadow on a phone and runs to the screen's edges, so its rows' text - 16px in, a phone card's padding - stands on the
      page's 16px edge and its rules and a row's fill cross the screen. */
   /* The apps' rule only (an app shell): the site's glass cards - a plan's list, a diagram's box - stay cards. */
-  :root[data-app-shell] .kit-card:not(.kit-list-card):has(> :is(ol, ul, .divide-y)) {
+  :root[data-app-shell] .kit-card:not(.kit-list-card):not(.kit-card-flat):has(> :is(ol, ul, .divide-y)) {
     background: transparent !important;
     border-width: 0 !important;
     border-radius: 0 !important;
@@ -1327,10 +1420,11 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
 /* =====================================================================================
    PROSE - `.prose-doc`, the type of anything authored as HTML or markdown rather than as
    components: the customer manuals, the release notes and the legal pages on the site. The kit's
-   one scale (typeScale.ts, since 2026-10-30 at 14px): h1 20/28 600 (a page's title), h2 16/24 600,
-   h3 14/20 600, h4 14/20 500, body 14/22 secondary (`TEXT.body` - read at length), the lede
-   `TEXT.lead` 16/24, `rounded-md` code at 13, tables ruled between rows with sentence-case caption
-   headers. No 700 anywhere. `.note` and `.warn` are the kit `Callout`, its body at 14.
+   one scale (typeScale.ts, at 13px since 2026-10-31): h1 16/22 600 (a page's title), h2 14/20 600,
+   h3 13/18 600, h4 13/18 500, body 13/20 secondary (`TEXT.body` - read at length), the lede
+   `TEXT.lead` 14/20, `rounded-md` code at 0.9em, tables ruled between rows with sentence-case caption
+   headers. No 700 anywhere. `.note` and `.warn` are the kit `Callout`, its body at 13. The landing
+   site's reading pages scale all of it with the window (globals.css, `.doc-measure`).
    `.prose-doc-sm` is the same at 12px - an agent's report in its panel.
 
    A LINE IS AT MOST ABOUT 70 CHARACTERS (since 2026-10-28; the review measured legal pages at
@@ -1351,7 +1445,8 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
 .prose-doc a  { @apply text-brand-legible underline-offset-[3px]; }
 @media (hover: hover) and (pointer: fine) { .prose-doc a:hover { text-decoration: underline; } }
 .prose-doc strong { @apply text-ink-primary font-semibold; }
-.prose-doc blockquote { @apply border-l-2 border-line pl-4 text-ink-caption mb-4; }
+/* A quote is a neutral well, never a bar down its left edge (the house rule: no strip on one edge of a block). */
+.prose-doc blockquote { @apply rounded-md bg-surface-alt px-4 py-3 text-ink-caption mb-4; }
 .prose-doc hr { @apply border-0 border-t border-line/40 my-8; }
 .prose-doc .lede { @apply text-lg text-ink-secondary mb-8; }
 .prose-doc .legal-meta { @apply text-xs text-ink-caption mb-8; }
@@ -1364,23 +1459,28 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
 .prose-doc .note p:last-child, .prose-doc .warn p:last-child { @apply mb-0; }
 .prose-doc .note .label,
 .prose-doc .warn .label { @apply block text-sm font-semibold text-ink-primary mb-1; }
-/* A table in its `.table-wrap` is the kit's TableCard (since 2026-10-15): a bordered box, cells 16 by
-   12 - the look of every table in the apps. A bare table stays ruled on the page. */
-.prose-doc .table-wrap { @apply overflow-x-auto mb-6 rounded-lg border border-line bg-surface shadow-card; }
+/* A table in its `.table-wrap` is the kit's TableCard: since 2026-12-09 no box (no cards, no boxes) - ruled on the page,
+   cells 16 by 12, its first and last columns on the text edge. */
+.prose-doc .table-wrap { @apply overflow-x-auto mb-6; }
+.prose-doc .table-wrap :is(th, td):first-child { padding-left: 0; }
+.prose-doc .table-wrap :is(th, td):last-child { padding-right: 0; }
 .prose-doc table { @apply w-full text-sm border-collapse mb-6; }
 .prose-doc .table-wrap table { @apply mb-0; }
-.prose-doc th { @apply text-left text-xs font-medium text-ink-caption border-b border-line/40 px-3 py-2 whitespace-nowrap; }
+.prose-doc th { @apply text-left text-xs font-medium text-ink-caption border-b border-line px-3 py-2 whitespace-nowrap; }
 .prose-doc td { @apply text-ink-secondary border-b border-line/20 px-3 py-2 align-top; }
 /* Inline code is 0.9em of its sentence ROUNDED TO A WHOLE PIXEL, never under 12px: Consolas reads about
    as large as the UI face at the same size, so a smaller step only made code read smaller than the
-   words around it, and the unrounded 0.9em was 12.6px - off the scale. Rounded, it lands on a step for
-   every text size: 16 -> 14, 14 -> 13 (the code size), 12 -> 12. The first declaration is for a browser
-   without CSS round(). InlineCode uses the same class. */
+   words around it, and the unrounded 0.9em was 12.6px - off the scale. Rounded, it lands on a whole
+   pixel for every text size: 16 -> 14, 14 -> 13, 13 -> 12, 12 -> 12. The first declaration is for a
+   browser without CSS round(). InlineCode uses the same class. */
 .code-inline-size { font-size: max(12px, 0.9em); font-size: max(12px, round(nearest, 0.9em, 1px)); }
 .prose-doc code { @apply font-mono bg-surface-alt border border-line/60 rounded-md px-1 py-0.5 text-ink-primary; font-size: max(12px, 0.9em); font-size: max(12px, round(nearest, 0.9em, 1px)); }
-.prose-doc pre { @apply font-mono bg-surface-alt shadow-well border border-line/50 rounded-md px-3 py-2 mb-6 overflow-x-auto text-code; }
+/* A block's code is a step under its text, as an inline token is (0.8125em, never under 12px): at a fixed 12px it read a
+   size smaller than the code in the sentence above it on a page set at 16px and up. */
+.prose-doc pre { @apply font-mono bg-surface-alt shadow-well border border-line/50 rounded-md px-3 py-2 mb-6 overflow-x-auto; font-size: max(12px, 0.8125em); line-height: 1.5; }
 .prose-doc pre code { @apply bg-transparent border-0 p-0 text-[1em]; }
 .prose-doc .table-wrap :is(th, td) { @apply px-4 py-3; }
+/* ...and its head row is THEAD_TR's: its words over a line, no fill (2026-12-09). */
 .prose-doc .table-wrap tbody tr:last-child td { @apply border-b-0; }
 
 /* NO HORIZONTAL SCROLLBAR IN PROSE EITHER (frontend.md). A code block or a table in authored HTML
@@ -1423,3 +1523,8 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* A ROW'S OR A SECTION'S HAIRLINE AT ITS MODE'S STRENGTH (2026-12-09): `border-line/45` and `divide-line/45` are the
+   grouping lines of every page since the boxes went; in Light they draw whole (--hairline-alpha). */
+.border-line\/45, .border-t.border-line\/45, .border-b.border-line\/45 { border-color: rgb(var(--line) / var(--hairline-alpha, 0.45)); }
+.divide-line\/45 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(var(--line) / var(--hairline-alpha, 0.45)); }

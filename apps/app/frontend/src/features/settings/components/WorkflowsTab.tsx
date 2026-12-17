@@ -1,15 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import { MarkdownField } from '@/components/ui/MarkdownField'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { EditableMarkdown } from '@/components/ui/EditableMarkdown'
 import { ComboboxAutosave, quietly } from '@/components/ui/AutosaveFields'
 import { useAutosave } from '@/components/ui/useAutosave'
-import { SaveStatus } from '@/components/ui/SaveStatus'
-import { commaList, sameSet } from '@/components/ui/autosave'
+import { SaveStatus } from '@/components/ui/kit'
+import { commaList, sameSet } from '@/components/ui/kit'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import {
-  Badge, Button, Caption, Checkbox, Chip, Combobox, ConfirmDialog, DialogBody, DialogFooter, DialogHeader, EmptyState, Field, FieldNote, FormColumns, FormStack, Input, List, ListRow, PickBox, SearchInput, Select, Presence, SettingsSection, StepCard, SwitchRow, Textarea, TEXT, IconButton,
+  Badge, Button, Caption, Checkbox, Chip, Combobox, ConfirmDialog, DialogBody, DialogFooter, DialogHeader, EmptyState, Field, FieldNote, FormColumns, FormStack, Input, List, ListRow, PickBox, SearchInput, Select, Presence, SettingsIntro, SettingsSection, StepCard, SwitchRow, Textarea, TEXT, HoverActions, useContextMenu,
 } from '@/components/ui/kit'
 import { PagedItems } from '@/components/ui/ListPager'
 import { ListSkeleton, TitleAction } from '../pages/shared'
@@ -63,7 +63,7 @@ export function WorkflowsTab() {
       queryClient.invalidateQueries({ queryKey: keys.chatWorkflows() })
       addToast(t('Workflow deleted'), 'success')
     },
-    onError: () => addToast(t('Failed to delete workflow'), 'danger'),
+    onError: () => addToast(t('Could not delete workflow'), 'danger'),
   })
 
   // ONE list on desktop, two groups on server.
@@ -91,7 +91,7 @@ export function WorkflowsTab() {
           </Button>
         </TitleAction>
       )}
-      <Caption>{t('Steps the agent runs in order. Type "/" in chat to start one.')}</Caption>
+      <SettingsIntro>{t('Steps the agent runs in order. Type "/" in chat to start one.')}</SettingsIntro>
 
       <div>
         {isLoading ? (
@@ -109,19 +109,19 @@ export function WorkflowsTab() {
               </Button>
             )}
           >
-            {t('For a job you repeat the same way, like a weekly summary.')}
+            {t('For a repeated task, such as a weekly summary.')}
           </EmptyState>
         ) : (
           <div className="space-y-6 animate-fade-in">
             {mine.length > 0 && (grouped ? (
-              <SettingsSection title={t('My workflows')} gap="list">
+              <SettingsSection title={t('My workflows')} caption={t('Workflows you made yourself.')} gap="list">
                 <WorkflowList rows={mine} onEdit={setModalTarget} onDelete={setDeleteTarget} />
               </SettingsSection>
             ) : (
               <WorkflowList rows={mine} onEdit={setModalTarget} onDelete={setDeleteTarget} />
             ))}
             {others.length > 0 && (
-              <SettingsSection title={t('Shared')} gap="list">
+              <SettingsSection title={t('Shared')} caption={t('Workflows other people shared with you.')} gap="list">
                 <WorkflowList rows={others} onEdit={setModalTarget} onDelete={setDeleteTarget} />
               </SettingsSection>
             )}
@@ -182,29 +182,34 @@ function WorkflowRow({ workflow, onEditClick, onDeleteClick }: {
   onDeleteClick: () => void
 }) {
   const { t } = useTranslation()
+  // Delete is its right-click menu, for a row opens by a click; the "..." shows on hover and focus, always on a phone
+  // (the maintainer, 2026-12-04: "We should try to use it as much as possible to simplify the UI").
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: workflow.name }),
+    groups: [[workflow.canEdit && { label: t('Delete'), icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onSelect: onDeleteClick }]],
+  })
   return (
-    <ListRow
-      onClick={onEditClick}
-      chevron
-      title={workflow.name}
-      meta={(
-        <>
-          {/* The step count is the one thing a workflow row says that a skill row cannot, and it
-              is the number that decides whether someone runs it: every step is another turn
-              carrying all the previous ones. A figure, so a numeric badge. */}
-          <Badge label={t('{count} step|{count} steps', { count: workflow.stepCount })} numeric size="sm" />
-          {workflow.shared && <Badge label={t('Shared')} variant="outline" size="sm" />}
-          {/* A tag is a word the user typed - a Chip, not an upper-case status Badge. */}
-          {workflow.tags.map(tag => <Chip key={tag} label={tag} />)}
-        </>
-      )}
-      caption={workflow.shortDescription && <span className="block truncate">{workflow.shortDescription}</span>}
-      // ROW ACTIONS ARE ICONS in every Settings list (the maintainer, 2026-11-10), as Connections' and Providers' are.
-      action={workflow.canEdit && (
-        <IconButton icon={Trash2} tone="danger" onClick={onDeleteClick}
-          label={t('Delete {name}', { name: workflow.name })} tooltip={t('Delete')} />
-      )}
-    />
+    <div ref={menu.ref}>
+      <ListRow
+        onClick={onEditClick}
+        chevron
+        title={workflow.name}
+        meta={(
+          <>
+            {/* The step count is the one thing a workflow row says that a skill row cannot, and it
+                is the number that decides whether someone runs it: every step is another turn
+                carrying all the previous ones. A figure, so a numeric badge. */}
+            <Badge label={t('{count} step|{count} steps', { count: workflow.stepCount })} numeric size="sm" />
+            {workflow.shared && <Badge label={t('Shared')} variant="outline" size="sm" />}
+            {/* A tag is a word the user typed - a Chip, not an upper-case status Badge. */}
+            {workflow.tags.map(tag => <Chip key={tag} label={tag} />)}
+          </>
+        )}
+        caption={workflow.shortDescription && <span className="block truncate">{workflow.shortDescription}</span>}
+        action={workflow.canEdit && <HoverActions>{menu.more}</HoverActions>}
+      />
+      {menu.menu}
+    </div>
   )
 }
 
@@ -339,11 +344,11 @@ function WorkflowEditDialog({ workflow, onClose, onSaved }: {
     onSaved?.(saved)
     return fieldsOf(saved)
   }, {
-    failure: t('Failed to update workflow'),
+    failure: t('Could not update workflow'),
     // A refusal the server explains goes under its field; the field itself goes back.
     onError: e => {
       const refused = refusedField(e)
-      if (!refused) addToast(t('Failed to update workflow'), 'danger')
+      if (!refused) addToast(t('Could not update workflow'), 'danger')
       else if (refused.field === 'model') setModelError(refused.message)
       else if (refused.field === 'name') setNameError(refused.message)
       else setStepsError(refused.message)
@@ -388,7 +393,7 @@ function WorkflowEditDialog({ workflow, onClose, onSaved }: {
   return (
     <ModalShell onClose={onClose} initialFocus="panel" size="full" fill ariaLabel={t('Edit workflow')}>
       {() => (<>
-        <DialogHeader title={t('Edit workflow')} actions={<SaveStatus word={status} />} />
+        <DialogHeader title={t('Edit workflow')} subtitle={t('Steps the agent runs in order when you start the workflow.')} actions={<SaveStatus word={status} />} />
         {/* The same three columns as the form: what the workflow is, its steps, and what it runs
             with. The steps and the tools fill their columns and scroll inside them. */}
         <DialogBody scroll className="flex flex-col">
@@ -447,7 +452,7 @@ function WorkflowEditDialog({ workflow, onClose, onSaved }: {
             <SwitchRow
               className="py-0"
               title={t('Shared')}
-              caption={t('Every user can see and run it.')}
+              caption={t('Every user can see and run this workflow.')}
               checked={v.shared}
               onChange={shared => quietly(save({ shared }))}
               disabled={!loaded}
@@ -532,7 +537,7 @@ function WorkflowEditDialog({ workflow, onClose, onSaved }: {
               <div className="mt-3">
                 {v.steps.length >= MAX_STEPS ? (
                   <Caption className="animate-fade-in">
-                    {t('That is the maximum. Split longer ones into two workflows.')}
+                    {t('Maximum steps reached. Split longer workflows into two.')}
                   </Caption>
                 ) : (
                   <Button className="animate-fade-in" variant="secondary" onClick={() => setAdding(true)}>
@@ -574,7 +579,7 @@ function WorkflowEditDialog({ workflow, onClose, onSaved }: {
                     ]}
                   />
                   {providerMissing && (
-                    <FieldNote error={t('This provider is gone. Pick another, or use the chat model.')} />
+                    <FieldNote error={t('This provider no longer exists. Choose another provider or use the chat model.')} />
                   )}
                 </div>
                 <ComboboxAutosave
@@ -583,7 +588,7 @@ function WorkflowEditDialog({ workflow, onClose, onSaved }: {
                   options={modelOptions}
                   status={modelStatus}
                   errorText={modelsError}
-                  labels={{ loading: t('Loading models...'), failed: t('Failed to load models'), empty: t('No models found') }}
+                  labels={{ loading: t('Loading models...'), failed: t('Could not load models'), empty: t('No models found') }}
                   disabled={!loaded}
                   // Never asks a provider that was not chosen: with no id the request would be to
                   // /api/v1/providers//models, which is not a route.
@@ -705,7 +710,7 @@ function WorkflowForm({ workflow, onClose, onSaved }: {
     },
     onError: (e: unknown) => {
       const refused = refusedField(e)
-      if (!refused) addToast(t('Failed to create workflow'), 'danger')
+      if (!refused) addToast(t('Could not create workflow'), 'danger')
       else if (refused.field === 'model') setModelError(refused.message)
       else if (refused.field === 'name') { setNameError(refused.message); nameShake.trigger() }
       else setStepsError(refused.message)
@@ -799,7 +804,7 @@ function WorkflowForm({ workflow, onClose, onSaved }: {
       ariaLabel={readOnly && workflow ? workflow.name : t('Add workflow')}
     >
       {requestClose => (<>
-        <DialogHeader title={readOnly && workflow ? workflow.name : t('Add workflow')} />
+        <DialogHeader title={readOnly && workflow ? workflow.name : t('Add workflow')} subtitle={t('Steps the agent runs in order when you start the workflow.')} />
         {/* THREE COLUMNS FROM lg, since 2026-09-27 (the maintainer's rule that no dialog
             scrolls): what the workflow is, its steps, and what it runs with. The panel has a
             fixed height there, and the two lists of unknown length - the steps and the tools -
@@ -868,7 +873,7 @@ function WorkflowForm({ workflow, onClose, onSaved }: {
               <SwitchRow
                 className="py-0"
                 title={t('Shared')}
-                caption={t('Every user can see and run it.')}
+                caption={t('Every user can see and run this workflow.')}
                 checked={workflow.shared}
                 onChange={() => undefined}
                 disabled
@@ -924,7 +929,7 @@ function WorkflowForm({ workflow, onClose, onSaved }: {
               <div className="mt-3 animate-fade-in">
                 {steps.length >= MAX_STEPS ? (
                   <Caption className="animate-fade-in">
-                    {t('That is the maximum. Split longer ones into two workflows.')}
+                    {t('Maximum steps reached. Split longer workflows into two.')}
                   </Caption>
                 ) : (
                   <Button className="animate-fade-in" variant="secondary" onClick={addStep}>
@@ -961,7 +966,7 @@ function WorkflowForm({ workflow, onClose, onSaved }: {
                     ]}
                   />
                   {providerMissing && (
-                    <FieldNote error={t('This provider is gone. Pick another, or use the chat model.')} />
+                    <FieldNote error={t('This provider no longer exists. Choose another provider or use the chat model.')} />
                   )}
                 </div>
                 <Combobox
@@ -971,7 +976,7 @@ function WorkflowForm({ workflow, onClose, onSaved }: {
                   options={modelOptions}
                   status={modelStatus}
                   errorText={modelsError}
-                  labels={{ loading: t('Loading models...'), failed: t('Failed to load models'), empty: t('No models found') }}
+                  labels={{ loading: t('Loading models...'), failed: t('Could not load models'), empty: t('No models found') }}
                   // The kit Combobox has a disabled state, so the read-only view is the same
                   // control, greyed - it was a disabled Input standing in for one.
                   disabled={readOnly}

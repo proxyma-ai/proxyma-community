@@ -33,8 +33,10 @@ export function SignInDisclosureDialog() {
         <span className="mb-3 block text-ink-secondary" aria-hidden="true"><BrandMark id="youtube" size={28} /></span>
         <DialogTitle>{t('Before you sign in to YouTube')}</DialogTitle>
         <ul className="mt-3 space-y-2 text-sm text-ink-secondary">
-          <li>{t('Proxyma reads your channel\'s comments, videos and numbers, and posts a reply after you approve it, or on its own where you let it, as with Approve automatically.')}</li>
-          <li>{t('What it reads stays in Proxyma, except the comments the assistant works on, which go to the AI model you chose. A public fact a reply needs may be looked up with a web search.')}</li>
+          <li>{t("Proxyma reads your channel's comments, videos and numbers, and posts a reply after you approve the reply, or without asking where you allow, as with Auto-approve.")}</li>
+          {/* Karaoke video uploads through the same connection (KaraokeYouTube; the 0.43.0 release review). */}
+          <li>{t('With Karaoke video, Proxyma uploads the videos you export, with covers, as private videos unless you choose Unlisted or Public.')}</li>
+          <li>{t('What Proxyma reads stays in Proxyma, except the comments the assistant works on, which go to the AI model you chose. A public fact a reply needs may be looked up with a web search.')}</li>
           <li>
             <Rich
               text={t("By continuing, you agree to the {terms} and Proxyma's {ours}. The {privacy} applies to your Google account.")}
@@ -53,7 +55,7 @@ export function SignInDisclosureDialog() {
           </li>
         </ul>
         <DialogDescription tone="caption" className="mt-3">
-          {t('Google asks which permissions to allow. Leave them all ticked, or the assistant cannot do its work.')}
+          {t('Google asks which permissions to allow; leave every permission ticked, or the assistant cannot work.')}
         </DialogDescription>
       </DialogBody>
       <DialogFooter>

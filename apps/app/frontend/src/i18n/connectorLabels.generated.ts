@@ -368,6 +368,7 @@ export const CONNECTOR_LABELS: readonly string[] = [
   'Sign in with monday.com',
   'Slack',
   'Slack channels',
+  'Social media',
   'Space IDs, comma-separated. Empty for the whole workspace.',
   'Space key',
   'Spaces',

@@ -1,5 +1,5 @@
-// The UI design guideline's words. Every rule here is a rule of .claude/rules/ui-kit.md,
-// .claude/rules/frontend.md or .claude/rules/landing.md stated in the present, without its history -
+// The UI design guideline's words. Every rule here is a rule of .claude/rules/ui-rules.md (or the mechanics in
+// ui-kit.md, frontend.md and landing.md beside it) stated in the present, without its history -
 // and the brand and messaging rules (Brand assets, Copy and messaging) live HERE and nowhere else,
 // since the design directory's README and hero brief folded into them; every list of names,
 // tokens, marks and components is read from the kit (sources.mjs, the bundled registry) rather
@@ -25,7 +25,7 @@ const note = (label, body, kind = 'note') => `<div class="${kind}"><span class="
 /** Descriptions for exports whose source carries no comment above them. */
 const API_NOTES = {
   TEXT_LINK_BASE: 'The shared part of every text link class; textLink() adds the tone.',
-  PAGE_GUTTER: 'The inset inside the page column: 12px on a phone, 24px from sm.',
+  PAGE_GUTTER: 'The inset inside the page column: 16px on a phone, 24px from sm.',
   PAGE_INSET_RIGHT: 'PAGE_INSET_LEFT\'s other side: the column\'s right edge for something placed absolutely in a box as wide as the window.',
   TOAST_STACK: 'The header\'s column inside TOAST_LAYER: toasts against its right edge from sm, across it on a phone.',
   TOAST_DOCK: 'A toast stack in a page\'s own flow, for a page the fixed layer would cover - the chat page docks it above its composer.',
@@ -39,7 +39,8 @@ const API_NOTES = {
   prefersReducedMotion: 'Whether the reader asked for reduced motion.',
   createAppearanceStore: 'A small store for the appearance preference, kept in localStorage under the key given, for an app with no state library.',
   METER_TEXT: 'The text color of each meter tier (ok, warn, over).',
-  toolFold: 'Which tool calls of a group are drawn: every call still running, the finished ones folded away, the last one alone once all are done.',
+  toolFold: 'Which tool calls of a run are drawn: the five latest and any still running, with how many are behind "Show more".',
+  TOOLS_SHOWN: 'How many of the latest tool calls of a run are drawn before "Show more".',
   cardClass: 'The class string of a Card, for an element that must be a card but cannot be the component (a link, a list item).',
   isChunkLoadError: 'Whether an error is a lazy chunk that failed to load after a deploy - the case a reload fixes.',
   TR_INTERACTIVE: 'Added to TR for a row that opens something: a pointer and the one row hover.',
@@ -72,7 +73,8 @@ const API_NOTES = {
   TR: 'A body row; it fades in as it mounts.',
   useFileDrop: 'A file drop target\'s state, with an enter and leave counter so a drag over its children does not flicker.',
   useFilePicker: 'The file picker without its control, for anything that opens it.',
-  dialogPanel: 'The classes of a dialog panel of a size, with `fill` (a fixed height) or `cap` (a capped one).',
+  dialogPanel: 'The classes of a dialog panel at a step of the dialog ladder, with `fill` (its ceiling as a fixed height) or `cap` (a capped one).',
+  DIALOG_LADDER: 'The six dialog sizes, sm to full: what each holds, its width, its floor and its ceiling, in rem.',
   DIALOG_OVERLAY: 'The full-screen container a dialog panel is centered in.',
   DIALOG_SHEET_OVERLAY: 'The overlay of a dialog that is a bottom sheet on a phone.',
   MODAL_SCRIM: 'The scrim under every dialog: it darkens and blurs what is behind - the one backdrop blur anywhere.',
@@ -105,12 +107,13 @@ export function guidelineBody({ repo, kit, picture }) {
 
   // -- 1. Principles ---------------------------------------------------------------------------
   out.push(`<h2 id="principles">Principles</h2>`)
+  out.push(pic('principles'))
   out.push(ul([
-    '**Calm, neutral, flat.** Proxyma is a tool people work in all day: information first, decoration last. The page is neutral grey in both appearances; **the brand teal acts** - the one primary action, links, focus, a selection\'s indicator - and is never a background.',
+    '**Calm, neutral, quiet.** Proxyma is a tool people work in all day: information first, decoration last. The page is neutral grey in both appearances; **the brand teal acts** - the one primary action, the chosen option of a row of choices, links, focus - and is never the background of a page, a card or a selected row.',
     '**Build from the kit, at the highest level that fits.** A page holds layout glue, data, state and words - never hand-made buttons, chips, cards, dialog panels or text sizes. If what you need is close to a kit part, change the kit; if it is genuinely one surface\'s own, keep it local and say why in a comment.',
     '**Semantic tokens only.** No arbitrary hex, no `dark:` variant, no `z-[...]`, no numeric `duration-*`, no `shadow-[...]`, no inline style.',
-    '**No glow, anywhere.** Emphasis is a border. The exceptions: the chat composer\'s light, the soft teal wash behind the landing site\'s pages (one per page, fixed to the window), and the soft wash behind the mark on the new chat\'s stage (`ChatStartStage`), since 2026-11-08.',
-    '**Glass, in the app and the consoles** (since 2026-10-29, the maintainer\'s request - it reverses 2026-09-26\'s "no glass"). Every surface of an app shell is a pane over a field of the brand\'s teals: the frame and the page are blurred glass, a card is translucent with no blur of its own, and what floats is the most opaque glass. Text stays AA over the worst point of the field, and less transparency gives solid planes. The landing site\'s cards on its slides are glass of their own (below); inside a product picture on the site the kit\'s planes take the app\'s glass, scoped to the picture.',
+    '**No glow but a field\'s focus.** Emphasis is a border; a focused field adds a soft NEUTRAL shadow round its accent edge (`.focus-glow`, `--focus-shadow` - the glass kit\'s, since 2026-12-06), never a colored halo. The other exceptions: the soft teal wash behind the landing site\'s pages (one per page, fixed to the window), and the soft wash behind the mark on the new chat\'s stage (`ChatStartStage`), since 2026-11-08.',
+    '**Glass, in the app and the consoles** (since 2026-10-29, the maintainer\'s request - it reverses 2026-09-26\'s "no glass"; the planes are the glass kit\'s since 2026-12-06). Every surface of an app shell is a pane over one flat neutral field: the frame and the page are blurred glass, a card is a shade lighter with a hairline and no blur of its own, and what floats is the lightest plane, frosted - a dialog nearly solid over its scrim. Text stays AA over the worst point of the field, and less transparency gives solid planes. The landing site\'s cards on its slides are glass of their own (below); inside a product picture on the site the kit\'s planes take the app\'s glass, scoped to the picture.',
     '**Every change is animated.** Things arrive, leave and swap smoothly in all four apps; nothing bounces; reduced motion makes everything instant.',
     '**Content is as wide as the header.** Every page sits in the header\'s column (`PAGE_COLUMN`); no page restates a width of its own.',
     '**Sentence case, plain words.** The English text is also the translation key, so it is written once, as it reads.',
@@ -120,6 +123,7 @@ export function guidelineBody({ repo, kit, picture }) {
 
   // -- 2. Appearance -----------------------------------------------------------------------------
   out.push(`<h2 id="appearance">Appearance</h2>`)
+  out.push(pic('appearance'))
   out.push(p('Three appearances, chosen in Settings or a menu: System, Light and Dark (since 2026-10-28 - the teal-tinted Proxyma appearance is gone, and with it every colored page background). This page switches between Light and Dark beside its logo, and every swatch, specimen and logo below follows it; the token tables show both side by side.'))
   const ATTRS = { system: 'Light or Dark, as the operating system is (`prefers-color-scheme`)', light: '`data-mode="light"`', dark: '`data-mode="dark"`' }
   out.push(table(['Appearance', 'Stored as', 'On <html>', 'What it is'], T.APPEARANCES.map(a => [`**${a.name}**`, `\`${a.id}\``, ATTRS[a.id], a.note])))
@@ -134,14 +138,15 @@ export function guidelineBody({ repo, kit, picture }) {
 
   // -- 3. Color -----------------------------------------------------------------------------------
   out.push(`<h2 id="color">Color</h2>`)
+  out.push(pic('planes'))
   out.push(ul([
     'Pages use the **semantic** tokens below; they re-map per appearance for free.',
     'The raw ramps (`proxima-*`, `mono-*`) are mode-invariant and exist for the logo mark. Never for page chrome, and never an arbitrary hex.',
     'Every token holds an RGB triple, so any of them takes an opacity: `bg-surface/40`, `border-line/45`.',
-    '**In an app shell the planes are glass** (`data-app-shell` on `<html>`, since 2026-10-29): the field (`.app-field`), the frame (`.app-glass`), the page (`.app-sheet`, with teal light in its top-left and bottom-right corners), a card (`.surface-card`), what floats (`.surface-float`), the bar (`.header-bar`) and a field\'s fill (`bg-field`, frosted). The solid planes are re-pointed there to what the glass composites to, so a sticky row among glass ones is no patch. **Contrast is measured on each plane composited over the field\'s worst point**, not on the token: caption ink is 4.9:1 or more on every glass plane in both appearances. A reader who asks for less transparency, or a browser without backdrop blur, gets every plane solid. Only the frame, the sheet, the bar, the scrim and what floats blur, at most 24px; never a card or a list\'s row.',
-    '**The planes and inks are neutral grey in both appearances** - no teal and no blue tint. Light: canvas `#ffffff`, surface `#f6f6f7`, surface-alt `#efeff1`, line `#e4e4e7`. Dark: canvas `#161617`, surface `#1c1c1e`, surface-alt `#232326`, line `#2e2e32`.',
-    '**Contrast, measured on all three planes (canvas, surface, surface-alt) in both appearances:** primary and secondary ink at 9:1 or more; caption ink 4.9:1 or more in Light (`#66666f`) and 6.1:1 or more in Dark (`#a1a1aa`) - AA for text everywhere, because captions are where small text lives. Disabled ink is 3:1 for UI only (a placeholder, a disabled control, a switch\'s off track), never for text that must be read. The status inks clear 4.5:1 on every plane. Lines are decorative and not held to 3:1. Never fade text with opacity to make it quieter; take the next ink down.',
-    '**The brand acts; it is not a background.** `brand-solid` is ONE ramp step per appearance - `p900` in Light, `p700` in Dark - and nothing else in that appearance is a brand fill. `brand-legible` (`p800` / `p300`) is teal text. The focus line is teal in both. A selected row, chip or tab is a NEUTRAL fill (`surface-alt`, or `brand-chip-bg`, which is the same grey) with a teal indicator or ink (`SELECTED_ROW`: the fill and a 2px brand bar) - never a teal fill: the review measured `#909090` on a `#172e36` row at 4.46:1.',
+    '**In an app shell the planes are glass** (`data-app-shell` on `<html>`, since 2026-10-29): the field (`.app-field`), the frame (`.app-glass`), the page (`.app-sheet`, with no light of its own), a card (`.surface-card`), what floats (`.surface-float`), the bar (`.header-bar`) and a field\'s fill (`bg-field`, solid). The solid planes are re-pointed there to what the glass composites to, so a sticky row among glass ones is no patch. **Contrast is measured on each plane as the glass composites**, not on the token: caption ink is 5.1:1 or more in Light and 5.6:1 or more in Dark. A reader who asks for less transparency, or a browser without backdrop blur, gets every plane solid. Only the frame, the sheet, the bar, the scrim and what floats blur, at most 28px; never a card or a list\'s row.',
+    '**The planes and inks are neutral grey in both appearances** - no teal and no blue tint - the glass kit\'s since 2026-12-06. Light: the page `#ededef`, a card `#fafafa`, the frame `#e7e7e9`, what floats and a field `#fcfcfd`, a hairline `#e2e2e5`, a control\'s edge `#c8c8ce`. Dark: the page `#141415`, a card `#222223`, the frame `#0f0f10`, what floats and a field `#282829`, a hairline `#363638`, a control\'s edge `#56565a`. A well or a selected fill is a shade over whatever it sits on (`bg-surface-alt`), a lifted pill a light over it (`bg-lift`).',
+    '**Contrast, measured on the four planes (the page, a card, the frame, what floats) in both appearances:** primary and secondary ink at 9:1 or more; caption ink 5.1:1 or more in Light (`#606066`) and 5.6:1 or more in Dark (`#a0a0a0`) - AA for text everywhere, because captions are where small text lives. Disabled ink is 3:1 on the page and a card, for UI only (a disabled control, a switch\'s off track), never for text that must be read; a placeholder is caption ink, in italics. The status inks clear 4.5:1 on the page, a card and what floats; the frame carries none. Lines and a control\'s edge are not held to 3:1 - the edge is 1.6:1 on a card in Light and 2.2:1 in Dark, a control\'s words and its fill say the rest. Never fade text with opacity to make it quieter; take the next ink down.',
+    '**The brand acts; it is not a background.** `brand-solid` is ONE ramp step per appearance - `p900` in Light, `p700` in Dark - and nothing else in that appearance is a brand fill. `brand-legible` (`p800` / `p300`) is teal text. The focus line is teal in both. A selected row or chip is a NEUTRAL fill (`surface-alt`, or `brand-chip-bg`, which is the same grey) with teal ink, or the primary ink at medium weight (`SELECTED_ROW`) - never a teal tint and never a bar down one edge: the review measured `#909090` on a `#172e36` row at 4.46:1. The one other brand fill is the chosen option of a row of choices (`SegmentedControl`, `SubNavTabs`, `FilterChips`), white words on it.',
   ]))
   const COLS = [['light', 'Light'], ['dark', 'Dark']]
   const swatch = (name, ap) => {
@@ -161,7 +166,7 @@ export function guidelineBody({ repo, kit, picture }) {
   out.push(`<h3 id="color-roles">Fill, text and decoration</h3>`)
   out.push(pic('brand-roles'))
   out.push(ul([
-    '`brand-solid` is a **fill**, one step per appearance: the primary button, a switch that is on, the chosen day. Text on it is `brand-on-solid` (9.1:1 in Light, 5.7:1 in Dark).',
+    '`brand-solid` is a **fill**, one step per appearance: the primary button, a switch that is on, the chosen day. Text on it is `brand-on-solid` (9.1:1 in Light, 5.6:1 in Dark).',
     '`brand-legible` is the same color tuned for **text**: links, the wordmark, work done.',
     '`brand-accent` is **decorative only** - meter fills, dots, borders, a reveal. It cannot carry a label.',
     '`brand-pale` (and `brand-chip-bg`) is NEUTRAL since 2026-10-28 - the surface-alt grey - the fill of a selected chip or pill, always paired with `brand-legible` ink.',
@@ -171,7 +176,7 @@ export function guidelineBody({ repo, kit, picture }) {
     '`success`, `warning` and `danger` are **text** colors: a verdict, an attention line, a failure and the actions that remove.',
     'The `-solid` fills are mode-invariant and carry `on-status` text: a status badge, and the destructive button.',
     'Charts take `CHART_SERIES` in order. The order is checked for color-vision deficiency - do not reorder it; the remainder is `CHART_SERIES_OTHER`.',
-    'Focus and emphasis are a border: `.focus-border` (its color is `--focus-line`, teal in both appearances) for fields and cards, a brand border for a promoted card; `.focus-ring` is `brand-solid`.',
+    'Focus and emphasis are a border: `.focus-border` (its color is `--focus-line`, the accent in both appearances; darker under the pointer, `--hover-line`) for fields and cards, a brand border for a promoted card; a field adds `.focus-glow`, a soft neutral shadow; `.focus-ring` is `brand-solid`, for a button and anything without a border of its own.',
   ]))
   out.push(`<h3 id="color-ramps">The ramps (the logo, and what the semantic tokens point at)</h3>`)
   for (const ramp of T.RAMPS) {
@@ -181,16 +186,19 @@ export function guidelineBody({ repo, kit, picture }) {
 
   // -- 4. Typography -----------------------------------------------------------------------------
   out.push(`<h2 id="typography">Typography</h2>`)
+  out.push(pic('type-headings'))
+  out.push(pic('type-body'))
   out.push(pic('type-roles'))
   out.push(ul([
     '**One scale for every surface: the kit\'s `TEXT` roles** and the components that draw them (`PageTitle`, `Title`, `SectionHeading`, `FieldLabel`, `Caption`, `Eyebrow`, `Paragraph`). Nothing sets a text size by hand. Every role is a step of the preset\'s `fontSize`, and every step has ONE leading.',
     'A heading is `SectionHeading`; a field\'s name is `FieldLabel`. One name never does both jobs.',
-    '**The scale, since 2026-10-30: five sizes on a 14px base** (the maintainer: "too big text, and not consistent ... use base size as 14px"; it replaced the 2026-10-28 scale, whose 16px reading text, 18px titles, 24px page titles and 13px captions were five sizes for what reads as two): page title 20/28 600 - the largest text in the app; dialog and Settings-tab title 16/24 600; section 14/20 600; **reading body 14/22 400** - a chat answer, a manual, a paragraph read rather than scanned; lead 16/24 400; **UI text 14/20** - a row, a label (500), a field\'s text (400), a button (600); caption 12/16 400; code 13/20 in the mono face (`text-code`). The display steps (30, 36, 48) are the site\'s marketing headlines only.',
-    'Hierarchy is weight more than size: 600 for titles and sections, 500 for labels. In chat markdown `#` is 16 and `##`/`###` 14, all semibold. `text-base` is 14px; a control that must be 16px on a phone (Safari zooms on focusing anything smaller) says `touch:text-lg`. The 2026-10-28 scale had already removed the off-scale 15px body and 17px lead.',
+    '**The scale: a 13px base, and a step for each heading.** Under a mouse: **H1** a page\'s title 22/28 600 (`text-page`, `TEXT.pageTitle`) - the largest text in the app; **H2** a dialog\'s, a Settings tab\'s or a sign-in card\'s title 18/24 600 (`text-heading`, `TEXT.heading`); **H3** a section of a page or a group of a dialog 16/22 600 (`text-section`, `TEXT.section`, `SectionHeading`); **H4** a group inside one of those, a wide field holding fields of its own, a card\'s, a panel\'s, a popover\'s or a bar\'s title 14/20 600 (`text-lg`, `TEXT.title`, `SectionHeading level={4}`), and a lead paragraph 14/20; **reading text 13/20** (`text-base`) - a chat answer, a manual, a paragraph; **UI text 13/18** (`text-sm`) - a row, a field\'s label (500), an option (400); caption 12/16 (`text-xs`) - and the words of a button (600) and a field (400), in their 28px box, the glass kit\'s; code 12/18 in the mono face (`text-code`). A heading is never drawn at its parent\'s size. In an app shell on a touch screen each step rises - a page 26, a dialog 21, a section 18, a group 16, a label 15 - and keeps its order. The display steps (30, 36, 48) are the site\'s marketing headlines only.',
+    '**Every heading has its subtitle under it, and none has a line** (since 2026-12-12, the maintainer: "I don\'t want to use the underline, I want pageTitle, heading, section, title ... always has a subtitle instead"): H1 to H4 each carry ONE LINE 4px under the title in caption ink (12/16) - short and concise, a phrase rather than a paragraph (the maintainer, 2026-12-12: "Always aim to single line, short, concise") - a page\'s, a dialog\'s, a section\'s, a group\'s, a card\'s; a page\'s title too, never the lead style (the maintainer chose it so the same day). A heading is set apart from what came before by space alone; the hairline that stood 8px under a group\'s heading from 2026-12-11 is gone. A field\'s title is not a heading: its description stays its tooltip (see Fields). The pictures above draw each level with its subtitle.',
+    'Hierarchy is weight more than size: 600 for titles and sections, 500 for labels. Every text field is 16px on a touch screen, by value (`FIELD_BASE`), since Safari zooms on focusing anything smaller.',
     '**No weight 700 in the app.** A bold label beside a semibold heading read as the heading; buttons went from 700 to 600. Orbitron\'s wordmark is the one bold word in the product chrome.',
-    '**Nothing a person reads is under 12px**; 12 (`text-xs`) is captions, badges and key caps.',
+    '**Nothing a person reads is under 12px**; 12 (`text-xs`) is captions, badges, key caps and a control\'s words - where the glass kit sets a badge at 10px, the kit keeps 12.',
     '**A line is at most about 70 characters.** `Paragraph`, `PROSE_CHAT`, `.prose-doc` and `PROSE_MEASURE` cap their text blocks at 70ch of their own size; tables and code keep the column\'s width.',
-    'Inline code is 0.9em of its sentence rounded to a whole pixel and never under 12px (14 -> 13, 12 -> 12): Consolas reads about as large as the UI face at one size, so a smaller code token only reads as smaller.',
+    'Inline code is 0.9em of its sentence rounded to a whole pixel and never under 12px (14 -> 13, 13 -> 12, 12 -> 12): Consolas reads about as large as the UI face at one size, so a smaller code token only reads as smaller.',
   ]))
   out.push(pic('faces'))
   out.push(pic('readout-vs-code'))
@@ -213,32 +221,32 @@ export function guidelineBody({ repo, kit, picture }) {
   out.push(pic('spacing'))
   out.push(ul([
     '**A 4-point rhythm** (since 2026-10-28): every padding, gap and margin in a kit component is 4, 8, 12, 16, 24, 32, 48 or 64px - Tailwind\'s 1, 2, 3, 4, 6, 8, 12 and 16. The review counted 14 paddings, 20 margins and 8 gaps in the app, 10px the commonest gap; 6, 10, 14, 20 and 28 are gone from the kit. A 2px nudge for optical alignment is not a step.',
-    '**Control sizes**: a field and a default button are 36px under a mouse (`h-9`, the field\'s `min-h-9`), a small button 32px (`h-8`), and every one of them 44px on glass (`touch:h-tap`). A form row lines up with the button that submits it.',
+    '**Control sizes, the glass kit\'s** (since 2026-12-06): a field and a default button are 28px under a mouse (`h-7`, the field\'s `min-h-7`) with 12px words; a small button (`sm`) is as tall, only narrower; an option in a segmented track 24px, the track 30px with its inset and edge, as the glass kit draws it; an icon button 24, 28 or 32px; a badge 20px; and every one of them 44px on glass (`touch:h-tap`). A form row lines up with the button that submits it.',
   ]))
   out.push(p('Where each step goes. Follow it for new work; a deliberate exception carries a comment saying why.'))
   out.push(table(['Element', 'Classes'], [
     ['Page content', '`Page` - `max-w-5xl 2xl:max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-8 short:py-3 space-y-6 short:space-y-3`; a route\'s skeleton uses the same'],
-    ['Page title', '`PageHeader` / `PageTitle` - 20/28 600, its actions on its line, a caption line under it'],
-    ['Dialog panel', '`w-full max-w-* mx-4` inside the dialog overlay (the app\'s `ModalShell`), which has no horizontal padding below `sm` (`px-0 py-4 sm:px-4`) - so the `mx-4` alone is the backdrop margin on a phone, never drop it'],
-    ['Dialog header (divided)', '`DialogHeader` - `px-4 sm:px-6 py-4 border-b border-line/45`'],
+    ['Page title', '`PageHeader` / `PageTitle` - H1, 22/28 600, its actions on its line, a caption line under it'],
+    ['Dialog panel', 'a step of the dialog ladder (`size`, below), `w-full mx-4`, inside the dialog overlay (the app\'s `ModalShell`), which has no horizontal padding below `sm` (`px-0 py-4 sm:px-4`) - on a phone a sized dialog is a full page, header and footer pinned (`data-dialog-page`), and a small alert keeps the `mx-4` as its margin of backdrop'],
+    ['Dialog header (divided)', '`DialogHeader` - `px-4 sm:px-6 py-4 border-b border-line`'],
     ['Dialog body', '`DialogBody` - `px-4 sm:px-6 py-6`, fields `space-y-4`. A title in the body (no divider) sits in the same padding'],
     ['Centered confirmation body', '`DialogBody centered` - `px-4 sm:px-6 py-6`'],
-    ['Dialog footer', '`DialogFooter` - `flex justify-end gap-3 px-4 sm:px-6 py-4 border-t border-line/45`'],
-    ['Form action row, footer buttons', '`gap-3`'],
+    ['Dialog footer', '`DialogFooter` - `flex justify-end gap-2 px-4 sm:px-6 py-3.5 border-t border-line`'],
+    ['Form action row', '`gap-3`; a dialog\'s footer buttons `gap-2`'],
     ['Inline action cluster in a row', '`gap-2` (`RowActions`)'],
-    ['Settings tab root', '`SettingsSections` (`.settings-sections`: 3rem above each rule, 3rem below) for several sub-sections, `space-y-6` for one; a lead paragraph goes in its `intro`'],
-    ['Settings tab title', 'drawn once by the kit\'s `SettingsWindow` from the tab\'s name (`PageTitle level="tab"`, 16/24) - a tab never draws its own name as a heading'],
+    ['Settings tab root', '`SettingsSections` (`.settings-sections`: no card and no line between sections - each section\'s heading has its subtitle under it and no line (`SectionHeading`), and sections are 2.5rem apart, 1.25rem from one switch-only section to the next; 1.5rem and 1rem on a phone) for several sub-sections, `space-y-6` for one; what a tab is for goes in its `intro`, drawn under the window\'s title (`SettingsIntro`)'],
+    ['Settings tab title', 'drawn once by the kit\'s `SettingsWindow` from the tab\'s name (`PageTitle level="tab"`, H2, 18/24) - a tab never draws its own name as a heading'],
     ['Settings sub-section heading', '`SettingsSection` (its `title`, `caption` and `toggle`), or `SectionHeading` (`mb-4`, or `mb-0` - `flush` - inside a `space-y-*` block), its `caption` and `action` (a section switch, an Add button) as props'],
     ['Field label to control', '`FieldLabel` (`mb-2`), in dialogs too; never `Input`\'s own `label` inside Settings. With a hint: the label `mb-1`, the hint (`FieldHint`, 12/16 caption ink) `mb-2`, then the control'],
     ['A description and its title', 'directly under the title, 4px (`mt-1`), 12/16 caption ink, `max-w-[60ch]` - a field\'s hint, a section\'s or a card\'s caption, a switch row\'s or a choice\'s caption alike; never after the content it describes'],
     ['Settings list row (title, caption, trailing action)', 'the kit\'s `ListRow` (`gap-3 py-3`, top-aligned) or `SwitchRow` in a `List` - never an action pinned top-right over a wrapping caption. Selected: `SELECTED_ROW`'],
-    ['Card or panel', '`Card` - `px-4 sm:px-6 py-4` (`sm` `p-3`, `lg` `p-6 sm:p-8`), `bg-surface/40 border border-line/40 rounded-lg`, no shadow'],
+    ['Card or panel', '`Card` - `px-4 sm:px-6 py-4` (`sm` `p-3`, `lg` `p-6 sm:p-8`), `rounded-lg border surface-card shadow-card` - a shade over the page with a hairline and a barely-there shadow'],
     ['Stat tile, and a grid of them', '`StatTile` `px-4 py-3`, `StatGrid` `gap-3`'],
   ]))
   out.push(ul([
     'Below `sm` every dialog and every card steps to `px-4`.',
     '**Content width matches the header.** The header and every page share `PAGE_COLUMN`; a new page inherits the shared wrapper (`Page`) and never restates a width.',
-    '**Gutters: 12px on a phone** for the header and every page (`PAGE_GUTTER`, `px-3 sm:px-6`), the chat thread and composer included (since 2026-10-28; they were 8px).',
+    '**Gutters: 16px on a phone** for the header and every page (`PAGE_GUTTER`, `px-4 sm:px-6`), the chat thread and composer included.',
     'The Settings rail fits 1280x720 without scrolling: `py-1` rows with no gap, `space-y-4` groups, `md:py-4`; its rows stay 12px below a 900px tall window for that reason. No entry is hidden to get there.',
   ]))
   out.push(table(['Constant', 'Value', 'Use'], T.LAYOUT.map(l => [`\`${l.name}\``, `\`${l.value}\``, l.use])))
@@ -247,26 +255,28 @@ export function guidelineBody({ repo, kit, picture }) {
   out.push(`<h2 id="shape">Radius, elevation and layers</h2>`)
   out.push(pic('radii'))
   out.push(ul([
-    '**Radius by role** (since 2026-10-28; 8/12/6 since 2026-10-29; the preset defines these on `theme`, so no other step exists): `rounded-md` - and bare `rounded`, the same 8px - for every control: buttons, inputs, menu rows, code; `rounded-lg` (12px) for every surface: cards, panels, dialogs, popovers, menus, the composer; `rounded-sm` (6px) for a small box: a badge, a chip, a kbd, a checkbox square.',
-    '**A badge is never a pill** (the maintainer, 2026-11-08: "The badges should not be pill style, they should be similar to the primary buttons, but smaller"). It is the button\'s shape at a compact size: 24px tall (20px for `size="sm"`), 8px of padding a side (6px small), 12px semibold, and `rounded-sm` - the button\'s corner in proportion, 8px being a quarter of a 32px button. A chip takes the same corner. Its fill and weight still say what it is - a status, a fact, a tier.',
+    '**Radius by role** (since 2026-10-28; 8/10/6 since 2026-12-06, the glass kit\'s; the preset defines these on `theme`, so no other step exists): `rounded-md` - and bare `rounded`, the same 8px - for every control: buttons, inputs, menu rows, a segmented track, code; `rounded-lg` (10px) for every surface: cards, panels, dialogs, popovers, menus; `rounded-sm` (6px) for a small box: a badge, a chip, a kbd, a checkbox square, a chosen option inside a track (concentric with the track\'s 8px, 2px in). `rounded-xl` (16px) is the composer\'s and the app sheet\'s; `2xl` and `3xl` (20, 24px) are for the few large frames that name them.',
+    '**A badge is never a pill** (the maintainer, 2026-11-08: "The badges should not be pill style, they should be similar to the primary buttons, but smaller"). It is the button\'s shape at a compact size: 20px tall (16px for `size="sm"`) beside the 28px button, the glass kit\'s, 8px of padding a side (6px small), 12px semibold, and `rounded-sm` - the button\'s 8px corner in proportion. A chip takes the same corner. Its fill and weight still say what it is - a status, a fact, a tier.',
     '`rounded-full` only for what is round by nature: dots, switches, avatars. Never a badge, a chip or a button.',
-    'The one exception is the desktop splash card, `rounded-[14px]`: it matches the native launcher window (`SplashWindow.java`, `RADIUS = 14`) it replaces on screen.',
+    'There is no exception: the desktop splash card is `rounded-lg`, and the native launcher window draws the same 10px corner (`SplashWindow.java`, `RADIUS = 10`).',
   ]))
   out.push(pic('shadows'))
   out.push(ul([
-    '**Three shadows, one per plane off the page** (since 2026-10-29): `shadow-card` on a card, a panel, a stat tile, a settings section and a lifted pill; `shadow-float` on menus, popovers, a Select\'s list, tooltips, dialogs, toasts and the lightbox; `shadow-well` (inset) on a sunken well. In an app shell the card and float shadows carry a highlight along the top - the glass\'s light edge. The preset defines no other shadow class.',
+    '**Three shadows, one per plane off the page** (since 2026-10-29): `shadow-card` on a card, a panel, a stat tile, a settings section and a lifted pill; `shadow-float` on menus, popovers, a Select\'s list, tooltips, dialogs, toasts and the lightbox; `shadow-well` (inset) on a sunken well. In an app shell the float shadow carries a highlight along the top - the glass\'s light edge. The preset defines no other shadow class.',
     'No arbitrary `shadow-[...]` and no colored drop shadow - on a light page it has nowhere to fade to and reads as a halo.',
-    '**The glass** (since 2026-10-29): in an app shell `.surface-float` - dialogs, dropdowns, tooltips, toasts, the composer - is the most opaque glass with the strongest blur, and `.header-bar` a glass bar; a card (`.surface-card`) is translucent with no blur of its own. Give a floating panel `border`, never a border color: the class draws the light edge. On the landing site both are solid.',
-    '**Behind an open dialog** everything is darkened and blurred (`MODAL_SCRIM`, `.modal-scrim`: a cool shade in Light, black in Dark); status screens and the lightbox are darker (`MODAL_SCRIM_DARK`). A dialog over a dialog lays a second scrim on top.',
+    '**The glass** (since 2026-10-29): in an app shell `.surface-float` - dropdowns, tooltips, toasts, the composer - is the lightest plane at 74% with a 28px blur, a dialog the same plane at 94% (`float-dialog`) so its cards do not read as holes, and `.header-bar` a glass bar; a card (`.surface-card`) is a shade lighter than the page with no blur of its own. Give a floating panel `border`, never a border color: the class draws the light edge. On the landing site both are solid.',
+    '**Behind an open dialog** everything is darkened and blurred (`MODAL_SCRIM`, `.modal-scrim`: black at 40% with a 4px blur in both appearances); status screens and the lightbox are darker (`MODAL_SCRIM_DARK`). A dialog over a dialog lays a second scrim on top.',
     'The chat\'s pinned question has no background: the answer under it fades into the canvas (`.pin-fade`).',
-    '**The composer\'s light is the one glow**: no border and no light at rest, under the pointer or focused; on each send one light charges at the top-left corner - appearing and brightening there for 350ms - then shoots along the top edge to the top-right corner on an ease-in curve, fading out as it goes, in 280ms.',
+    '**The composer**: a 16px corner (`rounded-xl`), no border and no light at rest or under the pointer, the soft focus shadow when focused, and nothing played on a send - the message appearing in the thread says it was sent.',
   ]))
   out.push(`<h3 id="layers">Layers</h3>`)
+  out.push(pic('layers'))
   out.push(p('Layers have names (the preset\'s `zIndex`), bottom to top. Never a `z-[...]` value.'))
   out.push(table(['Class', 'z-index', 'Use'], T.LAYERS.map(l => [`\`${l.cls}\``, String(l.value), l.use])))
 
   // -- 7. Motion ---------------------------------------------------------------------------------
   out.push(`<h2 id="motion">Motion</h2>`)
+  out.push(pic('motion-timing'))
   out.push(p('Every UI change is smooth, in all four apps: dialogs, menus, popovers, tooltips, toasts, tab and route switches, rows appearing, state colors - enter and exit.'))
   out.push(table(['Token', 'Class', 'Value', 'Use'], T.MOTION.map(m => [`\`${m.token}\``, `\`${m.cls}\``, m.value, m.use])))
   out.push(ul([
@@ -290,15 +300,16 @@ export function guidelineBody({ repo, kit, picture }) {
 
   // -- 8. Responsive -----------------------------------------------------------------------------
   out.push(`<h2 id="responsive">Responsive and mobile</h2>`)
+  out.push(pic('breakpoints'))
   out.push(p('Three reference devices, and they do not sort by width: a phone on its side is wider than a tablet upright.'))
   out.push(table(['Device', 'Portrait', 'Landscape'], [['iPhone 11 Pro', '375 x 812', '**812 x 375**'], ['iPad mini 5', '**768 x 1024**', '1024 x 768'], ['1080p 16:9', '-', '1920 x 1080']]))
   out.push(table(['Class', 'Media query', 'Use'], T.BREAKPOINTS.map(b => [`\`${b.cls}\``, `\`${b.query}\``, b.use])))
   out.push(ul([
     'The width ladder is exactly Tailwind\'s default and stays that way. Five device classes sit beside it - use them **with** the ladder: `md:flex-row short:flex-col` reads "rows once there is width, unless there is no height".',
     '**There are no `max-*` variants** - a `max-sm:` class compiles to nothing, silently. Write mobile-first: the phone value bare, `sm:` for the rest.',
-    '**Touch targets are named**: `tap` is 44px, `tap-sm` 36px. The pattern is `w-9 h-9 touch:w-11 touch:h-11` - the target grows, the glyph does not.',
+    '**Touch targets are named**: `tap` is 44px, `tap-sm` 36px. The pattern is `h-7 touch:h-tap` (an icon button `w-7 h-7 touch:w-11 touch:h-11`) - the target grows, the glyph and the words do not.',
     'A hover-only affordance is invisible on a phone: write `mouse:hover:`; a bare `hover:` sticks after a tap.',
-    '**Anything that reserves room for a control reserves its touch size** - a 36px control is 44px on glass. `AppHeader` holds that arithmetic (`edgeFrom`); never hand-write a header reservation.',
+    '**Anything that reserves room for a control reserves its touch size** - a 28px control is 44px on glass. `AppHeader` holds that arithmetic (`edgeFrom`); never hand-write a header reservation.',
     '**An app shell is one box pinned to the visible screen** (`data-app-shell`, `installAppViewport()`): the document never scrolls, the body follows the visual viewport. Never size a shell in `vh` or `dvh` - use `h-full`. The landing site scrolls its document and does not carry the attribute.',
     'No double-tap zoom (`touch-action: manipulation`) and no text re-inflation on rotate; pinch zoom is left alone.',
     '**The header steps aside below `lg`** (`AutoHideHeader`: a swipe up pulls it away, a swipe down returns it). The hamburger reaches `lg`; the app\'s nav words stay on the bar whenever they fit, measured rather than on a breakpoint.',
@@ -311,21 +322,35 @@ export function guidelineBody({ repo, kit, picture }) {
 
   // -- 9. Dialogs --------------------------------------------------------------------------------
   out.push(`<h2 id="dialogs">Dialogs</h2>`)
+  out.push(picture(kit.GUIDE.OPEN.DialogShell[0]))
   out.push(ul([
-    '**No close X.** A dialog closes on its backdrop and on Escape. So it keeps a margin of backdrop at every size, a phone included.',
+    '**No close X.** A dialog closes on its backdrop and on Escape. On a phone a sized dialog is a full page with a Back button in its header; a small alert keeps a margin of backdrop.',
     '**A footer is for real actions only - never a lone Close, Done, OK or "Got it".** A read-only dialog, a viewer and a finished step have no footer. Save, Cancel + Save, Confirm, Delete, Copy and Try again are actions.',
     '**No dialog scrolls.** A dialog is laid out to fit a 1280x720 window - wider, with two or three columns, not taller. Content of unknown length (a list of sessions, a transcript, a preview) gets a fixed or capped height and that one region scrolls inside it. The Settings window is the standing exception: each tab scrolls in its own column.',
     '**Every dialog is a layer** (`useModalLayer`): Escape reaches only the top dialog, Tab is trapped inside it, focus returns to the opener. A popover open inside a dialog that consumes Escape calls `preventDefault()`, so the dialog under it stays open.',
     '**Unsaved work asks first**: `DialogShell` with `dirty` shows "Discard unsaved changes?" on Escape, the backdrop or Cancel; its words come in as props.',
-    '**One minimum, global and phone-safe**: every dialog panel is at least `min(28rem, 100% - 2rem)` wide and `min(16rem, 100dvh - 2rem)` tall, the body taking the extra height. Never add a `min-w-[...]` to a panel; `max-w-*` alone stops it sprawling.',
+    '**One minimum, global and phone-safe**: every dialog panel is at least `min(28rem, 100% - 2rem)` wide and `min(16rem, 100dvh - 2rem)` tall, the body taking the extra height. Never add a `min-w-[...]` to a panel.',
     'A dialog whose body is only a warning uses `DialogNotice`: the icon centered, the words under it, one action under those.',
     'On a phone a long list opens as a bottom sheet (`sheet`).',
     'A destructive action is the `danger-quiet` Button, last in its row and set apart (`ml-2`); the confirmation it opens carries the `danger` fill.',
   ]))
+  out.push(`<h3 id="dialog-ladder">The dialog ladder</h3>`)
+  out.push(p('**Every dialog is one of six sizes** (since 2026-12-13, the maintainer: "make different normalized modal size, and \'snap\' modals to the nearest normalized size"): the `size` of `DialogShell`, `Modal` and the app\'s `ModalShell`, by what the dialog holds (`dialogLadder.ts`). A dialog is its step\'s width, down to the window\'s less a margin; content shorter than the floor keeps the floor, the body taking the rest; content taller than the ceiling - or the window less its margin - scrolls vertically in the body, and nothing ever scrolls sideways: what is too wide wraps. `fill` gives a dialog one height from the first frame - its ceiling up to `lg`, from `form` its floor - for a list, an editor or a result still coming. No dialog is given a width or a height of its own - `tools/ci/dialogSizes.test.mjs` fails on one.'))
+  out.push(table(['Step', 'Holds', 'Width', 'Height'], [
+    ['`sm`', 'a confirmation, an alert (`ConfirmDialog`)', '28rem', '19rem to 42rem'],
+    ['`md`', 'a one-column form, a notice (the default)', '32rem', '21.5rem to 48rem'],
+    ['`lg`', 'a detail, a list, a transcript (a tool call, a source, a log entry)', '48rem', '32rem to 56rem'],
+    ['`form`', 'a two-column form; the Settings window', '64rem (42rem below `lg`)', '43rem to 56rem'],
+    ['`wide`', 'an editor (skills, a song\'s export)', '80rem (48rem below `lg`)', '54rem to 64rem'],
+    ['`full`', 'a viewer, a canvas (a file preview, the knowledge graph)', '96rem (48rem below `lg`)', '64rem'],
+  ]))
+  out.push(p('**The shape aimed at is two to three** (the maintainer, 2026-12-14: "Modals should have reasonable ratio, try to aim to 2:3"): a floor is two thirds of its step\'s width, so a dialog with little in it is no strip, and a ceiling at most one and a half times it. Only a window too short for the floor makes a dialog flatter.'))
+  out.push(p('**The Settings windows are steps too**: the app\'s and the consoles\' window is `form`, as tall as its rail between the floor and the ceiling; an add-on\'s too; a window holding an editor is `full` at its ceiling. A status screen (restart, maintenance, the splash) and the lightbox are not dialogs and keep their own shapes.'))
 
   // -- 10. Patterns ------------------------------------------------------------------------------
   out.push(`<h2 id="patterns">Patterns across components</h2>`)
   out.push(`<h3 id="lists-of-records">Lists of records</h3>`)
+  out.push(pic('records'))
   out.push(ul([
     '**At most 20 records a page, in all four apps, under `ListPager`** - no "Load more", no infinite scroll, no unbounded list. The number is one constant, `LIST_PAGE_SIZE`; never type 20.',
     'The pager shows only past one page and eases in and out by itself.',
@@ -334,20 +359,24 @@ export function guidelineBody({ repo, kit, picture }) {
     'Not lists of records, and not paged: menus, options, navigation, the chat thread, tool calls and sub-agents in a conversation, form fields, charts and ranked summaries, one record\'s own details.',
   ]))
   out.push(`<h3 id="empty-states">Empty, loading, failed</h3>`)
+  out.push(pic('states'))
   out.push(ul([
     '**An empty list, table or chart is `EmptyState`**: one left-aligned sentence saying what appears there, and the one action that makes it appear. No bordered box, no icon tile, no centered block. Once the list has rows, its Add button moves up beside the introduction.',
     'A region loading is `LoadingState` or the row skeletons shaped like what is coming; a part that failed is `ErrorState`, with the one action that retries.',
   ]))
   out.push(`<h3 id="fields-pattern">Fields</h3>`)
+  out.push(pic('field-anatomy'))
   out.push(ul([
-    '**A field is a hole in the surface, not another surface**: `bg-canvas`. Every text control shares `FIELD_BASE`; a `bg-surface` field is a bug.',
+    '**A field is the `field` plane** (`bg-field`): the lightest plane in Light, a step over its card in Dark. Its edge is `border-edge`, darker under the pointer, the accent with a soft neutral shadow when focused; its placeholder is italic caption ink. Every text control shares `FIELD_BASE`; a `bg-surface` field is a bug.',
     'Native `<select>` and `<input type="datetime-local">` are drawn by the OS and cannot match: use `Select` and `DateTimePicker`. Free text and numbers stay native.',
     'A field and its words are `Field`: the label, a description, a hint or an error, tied to the control for assistive technology.',
-    '**A field\'s hint sits under its label and above the control, since 2026-10-29** (the maintainer\'s review: "Description should be placed below the section title, and have reasonable padding/margins"): the label, 4px, the hint in 12/16 caption ink at about 70 characters a line, 8px, the control - so the explanation is read before the control it explains. **The error stays under the control**, which is what it points at, and the control is described by both. **A field with no label keeps its hint under the control**: words over a bare control read as its title. `fieldWords` (`field.ts`) decides it for every kit field; a hand-made one uses `FieldHint` and `FieldNote`. Give the hint to the `Field`, never also to the control inside it.',
-    '**The same holds for every description**: a section\'s (`SectionHeading`\'s `caption`), a card\'s (`CardHeader`\'s `caption`), a switch row\'s, a checkbox\'s or a radio option\'s sits directly under its title at 4px - never as a line after the content it explains. A note about a group of fields goes before them.',
+    '**A field is its title, "optional" beside it where it may be left empty, and its control UNDER the title, since 2026-12-11** (the maintainer: "a title, and "optional" next to the title if it\'s optional - description for every title but via tooltip only - textbox, dropdown, etc. below the title"). **A field\'s hint is its title\'s own tooltip** (`FieldTitle`, on `Described`) - never a line, never an "i" mark beside it ("Mouse hover on the title shows the tooltip"); it stays the control\'s `aria-describedby`. **The error stays under the control**, which is what it points at. **A field with no label keeps its hint under the control**: there is no title to hover. `fieldWords` (`field.ts`) decides it for every kit field; a hand-made one uses `FieldTitle` and `FieldNote`. Give the hint to the `Field`, never also to the control inside it.',
+    '**A heading is never a field: every heading has its subtitle IN SIGHT, since 2026-12-12** (the maintainer: "I don\'t want to use the underline, I want pageTitle, heading, section, title ... always has a subtitle instead"): a page\'s title (`PageHeader` `meta`), a dialog\'s (`DialogHeader` `subtitle`), a Settings tab\'s (`SettingsIntro`, under the window\'s title), a section\'s or a group\'s (`SectionHeading` `caption`, `SettingsSection`, the add-ons\' `GroupHead`) and a card\'s (`CardHeader` `caption`) - a short sentence 4px under the title in caption ink, and no line under any heading. Only a FIELD\'s or a switch row\'s description is its title\'s tooltip. **What stays in sight besides**: an error, a warning, why a control cannot be used now, a footnote, and data the reader needs (a file\'s size, a step\'s time).',
+    '**A text edited where it is read is a box when it is a field, since 2026-12-12** (the maintainer: "There are still inconsistent text boxes. This must have the border and background just like the other text boxes."): an `EditableText` under a field\'s name - inside `Field` or Constellations\' `InPlaceField` - draws the field\'s fill and edge at rest as well as open (`framed`, set for it by the field), so a saved value reads as the box it is edited in, beside a key or a dropdown. A list row\'s title or caption (`ListRow`), a page\'s or a card\'s own name, and a note in a thread stay text with no box; a caller outside a `Field` that is still a field passes `framed`.',
     '**Side-by-side fields keep their controls level** (`FormColumns`): when every child is a labelled kit field, each is a two-row subgrid (`.field-stack` in `proxyma-primitives.css`), so a field with a hint and its neighbor without still line up.',
   ]))
   out.push(`<h3 id="menus-pattern">Menus and lists that open</h3>`)
+  out.push(picture(kit.GUIDE.OPEN.MenuSurface[0]))
   out.push(ul([
     '**Every list that opens has one keyboard** (`listNav.ts`): a `Select` or `Combobox` keeps focus on the field and names its active option (`useListbox`); a menu opened from the keyboard takes focus onto its checked or first row (`useMenuFocus`). Arrows, Home/End, typeahead, Enter/Space; Escape and Tab close and give focus back. A new list or menu uses one of the two hooks.',
     '**A panel anchored to a control floats on the `z-float` layer, portaled to the body** (`Popover`, `Combobox`, `DateTimePicker`; `useFloating`), so no dialog or scroller clips it. Where it goes is `place()` (`placement.ts`, tested): it opens on its preferred side, flips only when that side cannot hold it and the other is roomier, and stays 8px inside the window. **A panel that can grow - a `Popover`, and so every popover menu - is capped by the room on the side it opened**, which `place()` states as `--float-room` (`max-h-[min(24rem,var(--float-room,24rem))]`); never by the whole window, or a panel under a low anchor runs off the screen.',
@@ -355,6 +384,7 @@ export function guidelineBody({ repo, kit, picture }) {
     'When two surfaces need different markup, the kit takes a **render prop** rather than forking (`LanguageMenu`: anchors on the site, buttons in the app). When the contents have nothing in common, the kit shares the **shell** and takes `children` as a function (`MenuSurface`).',
   ]))
   out.push(`<h3 id="chat-pattern">The agent at work</h3>`)
+  out.push(pic('agent-at-work'))
   out.push(ul([
     '**A tool call\'s row has one mark, the tool\'s own icon, and its color is the call\'s state** (`StateMark`): caption ink while it runs, `brand-legible` when it worked, `danger` when it failed. No spinner, check or cross in front of it.',
     '**The agents button beside the composer is always the map\'s icon** (`IconCountButton`), in every conversation. While any sub-agent works it blinks in its own caption ink, and its name says how many work.',
@@ -362,9 +392,10 @@ export function guidelineBody({ repo, kit, picture }) {
     '**The new chat is a stage** (`ChatStartStage`, since 2026-11-08, after the landing hero\'s "B - Stage"): the whole chat pane - edge to edge, no inset card, no corner, no background of its own - drawn on the page in the reader\'s appearance, Light as light and Dark as dark, the composer included. Behind: "PROXYMA" huge in Orbitron in the primary ink at a few percent, fading downward, and the mark at the pane\'s right edge, its right half fading out, with a soft wash. On the left: the title (`ChatStartHero onStage` - the wordmark, 64px on a wide pane, or on Enterprise Server "Hi, {name}"), the astronomy fact when it is on, and the composer, in `.chat-stage-column`, which stops short of the mark; the links along the bottom (`ChatStartLinks onStage`), the kit\'s text links and never pills. Narrower than 880px the mark is small and faint in the top right corner. Below `sm` the composer docks at the bottom, as wide as a conversation\'s, and the links sit under the title.',
   ]))
   out.push(`<h3 id="tabs-tables">Tabs, tables, badges</h3>`)
+  out.push(pic('tabs-tables'))
   out.push(ul([
-    'Sub-page tabs are `SubNavTabs`: a row of underlined words in sentence case.',
-    'Every table takes its parts from the kit (`TableCard`, `Th`, `SortTh`, `TR`, `TD`) with sentence-case headers in caption ink.',
+    'Sub-page tabs are `SubNavTabs`: words in sentence case on `SegmentedControl`\'s track, the current tab in the brand\'s fill - one look for every row of choices, `FilterChips` too. Never an underline under the current one: a colored strip on one edge of an item is no state mark.',
+    'Every table takes its parts from the kit (`TableCard`, `Th`, `SortTh`, `TR`, `TD`) with sentence-case headers in caption ink, the head row a step down from the card and running edge to edge of it (`THEAD_TR`, the glass kit\'s).',
     'A status is a `Badge` (solid or pale, semibold); a fact beside a name is the `outline` Badge (medium, no fill). Every badge keeps the case of its label since 2026-10-28, and has the button\'s shape at a compact size, never a pill, since 2026-11-08.',
   ]))
 
@@ -372,7 +403,7 @@ export function guidelineBody({ repo, kit, picture }) {
   out.push(`<h2 id="icons">Icons and brand marks</h2>`)
   out.push(ul([
     'Every UI icon is `lucide-react`, with two exceptions: the Proxyma mark (only ever through `Logo`) and the kit\'s `BrandMark`.',
-    '**Every icon-only button is `IconButton` / `iconButton(size, tone)`**: color-only hover with no hover fill, caption ink at rest, primary ink under a mouse, `danger` for a control that removes something; 24, 32 or 36px on a mouse and 44px on glass. A control\'s own state (liked, on, a running count) is its rest color. Field adornments inside an input keep their own small sizes.',
+    '**Every icon-only button is `IconButton` / `iconButton(size, tone)`**: color-only hover with no hover fill, caption ink at rest, primary ink under a mouse, `danger` for a control that removes something; 24, 28 or 32px on a mouse and 44px on glass. A control\'s own state (liked, on, a running count) is its rest color. Field adornments inside an input keep their own small sizes.',
   ]))
   out.push(`<div class="gl-two">${pic('icon-buttons')}${pic('lucide')}</div>`)
   out.push(`<h3 id="brand-marks">Brand marks</h3>`)
@@ -414,7 +445,7 @@ export function guidelineBody({ repo, kit, picture }) {
     '**The header mark is 28px on every surface** - a console whose logo is two pixels off reads as a different application.',
     '**The mark turns at ONE speed wherever it is shown** - one turn in `--mark-turn`, 12 seconds, linear (the maintainer, 2026-11-08: "the same speed everywhere"): every `Logo` through the kit\'s `.mark-turn`, unless told `still`; a bare mark that turns (the new chat\'s stage, the splash, the site\'s slides) with the class; a sidebar\'s from `useIdleRotation` at `IDLE_DEG_PER_S`; the desktop launcher\'s at the same 30 degrees a second. Still under reduced motion. Held still on purpose: the site\'s CONNECT ship (its lines join its sectors), the favicon and OG card, and the kit gallery\'s specimens.',
     '**Clear space** round the lockup is at least half the mark\'s height. **Minimum sizes**: the mark 16px, the lockup a 24px mark.',
-    '**Colors**: the mark is built from the middle of the brand ramp (`p700` outer arcs, `p600` gap arcs, `p500` spokes, `p400` disc), mode-invariant, so it clears both a near-black canvas and white. Depth is two white and black overlays at low alpha, never a new color.',
+    '**Colors**: the mark is built from the middle of the brand ramp (`p700` outer arcs, `p600` gap arcs, `p500` spokes, `p400` disc) in Dark, and one step darker in Light (`p800` to `p500`, since 2026-11-08), through `--mark-outer`, `--mark-inner`, `--mark-spoke` and `--mark-disc`, so it holds on a near-black page and a pale one. Depth is two white and black overlays at low alpha, never a new color.',
     '**Never**: upper case, another face, stretched, recolored, rotated by hand, on a tile, in a frame, with a glow or a shadow.',
   ]))
   out.push(pic('logo-donts'))
@@ -433,12 +464,13 @@ export function guidelineBody({ repo, kit, picture }) {
   out.push(`<h2 id="brand-assets">Brand assets</h2>`)
   out.push(p('What sits beside the kit in `design/`: the mark (above), the faces and their licenses, the theme of the operator manuals, and the store\'s product image. Every asset there is generated or rendered from a source named here - re-run the source rather than editing the output.'))
   out.push(`<h3 id="fonts">Faces and their licenses</h3>`)
+  out.push(pic('faces'))
   out.push(table(['Face', 'Its job', 'How it is shipped', 'License'], [
     ['**Inter** 400-600 (700 at the site\'s display sizes)', 'The UI face, since 2026-10-30, and its tabular figures for every number: every surface of the apps and the site', 'The three Vite apps bundle `@fontsource/inter` (the kit\'s `proxyma-fonts.css`); the site self-hosts it through `next/font`, with the latin, latin-ext and vietnamese subsets', 'SIL Open Font License 1.1'],
-    ['**Space Grotesk** variable', 'The UI face until 2026-10-30 (the maintainer found it hard to read); still the reading face of the three engineering documents (this page, the architecture document, the development guide)', 'Each engineering document embeds `design/docs-theme/fonts/space-grotesk-var-latin.woff2` (`tools/docs/lib/doc-page.mjs`)', 'SIL Open Font License 1.1'],
+    ['**Inter** 400-700, embedded', 'The reading face of the engineering documents (this page, the development guide, the launch plan) and of the operator manuals, since 2026-12-06 - they embedded Space Grotesk, the UI face until 2026-10-30, which the tokens no longer named', 'Each engineering document embeds `design/docs-theme/fonts/inter-{400,500,600,700}-latin.woff2` (`tools/docs/lib/doc-page.mjs`); the operator manuals carry the same files', 'SIL Open Font License 1.1'],
     ['**Orbitron** 700 (800 behind the landing slides, 900 on the splash)', 'The wordmark and the word written behind each of the site\'s slides. Latin only: it never sets a sentence that is translated', 'As above (`@fontsource/orbitron`, `next/font`)', 'SIL Open Font License 1.1'],
     ['**Space Mono** 400', 'The code face where Consolas and Cascadia Code are not installed (`--font-mono` names it third)', 'As above', 'SIL Open Font License 1.1'],
-    ['Consolas, Cascadia Code', 'The code face and the figures of a readout', 'The platform\'s own; never bundled', '-'],
+    ['Consolas, Cascadia Code', 'The code face (the figures of a readout are the UI face, tabular)', 'The platform\'s own; never bundled', '-'],
   ]))
   out.push(ul([
     '**Every face is bundled or self-hosted, never fetched from a font CDN at run time.** The app runs offline and on networks that block one, and a font stylesheet from a third party sends every reader\'s address to it.',
@@ -448,7 +480,7 @@ export function guidelineBody({ repo, kit, picture }) {
   out.push(`<h3 id="operator-manuals">The operator manuals</h3>`)
   out.push(ul([
     'The license and telemetry consoles\' operator manuals are rendered by `design/docs-theme/build.py` (with `proxyma-docs.css` and `proxyma-docs.js` beside it) from each service\'s `docs/src/` into its `docs/`. **Edit the source, never the output.**',
-    'They ship inside release archives and render with **no network**, so the two faces are bundled as latin subsets: `space-grotesk-var-latin.woff2` (400-700 variable, 22 KB) and `orbitron-700-latin.woff2` (6.5 KB). Monospace is not bundled - `--font-mono` resolves to the platform\'s Consolas or Cascadia Code.',
+    'They ship inside release archives and render with **no network**, so the two faces are bundled as latin subsets: Inter at 400, 500, 600 and 700 (`inter-*-latin.woff2`, about 24 KB each) and `orbitron-700-latin.woff2` (6.5 KB). Monospace is not bundled - `--font-mono` resolves to the platform\'s Consolas or Cascadia Code.',
   ]))
   out.push(`<h3 id="store-image">The store\'s product image</h3>`)
   out.push(ul([
@@ -459,6 +491,7 @@ export function guidelineBody({ repo, kit, picture }) {
 
   // -- 14. Words ---------------------------------------------------------------------------------
   out.push(`<h2 id="words">Words in the UI</h2>`)
+  out.push(pic('words-do'))
   out.push(ul([
     '**English is the source language and the fallback; the English text is the translation key**: `t(\'Connectors\')`, never a dotted key. A missing translation renders correct English, never a key or a blank.',
     'A translatable string is **one quoted literal on one line**, written with the characters it means - never assembled from parts.',
@@ -496,6 +529,7 @@ export function guidelineBody({ repo, kit, picture }) {
     '**Not claimed**: the knowledge graph as a headline (it is an optional, per-source map the agent can walk, off by default - it belongs in the manual); any write to Subversion; accounts, SSO or administration on Community; any customer-specific branding.',
   ]))
   out.push(`<h3 id="messaging-voice">Voice</h3>`)
+  out.push(pic('voice-do'))
   out.push(ul([
     '**Plain and concrete.** A number or a mechanism beats a superlative: "keeps them in sync as they change", not "always up to date"; "cites the current version", not "accurate answers". Lead with the reader\'s problem, not the product\'s architecture.',
     '**Public text states the present.** The site, the customer documents and the legal pages describe what is true now - never a past fix, a removal or a "formerly". The release notes list what is new and changed, nothing else.',
@@ -514,21 +548,22 @@ export function guidelineBody({ repo, kit, picture }) {
     'Behind everything, **one word per page in Orbitron 800, fixed to the window** - PROXYMA, then CONNECT, SEARCH... as each slide is reached - at 15% of the window\'s width for seven letters and smaller for more, in the primary ink fading from 10% to nothing; it dims while its slide is read and, once a third of a screen of the next slide is in view, rises out as the next rises in; `aria-hidden`, and never translated. On the right, or under the words, the slide\'s picture - **one part of the product, true to the app and never a whole app window**: agent cards on their canvas, approval cards, a cited answer with its documents linked in its words, a log - or, on the hero and the closing call, the Proxyma mark whole and large. A picture hugs its content: no stretched, empty glass.',
     'On the left the heading - **64px at 700 for the page\'s h1, 48px for a slide\'s h2**, past the scale\'s display steps on the slides alone, **one sentence a line**, wrapping balanced - at most one line under it, **the kit\'s buttons** (`buttonClass`, `lg`: "Download free" primary, the rest secondary; each names what it is for - "Start the 30-day Enterprise trial", never a bare "trial") and short captions, then an optional row of facts, each a value over a label, **with the words as one block**. A slide of words alone stands centered.',
     '**The header is no bar and no menu**: the lockup (its wordmark 20px beside a 29px mark, turning slowly), the pages and Download float over the page, a first slide running up under them; the pages are one group centered in the window from `lg`, the app\'s tab shape in plain glass (the page\'s light at 6%, an 8% edge, no blur or shadow), and below `lg` a dock at the window\'s bottom, an icon over each page\'s name - all away while the reader scrolls down, back as they turn up. **The language and the appearance stand at the window\'s top right, in Download\'s place, only while the header is away**, with no background - the language mark and the other language by its own name, then one icon button that switches between Light and Dark.',
-    '**No gray cards on a slide; cards are flat glass** (the maintainer, 2026-11-08): a plan, a table, a timeline, a form, a link card, a code block standing alone - one even fill of the page\'s light and a thin edge, no sheen and no top highlight, with the kit\'s 12px corner and padding and a modest blur. **With transparency reduced** (Windows\' "Transparency effects" off) every pane is solid - the color the glass makes over the page, its edge kept, no blur. A short list sits on the slide with no card, and nothing is more than **one surface deep** - never a card in a card. A product picture\'s outer frame is glass; the app\'s own panes inside it are drawn as the app draws them, in the app\'s glass.',
+    '**No gray cards on a slide; cards are flat glass** (the maintainer, 2026-11-08): a plan, a table, a timeline, a form, a link card, a code block standing alone - one even fill of the page\'s light and a thin edge, no sheen and no top highlight, with the kit\'s 10px card corner and padding and a modest blur. **With transparency reduced** (Windows\' "Transparency effects" off) every pane is solid - the color the glass makes over the page, its edge kept, no blur. A short list sits on the slide with no card, and nothing is more than **one surface deep** - never a card in a card. A product picture\'s outer frame is glass; the app\'s own panes inside it are drawn as the app draws them, in the app\'s glass.',
     '**A reading page** - a manual, the release notes, a legal page - is a first slide and then the text, growing with the window (16px to 19.5px) at a measure of 66 characters, centered right of its **contents panel**: two icons (Expand all, Collapse all) over the sections, each a step below the body in the primary ink, and their subsections a step below that - the panel\'s text and its width growing with the article\'s, no band behind a section\'s row. A returning header has a shade under it there, so the text never runs through the menu.',
     'The wash and the 64px heading are **exceptions for the slides alone**; everywhere else the rules above stand. A slide\'s content rises in as it is reached, with its background word; the first one\'s words and mark arrive on load; nothing moves under reduced motion.',
   ]))
 
   // -- 16. Accessibility -------------------------------------------------------------------------
   out.push(`<h2 id="accessibility">Accessibility</h2>`)
+  out.push(pic('access'))
   out.push(ul([
-    '**Focus is always visible**: `.focus-ring` on controls and `.focus-border` on fields and cards, on keyboard focus (`focus-visible`).',
+    '**Focus is always visible**: `.focus-ring` on buttons and controls without a border, `.focus-border` on fields and cards, with `.focus-glow`\'s soft shadow on a field - on keyboard focus (`focus-visible`), and on any focus for a field.',
     '**Every control has a name.** An icon-only button takes a required `label`; a `Tooltip` is a hint, not the name. A switch, a segmented control and a radio group take `ariaLabel`. Decorative glyphs and marks are `aria-hidden` with the name written beside them; a mark-only logo that stands for the product takes `ariaLabel`.',
     '**The keyboard core**: lists and menus as above; dialogs trap Tab and give Escape to the top layer; `SubNavTabs` move with the arrows; an overflowing `HScroll` is a tab stop.',
     '**Contrast**: text uses the legible tokens (`ink-*`, `brand-legible`, `success`, `warning`, `danger`); `brand-accent` never sits behind a label; a solid status fill carries `on-status` text; `ink-disabled` is for placeholders and disabled controls only.',
     'Something that just appeared announces itself: notices and callouts are `status`, a failure is `alert`.',
     'A disabled button that a person might wonder about says why (`disabledReason`).',
-    '**Targets**: 44px on glass, 36px under a mouse - above WCAG 2.2\'s 24px floor.',
+    '**Targets**: 44px on glass, 28px under a mouse (24px for a dense row\'s own actions) - at or above WCAG 2.2\'s 24px floor.',
     '**Reduced motion** turns every animation and transition off: no exits, no crossfade, no wave.',
     'A language\'s name carries its own `lang`.',
   ]))
@@ -570,7 +605,7 @@ export function componentEntry(e, specimens, { note } = {}) {
   return [
     `<h3 id="${e.name}">${esc(e.name)}</h3>`,
     `<div class="gl-entry">`,
-    `<p class="gl-meta"><span class="badge">${esc(e.level)}</span> <span class="badge">${esc(e.atomic)}</span> <code>libs/ui-kit/react/${esc(e.file)}</code></p>`,
+    `<p class="gl-meta" data-nosearch><span class="badge">${esc(e.level)}</span> <span class="badge">${esc(e.atomic)}</span> <code>libs/ui-kit/react/${esc(e.file)}</code></p>`,
     `<p class="gl-purpose">${md(e.purpose)}</p>`,
     `<div class="gl-useavoid"><div><p class="gl-label">Use it for</p>${ul(e.use)}</div><div><p class="gl-label">Not for</p>${ul(e.avoid)}</div></div>`,
     props,

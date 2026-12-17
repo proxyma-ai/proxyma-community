@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Field, FormColumns, InlineNotice, Input, Presence, SwitchRow, cn } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { quietly } from '@/components/ui/AutosaveFields'
-import { wholeNumberProblem } from '@/components/ui/autosave'
+import { wholeNumberProblem } from '@/components/ui/kit'
 import { useTranslation } from '@/i18n'
 import type { WebCrawlLimits } from '../services/indexingApi'
 
@@ -89,7 +89,7 @@ export function WebCrawlFields({ values, onChange, onCommit, limits, errors = {}
               onCommit={bound('maxDepth', depthProblem)}
             />
           </Field>
-          <Field label={t('Max pages')} hint={t('Hard ceiling on the crawl (max {max})', { max: limits.maxPages })} error={errors.maxPages}>
+          <Field label={t('Max pages')} hint={t('Maximum pages to crawl (max {max})', { max: limits.maxPages })} error={errors.maxPages}>
             <EditableText
               value={values.maxPages}
               label={t('Max pages')}
@@ -121,7 +121,7 @@ export function WebCrawlFields({ values, onChange, onCommit, limits, errors = {}
           value={values.maxPages}
           error={errors.maxPages}
           disabled={disabled}
-          hint={t('Hard ceiling on the crawl (max {max})', { max: limits.maxPages })}
+          hint={t('Maximum pages to crawl (max {max})', { max: limits.maxPages })}
           onChange={e => onChange?.({ maxPages: e.target.value })}
         />
       </FormColumns>

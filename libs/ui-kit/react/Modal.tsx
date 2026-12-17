@@ -7,7 +7,7 @@ interface ModalProps {
   title: string
   onClose: () => void
   children: React.ReactNode
-  /** Widest the panel grows - see `DIALOG_WIDTH`. */
+  /** Its step of the dialog ladder (dialogLadder.ts) - `md`, a one-column form, by default. */
   size?: DialogSize
   /**
    * Rendered against the bottom edge, below a divider. As a function it receives the form's id, for

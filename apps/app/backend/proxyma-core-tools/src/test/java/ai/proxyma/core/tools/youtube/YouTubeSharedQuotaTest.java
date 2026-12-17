@@ -47,7 +47,7 @@ class YouTubeSharedQuotaTest {
 
         assertThat(YouTubeApprovalContext.sharedLimit("{\"success\":false,\"error\":\"" + shared + "\"}")).isTrue();
         assertThat(YouTubeApprovalContext.sharedLimit("YouTube's daily quota for the connection's Google Cloud project is "
-                + "spent. This is a limit, not a refusal: try again after midnight Pacific time, when it resets.")).isFalse();
+                + "spent. Try again after midnight Pacific time, when the daily quota resets.")).isFalse();
         assertThat(YouTubeApprovalContext.sharedLimit(null)).isFalse();
     }
 }

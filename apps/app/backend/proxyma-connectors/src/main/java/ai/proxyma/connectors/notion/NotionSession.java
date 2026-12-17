@@ -99,8 +99,7 @@ final class NotionSession implements ConnectorSession {
         try {
             List<String> wrong = NotionConnectorPlugin.unrecognized(context.get(NotionConnectorPlugin.PAGES));
             if (!wrong.isEmpty()) {
-                return AccessCheck.failed(String.join(", ", wrong) + " is not a link to a Notion page or database, "
-                        + "or its ID.");
+                return AccessCheck.failed(String.join(", ", wrong) + " is not a Notion page or database, as a link or an ID.");
             }
             if (everything()) {
                 Map<String, Object> body = new LinkedHashMap<>();
@@ -115,13 +114,12 @@ final class NotionSession implements ConnectorSession {
             resolveRoots();
             if (!unreadable.isEmpty()) {
                 return AccessCheck.failed("The Notion integration cannot read " + String.join(", ", unreadable)
-                        + ". Share each page or database with it under ... > Connections, or check the links.");
+                        + "; share each page or database with the integration under ... > Connections, or check the links.");
             }
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("Notion did not accept the token. Replace it, or sign in again, in "
-                        + "Settings > Connections.");
+                return AccessCheck.failed("Notion did not accept the token; replace the token or sign in again in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {
@@ -147,7 +145,7 @@ final class NotionSession implements ConnectorSession {
         return Listings.partialIf(listing, () -> {
             if (!unreadable.isEmpty()) {
                 return "Notion did not let the integration read " + String.join(", ", unreadable)
-                        + ", so nothing under it was removed. Share it with the integration again, or leave it out.";
+                        + ", so nothing under the unreadable pages was removed; share the pages with the integration again, or leave the pages out.";
             }
             return incomplete ? "Notion listed only part of the pages, so nothing was removed." : null;
         });
@@ -502,7 +500,7 @@ final class NotionSession implements ConnectorSession {
             }
             return markdown(render(page));
         } catch (ConnectorHttpException e) {
-            if (e.isNotFound()) throw new ItemGoneException("Notion no longer has that page, or no longer shares it with the integration.");
+            if (e.isNotFound()) throw new ItemGoneException("Notion no longer has that page, or that page is no longer shared with the integration.");
             throw e;
         }
     }

@@ -663,7 +663,8 @@ public class ChatController {
 
     // Decides up to a hundred requests at once: {ids, decision: APPROVE|DENY, note, edits}. Each is decided
     // only when the caller may answer that conversation's prompts - the person it works for - and only
-    // while it still waits; the answer counts what was decided and what was not. {@code edits}, for an
+    // while it still waits; the answer counts what was decided and what was not, and names each that was
+    // not with why ({@code notMade}: id to a reason, empty for one no longer waiting). {@code edits}, for an
     // approval: request id to {argument: text}, the person's own words for what the request's context
     // marks editable (a reply's text). An edit a request does not offer is a 400, and nothing is decided.
     @PostMapping("/chat/approvals/decide")
@@ -686,6 +687,7 @@ public class ChatController {
             String guest = resolveGuestSessionId(exchange, false);
             List<ai.proxyma.core.chat.model.ToolApprovalRequest> reachable = new java.util.ArrayList<>();
             int skipped = 0;
+            Map<String, String> notMade = new java.util.LinkedHashMap<>();
             for (Object raw : ids) {
                 Optional<ai.proxyma.core.chat.model.ToolApprovalRequest> r = approvalInbox.find(String.valueOf(raw));
                 // A draft an agent's revision REPLACED while the person edited it is still decided when it is
@@ -697,6 +699,7 @@ public class ChatController {
                 if (r.isEmpty() || (!r.get().isPending() && !editOfReplaced)
                         || !mayReachPending(r.get().getConversationId(), uid, guest)) {
                     skipped++;
+                    notMade.put(String.valueOf(raw), "");
                     continue;
                 }
                 reachable.add(r.get());
@@ -723,8 +726,9 @@ public class ChatController {
             // withdrawn with the reason, counted apart (ApprovalInbox.decideAll).
             ai.proxyma.core.chat.agents.ApprovalInbox.Decided out =
                     approvalInbox.decideAll(reachable, decision.get(), note, uid, edits);
+            notMade.putAll(out.notMade());
             return ResponseEntity.ok(Map.<String, Object>of("decided", out.decided(), "skipped", skipped + out.skipped(),
-                    "withdrawn", out.withdrawn(), "reasons", out.reasons()));
+                    "withdrawn", out.withdrawn(), "reasons", out.reasons(), "notMade", notMade));
         }).subscribeOn(Schedulers.boundedElastic()));
     }
 

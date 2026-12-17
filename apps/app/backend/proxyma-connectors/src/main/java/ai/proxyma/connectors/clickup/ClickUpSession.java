@@ -62,7 +62,7 @@ final class ClickUpSession implements ConnectorSession {
     ClickUpSession(SourceContext context) {
         Map<String, String> config = context.config();
         this.workspaceTyped = ClickUpConnectorPlugin.workspace(config);
-        if (workspaceTyped.isEmpty()) throw new ConnectorException("A ClickUp source needs its workspace.");
+        if (workspaceTyped.isEmpty()) throw new ConnectorException("A ClickUp source needs a workspace.");
         this.spaces = WorkItems.sortedList(config.get(ClickUpConnectorPlugin.SPACES));
         this.folders = WorkItems.sortedList(config.get(ClickUpConnectorPlugin.FOLDERS));
         this.lists = WorkItems.sortedList(config.get(ClickUpConnectorPlugin.LISTS));
@@ -80,18 +80,18 @@ final class ClickUpSession implements ConnectorSession {
         try {
             teamId();
             for (String id : spaces) {
-                if (!exists("space/", id)) throw new ConnectorException("ClickUp has no space " + id + ", or the connection cannot see it.");
+                if (!exists("space/", id)) throw new ConnectorException("ClickUp has no space " + id + ", or the connection cannot see that space.");
             }
             for (String id : folders) {
-                if (!exists("folder/", id)) throw new ConnectorException("ClickUp has no folder " + id + ", or the connection cannot see it.");
+                if (!exists("folder/", id)) throw new ConnectorException("ClickUp has no folder " + id + ", or the connection cannot see that folder.");
             }
             for (String id : lists) {
-                if (!exists("list/", id)) throw new ConnectorException("ClickUp has no list " + id + ", or the connection cannot see it.");
+                if (!exists("list/", id)) throw new ConnectorException("ClickUp has no list " + id + ", or the connection cannot see that list.");
             }
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("ClickUp did not accept the token. Replace it in Settings > Connections.");
+                return AccessCheck.failed("ClickUp did not accept the token; replace the token in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {
@@ -296,6 +296,6 @@ final class ClickUpSession implements ConnectorSession {
         for (JsonNode t : teams) {
             if (t.path("name").asText("").strip().equalsIgnoreCase(workspaceTyped)) return teamId = t.path("id").asText();
         }
-        throw new ConnectorException("ClickUp has no workspace " + workspaceTyped + ", or the connection cannot see it.");
+        throw new ConnectorException("ClickUp has no workspace " + workspaceTyped + ", or the connection cannot see that workspace.");
     }
 }

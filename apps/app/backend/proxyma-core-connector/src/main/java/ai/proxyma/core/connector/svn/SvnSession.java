@@ -156,9 +156,9 @@ final class SvnSession implements ConnectorSession {
     void requireOnRoot(String targetUrl) throws IOException {
         if (username == null || username.isBlank() || password == null || password.isBlank()) return;
         if (SvnUrls.isUnder(rootUrl, targetUrl)) return;
-        throw new IOException("This source's repository URL is not on the server of its SVN connection"
+        throw new IOException("This source's repository URL is not on the server of the source's SVN connection"
                 + (rootUrl == null || rootUrl.isBlank() ? "" : " (" + SvnUrls.canonical(rootUrl) + ")")
-                + ", and the saved SVN credential is only sent there. Remove the source and register the "
-                + "repository through a connection to its own server.");
+                + ", and the saved SVN credential is sent only to that server; remove the source and register the "
+                        + "repository through a connection to the repository's own server.");
     }
 }

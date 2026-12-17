@@ -122,7 +122,7 @@ class DeletedConnectionSourceTest {
 
         assertThat(sessions.get()).isZero();
         verify(connectors).updateSyncState(id, RegisteredConnector.Status.ERROR,
-                "Its connection was deleted. Choose another connection in the source's settings.");
+                "The source's connection was deleted; choose another connection in the source's settings.");
         verifyNoInteractions(documents);
     }
 

@@ -146,8 +146,8 @@ public class McpOAuthService {
             clientId = registered.get("client_id");
             clientSecret = registered.get("client_secret");
         } else {
-            throw new McpSignInException("This MCP server does not register clients itself. "
-                    + "Enter the client ID its administrator gave you on the connection, then sign in.");
+            throw new McpSignInException("This MCP server does not register clients; enter the client ID from the MCP server's administrator "
+                    + "on the connection, then sign in.");
         }
         String scope = prior != null && prior.scope() != null ? prior.scope()
                 : endpoints.scopes().isEmpty() ? null : String.join(" ", endpoints.scopes());
@@ -226,7 +226,7 @@ public class McpOAuthService {
                     connections.markNeedsReconnect(connectionId, "The sign-in has ended. Sign in again.");
                 }
                 throw new McpSignInException("The MCP server '" + server.name()
-                        + "' needs you to sign in. Use Sign in on it in Settings > Connections.");
+                        + "' needs you to sign in; use Sign in on the MCP server's connection in Settings > Connections.");
             }
             try {
                 MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
@@ -242,7 +242,7 @@ public class McpOAuthService {
                     connections.markNeedsReconnect(connectionId, "The server refused the sign-in. Sign in again.");
                 }
                 throw new McpSignInException("The MCP server '" + server.name()
-                        + "' needs you to sign in again. Use Sign in on it in Settings > Connections.");
+                        + "' needs you to sign in again; use Sign in on the MCP server's connection in Settings > Connections.");
             }
         }
     }

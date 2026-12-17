@@ -159,7 +159,7 @@ class GenericRegistrationTest {
         assertThat(ConfigJson.parse(row.getConfig())).containsEntry("comments", "false").containsEntry("space", "DOCS");
 
         assertThatThrownBy(() -> service.updateConnectorConfig(id, Map.of("space", "OTHER"), null))
-                .hasMessage("That would make it a different source. Add it as a new source instead.");
+                .hasMessage("That change would make a different source; add a new source instead.");
         assertThatThrownBy(() -> service.updateConnectorConfig(id, Map.of("nothing", "here"), null))
                 .hasMessageContaining("is not editable");
     }

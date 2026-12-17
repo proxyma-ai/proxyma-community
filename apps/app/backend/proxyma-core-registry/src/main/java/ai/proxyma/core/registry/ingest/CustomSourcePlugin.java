@@ -155,7 +155,7 @@ public class CustomSourcePlugin implements ConnectorPlugin {
                     throw new UncheckedIOException("Could not read the stored document: " + e.getMessage(), e);
                 }
             }
-            throw new ItemGoneException("This document's content is no longer stored. Push it again.");
+            throw new ItemGoneException("This document's content is no longer stored; push the document again.");
         }
     }
 

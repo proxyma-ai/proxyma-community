@@ -280,8 +280,7 @@ class ZendeskConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Zendesk refused the connection's credential. "
-                    + "Replace it, or sign in again, in Settings > Connections.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Zendesk refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
         }
 
         api.reset();
@@ -300,7 +299,7 @@ class ZendeskConnectorTest {
         try (ConnectorSession s = session(Map.of())) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Zendesk is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Zendesk is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 
@@ -317,7 +316,7 @@ class ZendeskConnectorTest {
             assertThat(s.verifyAccess()).isEqualTo(AccessCheck.verified());
         }
         try (ConnectorSession s = session(Map.of("articles", "true", "locales", "fr"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("The Help Center has no articles in fr. It has en-us.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("The Help Center has no articles in fr; the Help Center's languages are en-us.");
         }
         try (ConnectorSession s = session(Map.of("articles", "true", "sections", "56"))) {
             assertThat(s.verifyAccess().detail()).isEqualTo("The Help Center has no section 56.");
@@ -370,14 +369,14 @@ class ZendeskConnectorTest {
         ResolvedCredentials noAccount = new ResolvedCredentials(null, ConnectionProtocol.ZENDESK, AuthKind.BASIC, null, EMAIL,
                 Map.of("token", TOKEN), Map.of(), null);
         assertThat(connection.test(noAccount, ConnectorHttp.direct()).message())
-                .isEqualTo("This connection has no Zendesk subdomain. Add it in Settings > Connections, "
-                        + "or for your own domain, the Zendesk address under More options.");
+                .isEqualTo("This connection has no Zendesk subdomain; add the subdomain in Settings > Connections, or for a "
+                        + "custom domain, the Zendesk address under More options.");
 
         // Nothing at a typed address: the sentence names the address, not the subdomain beside it.
         api.reset();
         ConnectionTestResult nothing = connection.test(basic(), ConnectorHttp.direct());
-        assertThat(nothing.template()).isEqualTo("Zendesk has nothing at {address}. Check the connection's address.");
-        assertThat(nothing.message()).isEqualTo("Zendesk has nothing at " + api.baseUrl() + ". Check the connection's address.");
+        assertThat(nothing.template()).isEqualTo("No Zendesk account found at {address}. Check the connection's address.");
+        assertThat(nothing.message()).isEqualTo("No Zendesk account found at " + api.baseUrl() + ". Check the connection's address.");
     }
 
     @Test

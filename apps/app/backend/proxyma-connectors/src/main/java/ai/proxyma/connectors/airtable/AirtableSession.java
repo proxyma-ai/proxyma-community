@@ -75,7 +75,7 @@ final class AirtableSession implements ConnectorSession {
     AirtableSession(SourceContext context) {
         this.context = context;
         this.base = AirtableConnectorPlugin.baseId(context.config());
-        if (base == null) throw new ConnectorException("An Airtable source needs its base's ID, or a link to it.");
+        if (base == null) throw new ConnectorException("An Airtable source needs the base ID or a link to the base.");
         this.tableRef = AirtableConnectorPlugin.table(context.config());
         this.viewRef = AirtableConnectorPlugin.view(context.config());
         this.api = AirtableApi.client(context.http(), context.connection());
@@ -90,8 +90,7 @@ final class AirtableSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 401) {
-                return AccessCheck.failed("Airtable did not accept the token. Replace it, or sign in again, in "
-                        + "Settings > Connections.");
+                return AccessCheck.failed("Airtable did not accept the token; replace the token or sign in again in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorException e) {
@@ -206,8 +205,7 @@ final class AirtableSession implements ConnectorSession {
             schema = api.getJson("meta/bases/" + ApiClient.segment(base) + "/tables");
         } catch (ConnectorHttpException e) {
             if (e.isNotFound() || e.status() == 403) {
-                throw new ConnectorException("Airtable has no base " + base + ", or the token cannot read it. Add the "
-                        + "base to the token, with the schema.bases:read scope.");
+                throw new ConnectorException("Airtable has no base " + base + ", or the token cannot read that base; add the base to the token with the schema.bases:read scope.");
             }
             throw e;
         }

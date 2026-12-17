@@ -8,13 +8,15 @@
  * a change that only one surface wants does not belong in the shared kit at all.
  * ===================================================================================== */
 
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { cn } from './cn'
 import { FIELD_BASE, FIELD_NO_NATIVE_PASSWORD_UI, fieldBorder, fieldWords } from './field'
+import { Tooltip } from './Tooltip'
 import { TEXT } from './typeScale'
 
 interface Props extends React.InputHTMLAttributes<HTMLInputElement> {
-  label?: string
+  /** Its name; `OptionalLabel` for a field that may be left empty. */
+  label?: ReactNode
   /** Under the label, above the field - or under the field when there is no label. */
   hint?: React.ReactNode
   /**
@@ -53,10 +55,7 @@ export function Input({ label, hint, error, shake, className, id, type, ...props
     <div className={cn('flex flex-col', label && FIELD_STACK)}>
       {label && (
         <div className={FIELD_HEAD}>
-          <label htmlFor={inputId} className={cn(TEXT.label, 'block', words.hintAbove ? 'mb-1' : 'mb-2')}>
-            {label}
-          </label>
-          {words.hintAbove && <FieldHint id={words.hintId}>{hint}</FieldHint>}
+          <FieldTitle htmlFor={inputId} label={label} hint={words.hintAbove ? hint : undefined} hintId={words.hintId} />
         </div>
       )}
       <div className={FIELD_BODY}>
@@ -102,6 +101,23 @@ export const FIELD_BODY = 'flex flex-1 flex-col min-w-0 min-h-0'
  * (the UI review, 2026-10-28). Give it the `id` the control names in `aria-describedby`. For a field
  * the kit does not draw, use `Field` with a `hint` - it places this for you.
  */
+/**
+ * A LABELLED FIELD'S TITLE: its name, and its hint as the name's tooltip (Described, since 2026-12-11) - read by a screen reader
+ * from the hint's id, which the control names in `aria-describedby`.
+ */
+export function FieldTitle({ htmlFor, label, hint, hintId, aside }: { htmlFor: string; label: ReactNode; hint?: ReactNode; hintId?: string; aside?: ReactNode }) {
+  // The hint outside the label, so it is the field's description and not part of its name.
+  return (
+    <div className="mb-2 flex min-w-0 items-baseline justify-between gap-3">
+      <label htmlFor={htmlFor} className={cn(TEXT.label, 'flex min-w-0')}>
+        {hint ? <Tooltip label={hint} className="inline-flex min-w-0 max-w-full"><span className="min-w-0">{label}</span></Tooltip> : label}
+      </label>
+      {hint && <span id={hintId} className="sr-only">{hint}</span>}
+      {aside && <span className="text-xs text-ink-caption data-readout">{aside}</span>}
+    </div>
+  )
+}
+
 export function FieldHint({ id, children, className }: { id?: string; children: React.ReactNode; className?: string }) {
   return <div id={id} className={cn(TEXT.caption, 'mb-2 max-w-[60ch]', className)}>{children}</div>
 }
@@ -131,7 +147,8 @@ export function Textarea({
   resize = false,
   ...props
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
-  label?: string
+  /** Its name; `OptionalLabel` for a field that may be left empty. */
+  label?: ReactNode
   /** Under the label, above the box - or under the box when there is no label (see `Input`). */
   hint?: React.ReactNode
   error?: string
@@ -155,10 +172,7 @@ export function Textarea({
     <div className={cn('flex flex-col', fill && 'flex-1 min-h-0', label && FIELD_STACK)}>
       {label && (
         <div className={FIELD_HEAD}>
-          <label htmlFor={inputId} className={cn(TEXT.label, 'block', words.hintAbove ? 'mb-1' : 'mb-2')}>
-            {label}
-          </label>
-          {words.hintAbove && <FieldHint id={words.hintId}>{hint}</FieldHint>}
+          <FieldTitle htmlFor={inputId} label={label} hint={words.hintAbove ? hint : undefined} hintId={words.hintId} />
         </div>
       )}
       <div className={cn(FIELD_BODY, fill && 'flex-1 min-h-0')}>
@@ -168,7 +182,8 @@ export function Textarea({
           aria-describedby={words.describedBy}
           className={cn(
             FIELD_BASE,
-            'px-3 min-h-[72px]',
+            // The glass kit's multi-line inset: 8px over the first line (FIELD_BASE's py-1 is an input's).
+            'px-3 py-2 min-h-[72px]',
             resize ? 'resize-y' : 'resize-none',
             mono && 'font-mono',
             fill && 'flex-1 min-h-0',

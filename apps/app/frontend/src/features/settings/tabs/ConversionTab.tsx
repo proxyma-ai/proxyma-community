@@ -51,13 +51,14 @@ const OCR_MAX_PAGES_OPTIONS = [
   { key: '200', label: '200' },
 ]
 
+// One of the Converter group's two fields, under its own name.
 function ConversionMethodField({ trackChange, pending }: TabProps) {
   const { t } = useTranslation()
   const indexingMethod = useResolved('doc-conversion', 'indexing-method', pending, 'auto')
   return (
     <ChoiceField
       label={t('Method for indexing')}
-      hint={t('For every source. Auto reads scans only where there is no text.')}
+      hint={t('Applies to every source. Auto runs OCR only on pages without text.')}
       value={indexingMethod}
       onChange={v => trackChange('doc-conversion', 'indexing-method', v)}
       options={CONVERSION_METHOD_OPTIONS}
@@ -90,6 +91,7 @@ function OcrEngineFields({ trackChange, pending }: TabProps) {
         <ProviderModelRow
           role="ocr"
           providerLabel="OCR provider"
+          providerHint={t('The service that runs the vision model.')}
           modelLabel="OCR model"
           modelPlaceholder="qwen3-vl:32b"
           modelHint={t('A vision model. Leave blank to turn OCR off.')}
@@ -123,7 +125,10 @@ export function DocumentsTab({ trackChange, pending }: TabProps) {
 
   return (
     <SettingsSections intro={t('How documents are turned into text.')}>
-      <SettingsSection title={t('Method')}>
+      {/* Two groups (the add-ons' grammar, 2026-12-12: a group holds several settings, each a field under its own name).
+          The group is not called "Method": a heading "Method" over "Method for indexing" and "Method for chat attachments"
+          was what the maintainer struck on 2026-12-09. */}
+      <SettingsSection title={t('Converter')} caption={t('Which converter turns a document into text.')}>
         <ConversionMethodField trackChange={trackChange} pending={pending} />
         <ChoiceField
           label={t('Method for chat attachments')}
@@ -134,7 +139,7 @@ export function DocumentsTab({ trackChange, pending }: TabProps) {
         />
       </SettingsSection>
 
-      <SettingsSection title={t('OCR')}>
+      <SettingsSection title={t('OCR')} caption={t('How text is read from scans and images.')}>
         <OcrEngineFields trackChange={trackChange} pending={pending} />
         <ChoiceField
           label={t('Page resolution (DPI)')}
@@ -147,7 +152,7 @@ export function DocumentsTab({ trackChange, pending }: TabProps) {
         />
         <ChoiceField
           label={t('Max pages per document')}
-          hint={t('Pages past this are skipped.')}
+          hint={t('Pages beyond this limit are skipped.')}
           value={maxPages}
           onChange={v => trackChange('ocr', 'max-pages', v)}
           options={OCR_MAX_PAGES_OPTIONS}

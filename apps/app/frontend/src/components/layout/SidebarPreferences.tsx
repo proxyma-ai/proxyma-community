@@ -4,8 +4,8 @@ import { useThemeStore } from '@/store/themeStore'
 import { useAppearanceNames } from './PreferenceMenuRows'
 
 /**
- * Appearance and language as rows of the sidebar's foot (the maintainer, 2026-10-30: the account
- * menu holds only the account; what is not about the account is in the panel). The rows are the
+ * Appearance and language as rows of the sidebar's foot, for a visitor who is not signed in and so has no account row
+ * whose menu holds them (SidebarAccount, since 2026-12-15; from 2026-10-30 they were rows for everyone). The rows are the
  * kit's (SidebarChoiceRow, since both consoles take them too); this file is the store and `t()`.
  * Appearance's list also offers the background and the accent color (since 2026-11-09).
  */

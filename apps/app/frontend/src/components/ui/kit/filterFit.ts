@@ -30,3 +30,14 @@ export function fitCount(widths: readonly number[], more: number, room: number, 
   }
   return k
 }
+
+/**
+ * HOW MANY OF A TRACK'S CHOICES STAY ON IT (TrackMore): as `fitCount`, where the More button takes the CHOSEN one's name while that one is
+ * behind it - so it is as wide as that name and its arrow then. `chosen` is its place, -1 for none. A track not laid out (`room` 0) keeps all.
+ */
+export function trackFit(widths: readonly number[], more: number, arrow: number, chosen: number, room: number, gap: number): number {
+  if (!(room > 0)) return widths.length
+  const k = fitCount(widths, more, room, gap)
+  if (k === widths.length || chosen < k) return k
+  return Math.min(k, fitCount(widths, Math.max(more, widths[chosen] + arrow), room, gap))
+}

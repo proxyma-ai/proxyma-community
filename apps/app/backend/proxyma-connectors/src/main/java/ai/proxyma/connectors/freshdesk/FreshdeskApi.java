@@ -65,7 +65,7 @@ final class FreshdeskApi {
                 .auth(ApiAuth.header(HttpHeaders.AUTHORIZATION, () -> {
                     String key = connection.secret(TOKEN) != null ? connection.secret(TOKEN) : connection.soleSecret();
                     if (key == null || key.isBlank()) {
-                        throw new ConnectorAuthException("This connection has no API key. Add it in Settings > Connections.");
+                        throw new ConnectorAuthException("This connection has no API key; add the API key in Settings > Connections.");
                     }
                     return "Basic " + Base64.getEncoder().encodeToString((key.strip() + ":X").getBytes(StandardCharsets.UTF_8));
                 }))
@@ -82,8 +82,8 @@ final class FreshdeskApi {
         if (connection.hasBaseUrl()) return trimAddress(connection.baseUrl());
         String domain = domain(connection.settings());
         if (domain == null) {
-            throw new ConnectorAuthException("This connection has no Freshdesk domain. Add it in Settings > Connections, "
-                    + "or for your own domain, the Freshdesk address under More options.");
+            throw new ConnectorAuthException("This connection has no Freshdesk domain; add the domain in Settings > Connections, or for a custom "
+                    + "domain, the Freshdesk address under More options.");
         }
         return "https://" + domain + ".freshdesk.com";
     }

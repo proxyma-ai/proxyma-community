@@ -60,7 +60,7 @@ final class UploadedFilesSession implements ConnectorSession {
     public AccessCheck verifyAccess() {
         String folder = this.configuredPath;
         if (folder == null || folder.isBlank()) {
-            return AccessCheck.failed("This source has no upload folder - re-create it and upload the files again.");
+            return AccessCheck.failed("This source has no upload folder; re-create the source and upload the files again.");
         }
         Path root;
         try {
@@ -72,12 +72,11 @@ final class UploadedFilesSession implements ConnectorSession {
         // the user is not sitting at, so the path is the SERVER's and naming it would put an absolute
         // server path on a card in their browser. See .claude/rules/security.md.
         if (!isInsideOwnersSandbox(root)) {
-            return AccessCheck.failed("This source does not point at an upload folder Proxyma owns, "
-                    + "so it cannot be indexed. Re-create it and upload the files again.");
+            return AccessCheck.failed("Cannot index this source: the source does not point at an upload folder Proxyma owns; re-create the "
+                    + "source and upload the files again.");
         }
         if (Files.exists(root) && !Files.isDirectory(root)) {
-            return AccessCheck.failed("This source's upload folder is not a folder. "
-                    + "Re-create it and upload the files again.");
+            return AccessCheck.failed("This source's upload folder is not a folder; re-create the source and upload the files again.");
         }
         return AccessCheck.verified();
     }
@@ -95,7 +94,7 @@ final class UploadedFilesSession implements ConnectorSession {
         String folder = this.configuredPath;
         if (folder == null || folder.isBlank()) {
             return Listings.of(new FailedSyncIterator(
-                    "This source has no upload folder - re-create it and upload the files again."));
+                    "This source has no upload folder; re-create the source and upload the files again."));
         }
         Path root;
         try {

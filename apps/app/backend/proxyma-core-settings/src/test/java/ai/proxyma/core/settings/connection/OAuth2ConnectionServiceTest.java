@@ -152,6 +152,70 @@ class OAuth2ConnectionServiceTest {
     }
 
     @Test
+    @DisplayName("TikTok's sign-in: the client's id as client_key, the scopes with commas, the challenge in hex - its refresh too")
+    void vendorNamesAndHexChallenge() {
+        catalog = ConnectorCatalog.of(List.of(), List.of(plugin(OAuth2Spec.builder(auth.url("/authorize"), auth.url("/token"))
+                .scopes(List.of("user.info.basic", "video.upload")).clientIdParam("client_key").scopeSeparator(",").hexChallenge().build())));
+        service = service(false);
+        ConnectorConnection c = connection(ConnectorConnection.LOCAL_OWNER, AuthKind.OAUTH2_CODE, Map.of("clientSecret", "cs"));
+        auth.on("POST", "/token").json("{'access_token':'at-1','refresh_token':'rt-1','expires_in':60,'scope':'user.info.basic,video.upload'}")
+                .then().json("{'access_token':'at-2','refresh_token':'rt-2','expires_in':86400}");
+
+        OAuth2ConnectionService.FlowStart flow = service.start(null, c.getId(), "http://localhost:4246/cb");
+        Map<String, String> q = query(flow.authorizeUrl());
+        assertThat(q).containsEntry("client_key", "client-1").doesNotContainKey("client_id")
+                .containsEntry("scope", "user.info.basic,video.upload").containsEntry("code_challenge_method", "S256");
+        assertThat(service.complete(new OAuth2ConnectionService.CallbackRequest(q.get("state"), "the-code", null,
+                flow.browserBinding(), null))).isEqualTo(OAuth2ConnectionService.Outcome.CONNECTED);
+        Map<String, String> form = query("http://x/?" + auth.last().body());
+        assertThat(form).containsEntry("client_key", "client-1").doesNotContainKey("client_id");
+        assertThat(q.get("code_challenge")).as("the SHA-256 in hex")
+                .isEqualTo(OAuth2ConnectionService.challenge(form.get("code_verifier"), OAuth2Spec.Challenge.HEX)).matches("[0-9a-f]{64}");
+
+        now = now.plusSeconds(3600);
+        assertThat(service.tokensFor(c.getId()).accessToken()).isEqualTo("at-2");
+        assertThat(query("http://x/?" + auth.last().body())).containsEntry("client_key", "client-1").containsEntry("grant_type", "refresh_token");
+        assertThat(stored(c.getId())).containsEntry("refreshToken", "rt-2");
+    }
+
+    @Test
+    @DisplayName("Facebook's sign-in: the first token exchanged at once for a long-lived one, which is kept, with no refresh token")
+    void shortTokenExchangedForALongOne() {
+        catalog = ConnectorCatalog.of(List.of(), List.of(plugin(OAuth2Spec.builder(auth.url("/authorize"), auth.url("/token"))
+                .scopes(List.of("pages_show_list", "pages_manage_posts")).scopeSeparator(",").exchangeGrant("fb_exchange_token").build())));
+        service = service(false);
+        ConnectorConnection c = connection(ConnectorConnection.LOCAL_OWNER, AuthKind.OAUTH2_CODE, Map.of("clientSecret", "cs"));
+        auth.on("POST", "/token").json("{'access_token':'short','token_type':'bearer','expires_in':5400}")
+                .then().json("{'access_token':'long','token_type':'bearer','expires_in':5184000}");
+
+        OAuth2ConnectionService.FlowStart flow = service.start(null, c.getId(), "http://localhost:4246/cb");
+        Map<String, String> q = query(flow.authorizeUrl());
+        assertThat(q).containsEntry("scope", "pages_show_list,pages_manage_posts");
+        assertThat(service.complete(new OAuth2ConnectionService.CallbackRequest(q.get("state"), "the-code", null,
+                flow.browserBinding(), null))).isEqualTo(OAuth2ConnectionService.Outcome.CONNECTED);
+
+        Map<String, String> exchange = query("http://x/?" + auth.last().body());
+        assertThat(exchange).containsEntry("grant_type", "fb_exchange_token").containsEntry("fb_exchange_token", "short")
+                .containsEntry("client_id", "client-1").containsEntry("client_secret", "cs");
+        assertThat(stored(c.getId())).containsEntry("accessToken", "long").doesNotContainKey("refreshToken");
+        // Good for its 60 days: no new sign-in asked meanwhile.
+        now = now.plusSeconds(30L * 24 * 3600);
+        assertThat(service.tokensFor(c.getId()).accessToken()).isEqualTo("long");
+    }
+
+    @Test
+    @DisplayName("a refusal answered as a 200 naming the error (TikTok) is a failed sign-in, never a stored grant")
+    void refusalAsA200() {
+        ConnectorConnection c = connection(ConnectorConnection.LOCAL_OWNER, AuthKind.OAUTH2_CODE, Map.of("clientSecret", "cs"));
+        auth.on("POST", "/token").json("{'error':'invalid_grant','error_description':'Authorization code is expired.','log_id':'x'}");
+        OAuth2ConnectionService.FlowStart flow = service.start(null, c.getId(), "http://localhost/cb");
+        Map<String, String> q = query(flow.authorizeUrl());
+        assertThat(service.complete(new OAuth2ConnectionService.CallbackRequest(q.get("state"), "the-code", null,
+                flow.browserBinding(), null))).isEqualTo(OAuth2ConnectionService.Outcome.FAILED);
+        assertThat(stored(c.getId())).doesNotContainKey("accessToken");
+    }
+
+    @Test
     @DisplayName("a sign-in sends the browser with PKCE S256, a state and the read scopes, and the code is exchanged with the verifier")
     void signInWithPkce() {
         ConnectorConnection c = connection(ConnectorConnection.LOCAL_OWNER, AuthKind.OAUTH2_CODE, Map.of("clientSecret", "cs"));
@@ -566,7 +630,7 @@ class OAuth2ConnectionServiceTest {
                 Map.of("clientSecret", "cs"));
         auth.reset();
         assertThatThrownBy(() -> service.tokensFor(missing.getId()).accessToken())
-                .isInstanceOf(ConnectorAuthException.class).hasMessageContaining("missing a setting its sign-in needs (subjectType)");
+                .isInstanceOf(ConnectorAuthException.class).hasMessageContaining("missing a setting the sign-in needs (subjectType)");
         assertThat(auth.requests()).isEmpty();
     }
 
@@ -623,6 +687,9 @@ class OAuth2ConnectionServiceTest {
             @Override public long dailyUnits() { return units > 0 ? 10_000 : 0; }
             @Override public boolean identityRequest(org.springframework.http.HttpMethod method, URI uri) {
                 return uri.getRawPath().endsWith("/channels");
+            }
+            @Override public boolean startsUpload(org.springframework.http.HttpMethod method, URI uri) {
+                return org.springframework.http.HttpMethod.POST.equals(method) && uri.getRawPath().startsWith("/upload/");
             }
         }));
         service = service(false);
@@ -725,6 +792,44 @@ class OAuth2ConnectionServiceTest {
         signIn(plain);
         service.signOut(null, plain.getId());
         assertThat(auth.requests("/revoke")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an upload through the built-in client spends a share of its own, refused past it as YouTube refuses an "
+            + "upload limit; a person's own client is never refused one")
+    void builtInUploadShare() {
+        useYouTubeLike(youTubeSpec(), (g, w) -> Optional.empty(), 0);
+        org.springframework.mock.env.MockEnvironment env = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("proxyma.oauth.builtin.confluence.client-id", "builtin-1")
+                .withProperty("proxyma.oauth.builtin.confluence.daily-uploads", "1");
+        service.setBuiltInClients(new BuiltInOAuthClients(env, false, false));
+        service.setBuiltInQuota(new BuiltInQuota(env, null, Clock.fixed(now, ZoneOffset.UTC)));
+        ConnectorConnection builtIn = connection(ConnectorConnection.LOCAL_OWNER, AuthKind.OAUTH2_CODE, Map.of());
+        builtIn.setSettingsJson(ConfigJson.write(Map.of()));
+        repository.save(builtIn);
+        ConnectorConnection own = connection(ConnectorConnection.LOCAL_OWNER, AuthKind.OAUTH2_CODE, Map.of("clientSecret", "cs"));
+        URI start = URI.create("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable");
+        URI bytes = URI.create("https://www.googleapis.com/upload/youtube/v3/videos?upload_id=x");
+        org.springframework.http.HttpMethod post = org.springframework.http.HttpMethod.POST;
+        org.springframework.http.HttpMethod put = org.springframework.http.HttpMethod.PUT;
+
+        var tokens = service.tokensFor(builtIn.getId());
+        assertThat(service.builtInUploadsSpentUntil(builtIn.getId())).as("uploads left").isEmpty();
+        assertThat(tokens.refuseBeforeSending(post, start)).isNull();
+        // Its bytes are the same upload, never counted again.
+        assertThat(tokens.refuseBeforeSending(put, bytes)).isNull();
+        // The share started, a page can say so before anything is sent: until the next midnight Pacific time.
+        assertThat(service.builtInUploadsSpentUntil(builtIn.getId()))
+                .contains(java.time.ZonedDateTime.ofInstant(now, BuiltInQuota.QUOTA_ZONE).toLocalDate().plusDays(1)
+                        .atStartOfDay(BuiltInQuota.QUOTA_ZONE).toInstant());
+        assertThat(service.builtInUploadsSpentUntil(own.getId())).as("the person's own project").isEmpty();
+        var refused = tokens.refuseBeforeSending(post, start);
+        assertThat(refused).isNotNull();
+        assertThat(refused.status()).isEqualTo(403);
+        assertThat(ai.proxyma.core.connector.spi.GoogleError.reasons(refused)).contains("uploadLimitExceeded", BuiltInQuota.UPLOADS_REASON);
+        for (int i = 0; i < 3; i++) {
+            assertThat(service.tokensFor(own.getId()).refuseBeforeSending(post, start)).as("the person's own project").isNull();
+        }
     }
 
     @Test

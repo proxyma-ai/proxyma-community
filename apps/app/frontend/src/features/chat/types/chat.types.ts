@@ -101,6 +101,9 @@ export interface ChatMessage {
   toolCalls?: ToolCallInfo[]
   createdAt?: string
   error?: boolean
+  // The person pressed Stop while this answer was being written (useChat's `done`). Known to this
+  // page only - the server keeps no mark of it - so it is gone after a reload.
+  stopped?: boolean
   // True while this user message is waiting for the current turn to finish before it's actually
   // sent - see useChat's send()/processQueue().
   queued?: boolean

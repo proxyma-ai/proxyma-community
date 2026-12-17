@@ -10,6 +10,7 @@ import { MentionRichInput } from './MentionRichInput'
 import { PermissionModePicker } from './PermissionModePicker'
 import { FilePreviewDialog } from './FilePreviewDialog'
 import { useAgentModel, type AgentModel } from '../hooks/useAgentModel'
+import { ATTACHMENT_ACCEPT } from '../utils/attachmentTypes'
 import { modelWords } from '../utils/conversationModel'
 import { useComposerFit } from '../hooks/useComposerFit'
 import { useConversationUsage } from '../hooks/useConversationUsage'
@@ -58,7 +59,6 @@ import { useTranslation } from '@/i18n'
 // text buttons it sits level with. A control's own state (a warning ring) is its color at rest,
 // passed with tone null.
 
-const ATTACHMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.msg,.epub,.txt,.csv,.md,.png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff'
 
 // One attached-file chip, above the editor in ChatComposer - the kit's `file` chip, the same chip
 // the file is once the message is sent (MessageBubble's SentAttachment), so a file does not change
@@ -88,7 +88,8 @@ function AttachmentChip({ attachment, onRemove }: { attachment: ChatAttachment; 
           <Readout tone="caption" className="text-xs shrink-0">{progress}%</Readout>
         </div>
       </Presence>
-      <Presence show={status === 'failed' && !!error}><Caption tone="danger" className="truncate">{error}</Caption></Presence>
+      {/* Two lines, not one cut short: the reason is the only thing that says what to do instead. */}
+      <Presence show={status === 'failed' && !!error}><Caption tone="danger" className="line-clamp-2">{error}</Caption></Presence>
       {previewing && <FilePreviewDialog source={{ name: file.name, blob: file }} onClose={() => setPreviewing(false)} />}
     </div>
   )
@@ -302,7 +303,7 @@ function AttachMenu({
               </ComposerSubmenu>
 
               <ComposerSubmenu id="mcp" sub={sub} setSub={setSub} icon={<Plug />} title={t('MCP servers')}
-                tooltip={t("Give this message an MCP server's tools")}>
+                tooltip={t("Use an MCP server's tools for this message")}>
                 <MenuGroup>
                   {mcpServers.length === 0 ? (
                     <MenuEmpty>{t('No MCP servers yet.')}</MenuEmpty>
@@ -502,7 +503,7 @@ function ContextWindowIndicator({ conversationId, condensing, tokensFreed, onCon
             tone="warning"
             onClick={onCondense}
             label={t('Condense conversation - context window {pct}% full', { pct: Math.round(pct) })}
-            tooltip={t('Context window {pct}% full. Condense it or start a new chat.', { pct: Math.round(pct) })}
+            tooltip={t('Context window {pct}% full; condense the conversation or start a new chat.', { pct: Math.round(pct) })}
           />
         )}
       </FadeSwap>
@@ -669,8 +670,9 @@ function AgentModelLabel({ agent, compact = false }: { agent: AgentModel; compac
     // One run of text, not the kit's MetaList: MetaList's items are inline-flex boxes, and an ellipsis
     // drops a whole box rather than cutting into it, so a narrow composer (an agent's panel) would lose
     // the model's name whole. This truncates into it; the whole name is in the tooltip.
-    <AgentSettingsLink className="px-1" detail={detail}>
-      <span className="block text-xs truncate select-none">
+    // 24px tall (WCAG 2.5.8): it was the 16px of its one line of text, beside the composer's 28px buttons.
+    <AgentSettingsLink className="px-1 inline-flex min-h-6 items-center" detail={detail}>
+      <span className="block min-w-0 text-xs truncate select-none">
         {agent.provider && <>{agent.provider}<span className="text-ink-disabled" aria-hidden="true">&nbsp;&middot;&nbsp;</span></>}{agent.model}
       </span>
     </AgentSettingsLink>
@@ -808,8 +810,10 @@ export function ChatComposer({
   value, onChange, onSend, onStop, streaming, placeholder, autoFocus, mentions, onMentionsChange,
   attachments, onFiles, onRemoveAttachment, skillMentions, onSkillMentionsChange,
   hasMessages = false, conversationId, onNewConversation, onHistoryClick, newFromSidebar = false,
-  condensing = false, condenseTokensFreed = null, onCondense,
+  condensing = false, condenseTokensFreed = null, onCondense, plainMessages = false,
 }: {
+  // Words and files: an attach button for the + menu, and nothing behind "/" and "@" (ChatPanel's `plainMessages`).
+  plainMessages?: boolean
   value: string
   onChange: (v: string) => void
   onSend: () => void
@@ -862,22 +866,16 @@ export function ChatComposer({
   useEffect(() => { if (!streaming) setStopRequested(false) }, [streaming])
 
   const showSend = !streaming && value.trim().length > 0 && !attachments.some(a => a.status === 'uploading')
-  // Each message sent runs the composer's light once (ComposerShell's `pulse`).
-  const [sends, setSends] = useState(0)
-  const send = () => {
-    if (value.trim()) setSends(n => n + 1)
-    onSend()
-  }
+  // Nothing plays on the composer on a send (the maintainer, 2026-12-13): the message appearing in the
+  // thread is what says it was sent.
+  const send = () => onSend()
   const showStop = !!streaming
 
   // The kit's ComposerShell: attachments over the editor, the editor, and the toolbar - attach on the
   // left, send/stop on the right, the text field on a row of its own above them rather than beside
-  // them like the old single-line pill. It draws the composer's edge - none at rest, a steady border
-  // on focus and while the agent works - and runs its light once along the top edge on every send.
+  // them like the old single-line pill.
   return (
     <ComposerShell
-      working={!!streaming}
-      pulse={sends}
       attachments={attachments.length > 0 && attachments.map(att => (
         <AttachmentChip key={att.id} attachment={att} onRemove={() => onRemoveAttachment(att.id)} />
       ))}
@@ -893,6 +891,8 @@ export function ChatComposer({
           onMentionsChange={onMentionsChange}
           skillMentions={skillMentions}
           onSkillMentionsChange={onSkillMentionsChange}
+          plainMessages={plainMessages}
+          onPasteFiles={onFiles}
         />
       )}
       toolbarStart={(
@@ -905,15 +905,17 @@ export function ChatComposer({
         // pointer and hidden from assistive tech.
         <div ref={fitRefs.room} className="relative flex items-center gap-1 min-w-0 flex-1">
           <div ref={fitRefs.lead} className="flex shrink-0">
-            <AttachMenu
-              onAttachFiles={picker.open}
-              value={value}
-              onChange={onChange}
-              mentions={mentions}
-              onMentionsChange={onMentionsChange}
-              skillMentions={skillMentions}
-              onSkillMentionsChange={onSkillMentionsChange}
-            />
+            {plainMessages ? <IconButton icon={Paperclip} label={t('Attach files')} onClick={picker.open} /> : (
+              <AttachMenu
+                onAttachFiles={picker.open}
+                value={value}
+                onChange={onChange}
+                mentions={mentions}
+                onMentionsChange={onMentionsChange}
+                skillMentions={skillMentions}
+                onSkillMentionsChange={onSkillMentionsChange}
+              />
+            )}
           </div>
           <FadeSwap swapKey={fit === 'icons'} className="flex shrink-0">
             <PermissionModePicker compact={fit === 'icons'} />

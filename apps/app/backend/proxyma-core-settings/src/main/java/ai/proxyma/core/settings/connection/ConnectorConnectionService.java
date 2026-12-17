@@ -9,6 +9,7 @@ import ai.proxyma.core.connector.networkshare.FileServerHost;
 import ai.proxyma.core.connector.networkshare.HostAllowlist;
 import ai.proxyma.core.settings.service.SettingsService;
 import ai.proxyma.core.common.net.OutboundAddressPolicy;
+import ai.proxyma.core.connector.spi.AccountIdentity;
 import ai.proxyma.core.connector.spi.AuthKind;
 import ai.proxyma.core.connector.spi.AuthMethod;
 import ai.proxyma.core.connector.spi.ConfigJson;
@@ -426,7 +427,7 @@ public class ConnectorConnectionService implements ai.proxyma.core.connector.net
         if (protocol == ConnectionProtocol.NETWORK_SHARE) {
             String raw = input.baseUrl() == null ? null : input.baseUrl().trim();
             if (selfId == null ? raw == null || raw.isEmpty() : raw != null && raw.isEmpty()) {
-                throw new InvalidConnectionException("A network share connection needs its file server's name.");
+                throw new InvalidConnectionException("A network share connection needs the file server's name.");
             }
             if (raw != null && !raw.isEmpty()) requireAllowedFileServer(raw);
         } else if (descriptor.hasBaseUrl()) {
@@ -476,7 +477,7 @@ public class ConnectorConnectionService implements ai.proxyma.core.connector.net
     private void validateMcp(ConnectionInput input, UUID selfId) {
         McpInput mcp = input.mcp();
         if (selfId == null && mcp == null) {
-            throw new InvalidConnectionException("An MCP server connection needs its transport.");
+            throw new InvalidConnectionException("An MCP server connection needs a transport.");
         }
         McpServerConfig.Transport stored = selfId == null ? null : storedMcp(selfId).transport();
         McpServerConfig.Transport transport = mcp != null && mcp.transport() != null ? mcp.transport()
@@ -486,13 +487,13 @@ public class ConnectorConnectionService implements ai.proxyma.core.connector.net
             String command = mcp == null ? null : mcp.command();
             boolean required = selfId == null || switched;
             if ((required || command != null) && (command == null || command.isBlank())) {
-                throw new InvalidConnectionException("A local MCP server needs the command that starts it.");
+                throw new InvalidConnectionException("A local MCP server needs a start command.");
             }
         } else {
             String url = input.baseUrl() == null ? null : input.baseUrl().trim();
             boolean required = selfId == null || (switched && stored == McpServerConfig.Transport.STDIO);
             if (required ? url == null || url.isEmpty() : url != null && url.isEmpty()) {
-                throw new InvalidConnectionException("An MCP server needs its URL.");
+                throw new InvalidConnectionException("An MCP server needs a URL.");
             }
             if (url != null && !url.isEmpty()) requireHttpUrl(url);
         }
@@ -548,7 +549,7 @@ public class ConnectorConnectionService implements ai.proxyma.core.connector.net
         }
         if (!fileServerAllowedByPolicy(host)) {
             throw new InvalidConnectionException("File server '" + host
-                    + "' is not one of this deployment's allowed file servers. Ask an administrator to add it.");
+                    + "' is not on this deployment's list of allowed file servers; ask an administrator to add the file server.");
         }
     }
 
@@ -683,7 +684,7 @@ public class ConnectorConnectionService implements ai.proxyma.core.connector.net
         c.setStatus(null);
         c.setStatusDetail(null);
         c.setConnectedAt(null);
-        c.setAccountLabel(null);
+        forgetIdentity(c);
         c.setAccountJson(null);
         log.info("[Connections] '{}' changed its sign-in client; its sign-in was forgotten", c.getName());
     }
@@ -947,7 +948,57 @@ public class ConnectorConnectionService implements ai.proxyma.core.connector.net
                 method.kind().name(), ConfigJson.parse(c.getSettingsJson()), List.copyOf(configured),
                 catalog.sourceTypes(c.getProtocol(), method.kind()).stream().map(ConnectorType::wireName)
                         .distinct().toList(),
-                oauth && signIns != null ? signIns.lastFailure(c.getId()).orElse(null) : null);
+                oauth && signIns != null ? signIns.lastFailure(c.getId()).orElse(null) : null,
+                identityOf(c));
+    }
+
+    // Who the sign-in reads as, from what recordIdentity kept; null until something was read.
+    private static AccountIdentity identityOf(ConnectorConnection c) {
+        if (c.getAccountId() == null && c.getAccountHandle() == null && c.getAccountPicture() == null) return null;
+        AccountIdentity who = new AccountIdentity(c.getAccountId(), c.getAccountLabel(), c.getAccountHandle(),
+                c.getAccountPicture());
+        return who.isEmpty() ? null : who;
+    }
+
+    /**
+     * WHO A CONNECTION SIGNS IN AS, KEPT (2026-12-09, the maintainer: a YouTube connection in Settings "should look similar
+     * to Youtube assistant channel avatar, title, name"): the name as its account label, its id, handle and picture beside
+     * it - from a Test (ConnectorConnectionController) or the read after a sign-in (ConnectionNaming). Re-checked whole
+     * here (AccountIdentity's shape), so nothing but an inline image of a safe type is ever kept as the picture. A picture
+     * the read could not download keeps the one already held for the same account; a different account takes nothing of
+     * the last one's. Nothing for an empty identity. Whether anything changed.
+     */
+    @Transactional
+    public boolean recordIdentity(UUID id, AccountIdentity identity) {
+        if (id == null || identity == null || identity.isEmpty()) return false;
+        AccountIdentity who = new AccountIdentity(identity.id(), identity.title(), identity.handle(), identity.picture());
+        ConnectorConnection c = repository.findById(id).orElse(null);
+        if (c == null) return false;
+        boolean sameAccount = who.id() != null && who.id().equals(c.getAccountId());
+        String picture = who.picture() != null ? who.picture() : sameAccount ? c.getAccountPicture() : null;
+        String label = who.title() != null ? who.title() : sameAccount ? c.getAccountLabel() : null;
+        String handle = who.handle() != null ? who.handle() : sameAccount ? c.getAccountHandle() : null;
+        if (java.util.Objects.equals(c.getAccountId(), who.id()) && java.util.Objects.equals(c.getAccountLabel(), label)
+                && java.util.Objects.equals(c.getAccountHandle(), handle)
+                && java.util.Objects.equals(c.getAccountPicture(), picture)) {
+            return false;
+        }
+        c.setAccountId(who.id());
+        c.setAccountLabel(label);
+        c.setAccountHandle(handle);
+        c.setAccountPicture(picture);
+        repository.save(c);
+        log.info("[Connections] '{}' ({}) knows the account it signs in as", c.getName(), c.getProtocol());
+        publish(c.getId(), false);
+        return true;
+    }
+
+    // What a sign-in said about the account goes with it.
+    private static void forgetIdentity(ConnectorConnection c) {
+        c.setAccountLabel(null);
+        c.setAccountId(null);
+        c.setAccountHandle(null);
+        c.setAccountPicture(null);
     }
 
     // An MCP server as its owner reads it back: the bearer token masked like any token, header and

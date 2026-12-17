@@ -69,7 +69,7 @@ final class GitHubSession implements ConnectorSession {
                 : context.get(GitHubConnectorPlugin.REPOSITORY).strip();
         int slash = repository.indexOf('/');
         if (slash <= 0 || slash == repository.length() - 1) {
-            throw new ConnectorException("A GitHub source needs its repository as owner/repository.");
+            throw new ConnectorException("A GitHub source needs the repository as owner/repository.");
         }
         this.repoPath = "repos/" + ApiClient.segment(repository.substring(0, slash)) + "/"
                 + ApiClient.segment(repository.substring(slash + 1));
@@ -85,10 +85,10 @@ final class GitHubSession implements ConnectorSession {
             return AccessCheck.verified();
         } catch (ConnectorHttpException e) {
             if (e.status() == 404) {
-                return AccessCheck.failed("GitHub has no repository " + repository + ", or the token cannot see it.");
+                return AccessCheck.failed("GitHub has no repository " + repository + ", or the token cannot see that repository.");
             }
             if (e.status() == 401) {
-                return AccessCheck.failed("GitHub did not accept the token. Replace it in Settings > Connections.");
+                return AccessCheck.failed("GitHub did not accept the token; replace the token in Settings > Connections.");
             }
             return AccessCheck.failed(e.getMessage());
         } catch (ConnectorAuthException e) {

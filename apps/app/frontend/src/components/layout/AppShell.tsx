@@ -94,7 +94,7 @@ export function AppShell() {
   useEffect(() => {
     if (appVersion && shouldShowWhatsNew(appVersion)) setWhatsNewOpen(true)
   }, [appVersion])
-  const whatsNew = whatsNewFor(appVersion)
+  const whatsNew = whatsNewFor(appVersion, FEATURES.auth)
   const closeWhatsNew = () => { markWhatsNewSeen(appVersion); setWhatsNewOpen(false) }
 
   // First-run setup routing is owned entirely by SetupGate (see app/SetupGate.tsx) - AppShell only
@@ -181,7 +181,7 @@ export function AppShell() {
     // provider is saved while still unreachable.
     if (providerToastId.current) return
     providerToastId.current = addToast(
-      t('No AI provider is responding. Chat and search are down.'),
+      t('No AI provider is responding. Chat and search are unavailable.'),
       'danger',
       {
         persist: true,
@@ -215,13 +215,13 @@ export function AppShell() {
       addToast(t('Account recovered.'), 'success')
       qc.invalidateQueries({ queryKey: ['me'] })
     },
-    onError: (e: unknown) => addToast(withReason(t('Failed to recover account.'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not recover account'), e), 'danger'),
   })
 
   const deleteNow = useMutation({
     mutationFn: authApi.deleteNow,
     onSuccess: () => { qc.clear(); window.location.href = '/login' },
-    onError: (e: unknown) => addToast(withReason(t('Failed to delete account.'), e), 'danger'),
+    onError: (e: unknown) => addToast(withReason(t('Could not delete account'), e), 'danger'),
   })
 
   // The shell's own dialogs, one at a time and in one order (startupDialogs.ts): the deletion
@@ -274,7 +274,9 @@ export function AppShell() {
             container never scrolls there, and the room it kept was an empty strip that set the page's own
             scrollbar 10px in from the sheet's edge (the maintainer, 2026-10-31: "the vertical scrollbar
             should always be right at the modal edge"). */}
-        <main className="flex-1 overflow-auto [scrollbar-gutter:stable] has-[[data-page-fill]]:[scrollbar-gutter:auto]">
+        {/* The skip link's target (below): focusable by script only, and its own outline off - focus
+            moves on to the page's first control at the next Tab. */}
+        <main id="page-content" tabIndex={-1} className="flex-1 overflow-auto [scrollbar-gutter:stable] has-[[data-page-fill]]:[scrollbar-gutter:auto] focus:outline-none">
           {/* Keyed by pathname so a top-level nav change (Chat/Connectors/Docs/...) remounts this
               wrapper and replays the fade-up entrance - Suspense's own fallback (PageSkeleton)
               already covers the lazy-chunk loading gap, this is purely the settled-content
@@ -288,6 +290,18 @@ export function AppShell() {
 
   return (
     <>
+      {/* SKIP TO THE PAGE (WCAG 2.4.1; the 2026-12-09 UX audit): the first Tab stop of every page, drawn
+          only while it has focus. Without it a keyboard user passed the whole sidebar - its navigation,
+          then two stops for every recent chat, then its footer rows - before a page's first control:
+          the 41st stop on a page with a few conversations. */}
+      <a
+        href="#page-content"
+        onClick={e => { e.preventDefault(); document.getElementById('page-content')?.focus() }}
+        // The floating surface is its own at rest too - hidden with the rest of it until it has focus.
+        className="sr-only surface-float shadow-float focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-tour focus:rounded-md focus:border focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink-primary focus-ring"
+      >
+        {t('Skip to content')}
+      </a>
       {/* The field behind the glass, at every width (an app shell's ProxymaBackground). */}
       <ProxymaBackground />
       {framed ? (

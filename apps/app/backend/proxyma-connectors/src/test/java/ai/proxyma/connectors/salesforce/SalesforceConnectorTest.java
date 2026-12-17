@@ -375,7 +375,7 @@ class SalesforceConnectorTest {
                 "text/html;charset=UTF-8");
         ConnectionTestResult page = connection.test(jwt(api.baseUrl(), pem(keys, false)), ConnectorHttp.direct());
         assertThat(page.ok()).isFalse();
-        assertThat(page.message()).isEqualTo("Salesforce answered with a web page instead of its API. Check the connection's address.");
+        assertThat(page.message()).isEqualTo("Salesforce answered with a web page instead of an API response; check the connection's address.");
 
         // An answer with no token but a reason keeps the reason.
         api.reset();
@@ -399,9 +399,7 @@ class SalesforceConnectorTest {
         api.on("POST", "/services/oauth2/token").status(400)
                 .rawJson("{\"error\":\"invalid_grant\",\"error_description\":\"user hasn't approved this consumer\"}");
         try (ConnectorSession s = session(Map.of("objects", "Account"), jwt(api.baseUrl(), pem(keys, false)))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Salesforce refused the JWT sign-in (user hasn't approved this "
-                    + "consumer). Check the consumer key, the user name, the certificate uploaded to the app, and that the user "
-                    + "is pre-authorized for it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Salesforce refused the JWT sign-in (user hasn't approved this consumer); check the consumer key, the user name, the certificate uploaded to the app, and that the user is pre-authorized for the app.");
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
@@ -418,7 +416,7 @@ class SalesforceConnectorTest {
         try (ConnectorSession s = session(Map.of("objects", "Account"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Salesforce is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Salesforce is limiting how often Proxyma can ask; the next sync will try again.");
         }
         assertThat(api.requests(QUERY)).hasSize(1);
 
@@ -427,10 +425,9 @@ class SalesforceConnectorTest {
         try (ConnectorSession s = session(Map.of("objects", "Account"))) {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
-            assertThat(listing.getErrorMessage()).isEqualTo("Salesforce refused the connection's credential. "
-                    + "Replace it, or sign in again, in Settings > Connections.");
-            assertThat(s.verifyAccess().detail()).isEqualTo("Salesforce did not accept the connection's sign-in. Sign in "
-                    + "again, or check its keys, in Settings > Connections.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Salesforce refused the connection's credential; replace the credential or sign in again in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Salesforce did not accept the connection's sign-in; sign in again or check the connection's keys in "
+                    + "Settings > Connections.");
         }
 
         api.reset();
@@ -450,7 +447,7 @@ class SalesforceConnectorTest {
     void probeAndSignIn() {
         api.on("GET", DATA + "sobjects/Lead/describe").status(404).rawJson("[{\"errorCode\":\"NOT_FOUND\"}]");
         try (ConnectorSession s = session(Map.of("objects", "Account,Lead"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Salesforce has no object Lead, or the connection's user cannot see it.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Salesforce has no object Lead, or the connection's user cannot see that object.");
         }
         TokenSupplier tokens = new TokenSupplier() {
             private String current = "oauth-1";

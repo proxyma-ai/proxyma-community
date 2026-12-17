@@ -5,8 +5,7 @@ import {
   Braces, BookOpen, Scale,
 } from 'lucide-react'
 import {
-  Button, Caption, KeyValue, KeyValueList, LinkRow, List, SettingsSection, SettingsSections,
-  SwitchRow,
+  Button, Caption, Field, KeyValue, KeyValueList, SettingsSection, SettingsSections, SwitchRow,
 } from '@/components/ui/kit'
 import { Logo } from '@/components/ui/Logo'
 import { configApi } from '@/services/configApi'
@@ -26,7 +25,7 @@ import { useSpaceFactPreference } from '@/features/chat/hooks/useSpaceFactPrefer
 import { keys } from '@/services/queryKeys'
 import { useTranslation } from '@/i18n'
 import { useDates } from '@/hooks/useDates'
-import { SignpostSection } from '../pages/shared'
+import { LinkList, SignpostRow } from '../pages/shared'
 
 // - About tab: what is running, where to read about it, and the privacy documents and switches -
 //
@@ -37,7 +36,7 @@ import { SignpostSection } from '../pages/shared'
 //
 // They open in a new tab rather than navigating this one: the documents are no longer in-app
 // routes, and sending someone out of a running conversation to read a privacy policy - losing an
-// unsent draft on the way - is not a trade the reader agreed to. The kit LinkRow carries
+// unsent draft on the way - is not a trade the reader agreed to. The kit ExternalLink (LinkList) carries
 // `noopener`, which is what stops the opened tab from getting a handle on this one.
 
 // What you are running, and where to go next. It answers the question a support thread opens
@@ -67,7 +66,7 @@ export function AboutTab({ onClose, onOpenTab }: { onClose: () => void; onOpenTa
   const editionName = FEATURES.auth ? t('Enterprise Server') : config?.homeServer ? t('Home Server') : t('Desktop')
   const [showNotices, setShowNotices] = useState(false)
   return (
-    <SettingsSections>
+    <SettingsSections intro={t('This version, the licenses, and feedback.')}>
       {/* No heading of its own: the tab's title already says About, and "About Proxyma" under it
           said it twice.
 
@@ -115,68 +114,55 @@ export function AboutTab({ onClose, onOpenTab }: { onClose: () => void; onOpenTa
         </KeyValueList>
       </div>
 
-      {/* Community's source offer and license (AGPL-3.0-only, section 13), right under the edition
-          it describes; nothing on Enterprise Server. See SourceCodeSection.desktop.tsx. */}
-      <edition.SourceCodeSection />
+      {/* THE TAB IS GROUPS OF ROWS (the add-ons' grammar, SettingRows - 2026-12-12): it was a heading over every link and
+          button - Source code, Support Proxyma, Guides, Documentation, Privacy, Feedback, Display, Walkthrough, Open-source
+          licenses - each a section of one line. Now what Proxyma is under and how to support it, then where to read and
+          ask, then the privacy documents and their switch; each part a row of its group, its title's tooltip saying what
+          it is. */}
+      <SettingsSection title={t('Proxyma')} caption={t("Proxyma's licenses, source code, and how to support Proxyma.")}>
+        {/* Community's source offer and license (AGPL-3.0-only, section 13), right under the edition it describes;
+            nothing on Enterprise Server. See SourceCodeSection.desktop.tsx. */}
+        <edition.SourceCodeSection />
 
-      {/* Community's sponsor link, beside its source; nothing on Enterprise Server. See
-          SponsorSection.desktop.tsx. */}
-      <edition.SponsorSection />
+        {/* Community's sponsor links, beside its source; nothing on Enterprise Server. See SponsorSection.desktop.tsx. */}
+        <edition.SponsorSection />
 
-      {/* The guides a new user asks for first, which used to be chips under the empty chat. */}
-      <GuidesSection />
+        {/* THE NAME IS A REFERENCE: the End User License Agreement sends a reader to "Settings > About > Open-source
+            licenses", so this row must keep saying exactly that. The text is THIRD-PARTY-NOTICES.txt, the same file the
+            installers put in the installation folder. */}
+        <SignpostRow
+          title={t('Open-source licenses')}
+          caption={t('Licenses of the open-source parts.')}
+          action={
+            <Button variant="secondary" onClick={() => setShowNotices(true)}>
+              <Scale size={14} />
+              {t('View licenses')}
+            </Button>
+          }
+        />
+      </SettingsSection>
 
-      {/* Was its own tab. The links are unchanged and so is their order - what changed is that
-          they no longer need a rail entry of their own to be found. */}
-      <DocumentationSection />
+      <SettingsSection title={t('Help')} caption={t('Guides, manuals, walkthroughs and feedback.')}>
+        {/* The guides a new user asks for first, which used to be chips under the empty chat. */}
+        <GuidesRow />
 
-      {/* Was its own tab, and it is the largest of the three - two legal documents and, in server
-          mode, the two consent switches. It reads in the order somebody actually needs it: what
-          you agreed to, then what you can change about it. */}
-      <PrivacySection onOpenTab={onOpenTab} />
+        {/* Was its own tab. The links are unchanged and so is their order. */}
+        <DocumentationRow />
 
-      {/* Desktop's way to the feedback form since it stopped being a tab (2026-10-12); nothing on
-          server, where the account menu carries it. See FeedbackSection.desktop.tsx. */}
-      <edition.FeedbackSection />
+        {/* The walkthrough's own final step says "Revisit this walkthrough whenever you like from Settings". Here is the
+            control it names.
 
-      <DisplaySection />
-
-      {/* The walkthrough's own final step says "Revisit this walkthrough whenever you like from
-          Settings". Until now that was not true anywhere: the replay control lived on the Help
-          page, the Help page was removed, and the only remaining call to the tour store's start()
-          was the once-per-user auto-start. So the tour ended by telling every user where to find
-          something that did not exist. Here is the control it names.
-
-          Closes the modal first - every one of the tour's settings steps opens this modal itself,
-          so leaving it up would put the overlay behind a panel it is about to reopen. */}
-      <SignpostSection
-        title={t('Walkthrough')}
-        caption={t('What Proxyma does, in a few short stops, under a minute.')}
-        action={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              onClose()
-              useTourStore.getState().start()
-            }}
-          >
-            <RotateCw size={14} />
-            {t('Replay walkthrough')}
-          </Button>
-        }
-      />
-      {/* An edition's walkthroughs (the YouTube assistant's, Constellations'), each replayed from here as from its page. */}
-      {walkthroughs.map(w => (
-        <SignpostSection
-          key={w.name}
-          title={t(w.title)}
-          caption={t('Each step is one you do yourself.')}
+            Closes the modal first - every one of the tour's settings steps opens this modal itself, so leaving it up would
+            put the overlay behind a panel it is about to reopen. */}
+        <SignpostRow
+          title={t('Walkthrough')}
+          caption={t('A one-minute tour of what Proxyma does.')}
           action={
             <Button
               variant="secondary"
               onClick={() => {
                 onClose()
-                useTourStore.getState().start(w.name)
+                useTourStore.getState().start()
               }}
             >
               <RotateCw size={14} />
@@ -184,21 +170,42 @@ export function AboutTab({ onClose, onOpenTab }: { onClose: () => void; onOpenTa
             </Button>
           }
         />
-      ))}
+        {/* An edition's walkthroughs (the YouTube assistant's, Constellations'), each replayed from here as from its page. */}
+        {walkthroughs.map(w => (
+          <SignpostRow
+            key={w.name}
+            title={t(w.title)}
+            caption={t('A hands-on tour: you do each step yourself.')}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  onClose()
+                  useTourStore.getState().start(w.name)
+                }}
+              >
+                <RotateCw size={14} />
+                {t('Replay walkthrough')}
+              </Button>
+            }
+          />
+        ))}
 
-      {/* THE NAME IS A REFERENCE: the End User License Agreement sends a reader to "Settings >
-          About > Open-source licenses", so this heading must keep saying exactly that. The text is
-          THIRD-PARTY-NOTICES.txt, the same file the installers put in the installation folder. */}
-      <SignpostSection
-        title={t('Open-source licenses')}
-        caption={t('Open-source parts and their licenses.')}
-        action={
-          <Button variant="secondary" onClick={() => setShowNotices(true)}>
-            <Scale size={14} />
-            {t('View licenses')}
-          </Button>
-        }
-      />
+        {/* Desktop's way to the feedback form since it stopped being a tab (2026-10-12); nothing on server, where the
+            account menu carries it. See FeedbackSection.desktop.tsx. */}
+        <edition.FeedbackSection />
+      </SettingsSection>
+
+      {/* Was its own tab - two legal documents and the diagnostics switch. It reads in the order somebody actually needs
+          it: what you agreed to, then what you can change about it. */}
+      <PrivacySection onOpenTab={onOpenTab} />
+
+      {/* A setting on its own, so a row and not a group (the add-ons' grammar): it was a "Display" heading over it. */}
+      <SpaceFactRow />
+
+      {/* Trademark notices an edition's own parts ask for (the official Desktop's ASIO notice); nothing in Community. */}
+      {edition.TrademarksSection && <edition.TrademarksSection />}
+
       {showNotices && <ThirdPartyNoticesModal onClose={() => setShowNotices(false)} />}
     </SettingsSections>
   )
@@ -208,20 +215,18 @@ export function AboutTab({ onClose, onOpenTab }: { onClose: () => void; onOpenTa
 // day (useSpaceFactPreference) with nothing that could opt in; this is that switch. It is stored in
 // this browser, not on the account or the deployment, which is what the caption says - a viewer who
 // turns it on here will not see it on another machine.
-function DisplaySection() {
+function SpaceFactRow() {
   const { t } = useTranslation()
   const spaceFact = useSpaceFactPreference(s => s.enabled)
   const setSpaceFact = useSpaceFactPreference(s => s.setEnabled)
   return (
-    <SettingsSection title={t('Display')} gap="list">
-      <SwitchRow
-        className="pt-0"
-        title={t('Show a space fact on the empty chat')}
-        caption={t('A short space fact on a new chat. This browser only.')}
-        checked={spaceFact}
-        onChange={setSpaceFact}
-      />
-    </SettingsSection>
+    <SwitchRow
+      className="py-0"
+      title={t('Show a space fact on the empty chat')}
+      caption={t('A short space fact on a new chat. This browser only.')}
+      checked={spaceFact}
+      onChange={setSpaceFact}
+    />
   )
 }
 
@@ -235,43 +240,28 @@ const PLATFORM_LABELS: Record<string, string> = {
 // live here now, beside the rest of the documentation. Each opens in the reader's language: every
 // one of them exists in both, which is the condition for building the URL from the locale at all.
 //
-// Each document is the kit LinkRow: THE TITLE IS THE LINK, and the whole row is not. A full-width
+// Each document is a line of LinkList: THE TITLE IS THE LINK, and the whole row is not. A full-width
 // button with a hover fill lit a wide grey band across the panel and said nothing about which words
 // were clickable - a block that highlights is how a list row you SELECT behaves, and these go to
 // another site. An anchor also keeps middle-click, "copy link address" and the status bar.
-function GuidesSection() {
+function GuidesRow() {
   const { t, locale } = useTranslation()
   const docs = (slug: string) => `https://proxyma.ai${locale === 'en' ? '' : `/${locale}`}/docs/${slug}/`
   return (
-    <SettingsSection title={t('Guides')} gap="list">
-      <List>
-        <LinkRow
-          icon={Code2}
-          title={t('Claude Code, VS Code & Copilot')}
-          description={t('Use this instance from your own tools.')}
-          href={docs('integrations')}
-        />
-        <LinkRow
-          icon={Braces}
-          title={t('Proxyma API')}
-          description={t('Searching your sources and asking the agent from a script.')}
-          href={docs('api')}
-        />
-        <LinkRow
-          icon={BookOpen}
-          title={t('What the agent can do')}
-          description={t('Every tool the agent has, and what each one may change.')}
-          href={docs('agent')}
-        />
-      </List>
-    </SettingsSection>
+    <Field label={t('Guides')} hint={t('How-to documents on the Proxyma website.')}>
+      <LinkList links={[
+        { icon: Code2, title: t('Claude Code, VS Code & Copilot'), description: t('Use this instance from your own tools.'), href: docs('integrations') },
+        { icon: Braces, title: t('Proxyma API'), description: t('Search your sources and ask the agent from a script.'), href: docs('api') },
+        { icon: BookOpen, title: t('What the agent can do'), description: t('Every tool the agent has, and what each one may change.'), href: docs('agent') },
+      ]} />
+    </Field>
   )
 }
 
 // A SECTION of AboutTab since 2026-09-02, not a tab. Unchanged otherwise - it kept its own
 // function rather than being inlined, because it is a self-contained list and folding it into the
 // caller would make one already-long component longer for no gain.
-function DocumentationSection() {
+function DocumentationRow() {
   const { t } = useTranslation()
   // The same primed ['config'] query AboutTab reads, so this issues no request of its own.
   const { data: config } = useQuery({ queryKey: ['config'], queryFn: configApi.get, staleTime: Infinity, retry: false })
@@ -281,42 +271,18 @@ function DocumentationSection() {
       ? { icon: Server, title: t('Proxyma Home Server manual'), href: 'https://proxyma.ai/docs/manual/' }
       : { icon: LaptopMinimal, title: t('Proxyma Desktop manual'), href: 'https://proxyma.ai/docs/manual/' }
   return (
-    <SettingsSection
-      title={t('Documentation')}
-      caption={t('Manuals, API reference and FAQ on proxyma.ai.')}
-      gap="list"
-    >
-      {/* Icons match proxyma.ai/docs one-for-one: a rack for the server manual, a laptop for the
-          desktop one, plug-zap for the API and MCP, a question mark for Q&A, a notebook for the
-          release notes. The same document was a book here and a plug there before.
-
-          A plain divided list, NOT a bordered rounded card: this modal IS the panel, and a card
-          inside a card only draws a second border a few pixels in from the first. */}
-      <div data-tour-id="tour-settings-docs">
-        <List>
-          <LinkRow
-            icon={manual.icon}
-            title={manual.title}
-            description={t('Installing, configuring and operating Proxyma.')}
-            href={manual.href}
-          />
-          <LinkRow
-            icon={CircleQuestionMark}
-            title={t('Questions and answers')}
-            description={t('Where data goes, who can see what, and how to get help.')}
-            href="https://proxyma.ai/docs/manual/#privacy"
-          />
-          {/* Absent before, which left the one document that answers "what changed, and does it
-              need anything from me before I upgrade" reachable only from the website. */}
-          <LinkRow
-            icon={NotebookText}
-            title={t('Release notes')}
-            description={t('What changed in each version.')}
-            href="https://proxyma.ai/docs/release-notes/"
-          />
-        </List>
-      </div>
-    </SettingsSection>
+    // Icons match proxyma.ai/docs one-for-one: a rack for the server manual, a laptop for the desktop one, a question
+    // mark for Q&A, a notebook for the release notes. The tour's anchor stays on the row.
+    <div data-tour-id="tour-settings-docs">
+      <Field label={t('Documentation')} hint={t('Manuals, API reference and FAQ on proxyma.ai.')}>
+        <LinkList links={[
+          { icon: manual.icon, title: manual.title, description: t('Installing, configuring and operating Proxyma.'), href: manual.href },
+          { icon: CircleQuestionMark, title: t('Questions and answers'), description: t('Where data goes, who can see what, and how to get help.'), href: 'https://proxyma.ai/docs/manual/#privacy' },
+          // The one document that answers "what changed, and does it need anything from me before I upgrade".
+          { icon: NotebookText, title: t('Release notes'), description: t('What changed in each version.'), href: 'https://proxyma.ai/docs/release-notes/' },
+        ]} />
+      </Field>
+    </div>
   )
 }
 
@@ -363,7 +329,7 @@ function PrivacySection({ onOpenTab }: { onOpenTab: OpenTab }) {
       qc.invalidateQueries({ queryKey: keys.settings('privacy') })
       // Turning it off also deletes what was waiting - the server does that on the save itself
       // (DataCollectionChangedEvent), so the toast can say so truthfully.
-      addToast(allowed ? t('Diagnostics are now sent to Proxyma') : t('Diagnostics are off, and what was waiting is deleted'), 'success')
+      addToast(allowed ? t('Diagnostics are now sent to Proxyma') : t('Diagnostics turned off; unsent data deleted'), 'success')
     },
     onError: (e: unknown) => addToast(withReason(t('Could not save that preference'), e), 'danger'),
   })
@@ -373,68 +339,54 @@ function PrivacySection({ onOpenTab }: { onOpenTab: OpenTab }) {
       caption={FEATURES.auth
         ? t('How your data is handled, and the terms of use.')
         : t('How your data is handled, and the terms of the services Proxyma runs.')}
-      gap="list"
     >
-      {/* The two documents, then the switch they describe, in ONE list. It had a heading of its
-          own over it ("Diagnostics") that only restated the row's own title a size larger. */}
-      <List>
-        {/* On Community the Terms do NOT govern the software: the AGPL alone does (Terms section 1),
-            and the Terms cover the services Proxyma runs - feedback, diagnostics, the website. On
-            Enterprise Server they govern the software too (release review 2026-10-15, W23d). */}
-        <LinkRow
-          icon={ScrollText}
-          title={t('Terms of Service')}
-          description={FEATURES.auth
-            ? (
-              <>
-                {t('The terms that govern your use of this service.')}
-                {me?.legalAcceptedAt && ' '}
-                {me?.legalAcceptedAt && t('You accepted version {version} of the terms on {date}.', {
-                  version: me.legalVersionAccepted ?? '',
-                  date: dates.date(me.legalAcceptedAt),
-                })}
-              </>
-            )
-            : t('Terms for the services Proxyma runs.')}
-          href="https://proxyma.ai/terms"
-        />
-        <LinkRow
-          icon={Shield}
-          title={t('Privacy Policy')}
-          description={t('What data is collected and your rights.')}
-          href="https://proxyma.ai/privacy"
-        />
+      {/* The two documents, then the switch they describe. On Community the Terms do NOT govern the software: the AGPL
+          alone does (Terms section 1), and the Terms cover the services Proxyma runs - feedback, diagnostics, the
+          website. On Enterprise Server they govern the software too (release review 2026-10-15, W23d). What each
+          document is, is its link's tooltip; the version accepted, a fact, stays in sight under it. */}
+      <LinkList links={[
+        {
+          icon: ScrollText,
+          title: t('Terms of Service'),
+          description: FEATURES.auth ? t('The terms that govern your use of this service.') : t('Terms for the services Proxyma runs.'),
+          note: FEATURES.auth && me?.legalAcceptedAt ? t('You accepted version {version} of the terms on {date}.', {
+            version: me.legalVersionAccepted ?? '',
+            date: dates.date(me.legalAcceptedAt),
+          }) : undefined,
+          href: 'https://proxyma.ai/terms',
+        },
+        { icon: Shield, title: t('Privacy Policy'), description: t('What data is collected and your rights.'), href: 'https://proxyma.ai/privacy' },
+      ]} />
 
-        {/* The kit SwitchRow, the same shape as every other switch in this window.
+      {/* The kit SwitchRow, the same shape as every other switch in this window.
 
-            Short and concrete on purpose: what is in it, what never is, how often it goes. The
-            rated-answer clause stays because this same switch governs ratings (SEC-38), and a
-            consent screen that leaves that out would be the wrong kind of short.
-            Enterprise Server never sends diagnostics (TelemetryConsent), licensed or not, so
-            there this switch governs answer ratings alone - and must say only that. */}
-        {canEditDeploymentPrivacy && (
-          <SwitchRow
-            title={t('Send diagnostics to Proxyma')}
-            caption={FEATURES.auth
-              ? t('Enterprise Server never sends diagnostics or ratings.')
-              : t('Error types, timings and features once a day, and answers you rate with their question.')}
-            checked={dataCollectionAllowed && !telemetryBlockedByTier}
-            onChange={v => dataCollectionMutation.mutate(v)}
-            disabled={dataCollectionMutation.isPending || telemetryBlockedByTier}
-            footnote={telemetryBlockedByTier ? (
-              <Caption>
-                {t('Enterprise never sends diagnostics, so this cannot be turned on.')}
-              </Caption>
-            ) : !FEATURES.auth && (
-              // What was collected, what would go next and every send are in Logs since
-              // 2026-10-12, with the preview and the delete that used to sit here.
-              <edition.AuditLogsLink log="diagnostics" onOpenTab={onOpenTab}>
-                {t('See what is collected and sent')}
-              </edition.AuditLogsLink>
-            )}
-          />
-        )}
-      </List>
+          Short and concrete on purpose: what is in it, what never is, how often it goes. The rated-answer clause stays
+          because this same switch governs ratings (SEC-38), and a consent screen that leaves that out would be the wrong
+          kind of short. Enterprise Server never sends diagnostics (TelemetryConsent), licensed or not, so there this
+          switch governs answer ratings alone - and must say only that. */}
+      {canEditDeploymentPrivacy && (
+        <SwitchRow
+          className="py-0"
+          title={t('Send diagnostics to Proxyma')}
+          caption={FEATURES.auth
+            ? t('Enterprise Server never sends diagnostics or ratings.')
+            : t('Error types, timings and features once a day, and answers you rate with the question asked. The Proxyma team reads what is sent.')}
+          checked={dataCollectionAllowed && !telemetryBlockedByTier}
+          onChange={v => dataCollectionMutation.mutate(v)}
+          disabled={dataCollectionMutation.isPending || telemetryBlockedByTier}
+          footnote={telemetryBlockedByTier ? (
+            <Caption>
+              {t('Enterprise never sends diagnostics, so this cannot be turned on.')}
+            </Caption>
+          ) : !FEATURES.auth && (
+            // What was collected, what would go next and every send are in Logs since
+            // 2026-10-12, with the preview and the delete that used to sit here.
+            <edition.AuditLogsLink log="diagnostics" onOpenTab={onOpenTab}>
+              {t('See what is collected and sent')}
+            </edition.AuditLogsLink>
+          )}
+        />
+      )}
     </SettingsSection>
   )
 }

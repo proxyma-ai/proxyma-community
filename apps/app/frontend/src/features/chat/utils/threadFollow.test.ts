@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { END_SLACK_PX, HOLD_MS, RESUME_SLACKS, catchUpIn, followsChange, holdAfterScroll, keyPushesDown, promptScrollTop, pushesPastEnd } from './threadFollow.ts'
+import { END_SLACK_PX, HOLD_MS, RESUME_SLACKS, catchUpIn, followsChange, followsResize, holdAfterScroll, keyPushesDown, keyPushesUp, promptScrollTop, pushesPastEnd, stuckAfterScroll } from './threadFollow.ts'
 
 const NOW = 1_000_000
 
@@ -88,4 +88,37 @@ test('pushing down at the end follows again, though the scroller cannot move', (
   assert.equal(keyPushesDown(' ', false), true)
   assert.equal(keyPushesDown(' ', true), false)
   assert.equal(keyPushesDown('ArrowUp', false), false)
+})
+
+test('stuck to the end: content growing after the scroll is followed, all the way down', () => {
+  // A smooth scroll on its way down is still stuck, though not at the end yet.
+  assert.equal(stuckAfterScroll({ top: 600, lastTop: 400, fromEnd: 500, stuck: true }), true)
+  // The thinking row grew under it: the thread goes back to its end.
+  assert.equal(followsResize({ stuck: true, now: NOW, heldUntil: 0 }), true)
+})
+
+test('only the reader unsticks it: a scroll up, then a resize leaves the thread where it is', () => {
+  const stuck = stuckAfterScroll({ top: 300, lastTop: 900, fromEnd: 700, stuck: true })
+  assert.equal(stuck, false)
+  assert.equal(followsResize({ stuck, now: NOW, heldUntil: 0 }), false)
+  // A row expanded far up the thread by a reader who stopped there long ago does not pull them down.
+  assert.equal(followsResize({ stuck: false, now: NOW + HOLD_MS * 3, heldUntil: NOW + HOLD_MS }), false)
+})
+
+test('back at the end, stuck again; held, a resize does not move it', () => {
+  assert.equal(stuckAfterScroll({ top: 950, lastTop: 900, fromEnd: END_SLACK_PX - 1, stuck: false }), true)
+  assert.equal(followsResize({ stuck: true, now: NOW, heldUntil: NOW + 1 }), false)
+})
+
+test('a panel folding at the end clamps the position up and stays stuck', () => {
+  assert.equal(stuckAfterScroll({ top: 640, lastTop: 900, fromEnd: 0, stuck: true }), true)
+})
+
+test('keys that scroll up', () => {
+  assert.equal(keyPushesUp('PageUp', false), true)
+  assert.equal(keyPushesUp('ArrowUp', false), true)
+  assert.equal(keyPushesUp('Home', false), true)
+  assert.equal(keyPushesUp(' ', true), true)
+  assert.equal(keyPushesUp(' ', false), false)
+  assert.equal(keyPushesUp('ArrowDown', false), false)
 })

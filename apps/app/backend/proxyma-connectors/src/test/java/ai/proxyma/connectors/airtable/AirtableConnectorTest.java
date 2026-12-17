@@ -251,8 +251,7 @@ class AirtableConnectorTest {
         api.on("GET", "/meta/bases/appMissing0000001/tables").status(403)
                 .json("{'error':{'type':'INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND'}}");
         try (ConnectorSession s = session(Map.of("base", "appMissing0000001"))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Airtable has no base appMissing0000001, or the token "
-                    + "cannot read it. Add the base to the token, with the schema.bases:read scope.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Airtable has no base appMissing0000001, or the token cannot read that base; add the base to the token with the schema.bases:read scope.");
             Listing listing = s.list(ListRequest.full());
             assertThat(drain(listing)).isEmpty();
             assertThat(listing.hasErrored()).isTrue();
@@ -260,8 +259,7 @@ class AirtableConnectorTest {
         api.reset();
         api.on("GET", "/meta/bases/" + BASE + "/tables").status(401).json("{'error':'AUTHENTICATION_REQUIRED'}");
         try (ConnectorSession s = session(Map.of("base", BASE))) {
-            assertThat(s.verifyAccess().detail()).isEqualTo("Airtable did not accept the token. Replace it, or sign "
-                    + "in again, in Settings > Connections.");
+            assertThat(s.verifyAccess().detail()).isEqualTo("Airtable did not accept the token; replace the token or sign in again in Settings > Connections.");
         }
     }
 
@@ -287,7 +285,7 @@ class AirtableConnectorTest {
             Listing listing = s.list(ListRequest.full());
             drain(listing);
             assertThat(listing.hasErrored()).isTrue();
-            assertThat(listing.getErrorMessage()).isEqualTo("Airtable is limiting how often it is asked. The next sync will try again.");
+            assertThat(listing.getErrorMessage()).isEqualTo("Airtable is limiting how often Proxyma can ask; the next sync will try again.");
         }
     }
 

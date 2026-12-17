@@ -43,7 +43,7 @@ function shortId(id: string): string {
 export function triggerLabel(trigger: string | null | undefined, t: (s: string) => string): string | null {
   if (!trigger) return null
   const words: Record<string, string> = {
-    person: t('a person in its panel'),
+    person: t("a person in the agent's panel"),
     schedule: t('a schedule'),
     'run now': t('the Run now button'),
     message: t("a teammate's message"),

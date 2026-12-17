@@ -28,7 +28,7 @@ export function SourceChunksModal({ connector, onClose }: Props) {
   const items = data?.items ?? []
 
   return (
-    <ModalShell onClose={onClose} size="xl" fill ariaLabel={connector.name}>
+    <ModalShell onClose={onClose} size="lg" fill ariaLabel={connector.name}>
       <DialogHeader
         title={connector.name}
         subtitle={t('Every indexed chunk in this source.')}

@@ -2,14 +2,14 @@ import { useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useStore } from 'zustand'
-import { History, LogIn, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Power, Settings, SquarePen, Trash2 } from 'lucide-react'
+import { History, LogIn, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Settings, SquarePen, Trash2 } from 'lucide-react'
 import {
-  AppSidebar, BRAND_LINK, Button, Caption, ConfirmDialog, HoverActions, IconButton, Presence, SidebarSection, StatusDot, Tooltip, WorkingBadge, cn, sidebarRow, useIdleRotation,
+  AppSidebar, BRAND_LINK, Button, Caption, ConfirmDialog, HoverActions, IconButton, Presence, SidebarSection, StatusDot, Tooltip, WorkingBadge, cn, sidebarRow, useContextMenu, useIdleRotation,
 } from '@/components/ui/kit'
 import { Logo } from '@/components/ui/Logo'
 import { AppearanceRow, LanguageRow } from './SidebarPreferences'
 import { useNavItems } from './navItems'
-import { UserMenu } from '@/features/auth/components/UserMenu'
+import { SidebarAccount } from './SidebarAccount'
 import { ChatHistoryModal } from '@/features/chat/components/ChatHistoryModal'
 import { mainChatInstance } from '@/features/chat/instance/chatInstance'
 import { resetChatInstance } from '@/features/chat/hooks/useChat'
@@ -18,13 +18,10 @@ import { chatApi } from '@/features/chat/services/chatApi'
 import { useWorkingAgents } from '@/hooks/useWorkingAgents'
 import { keys } from '@/services/queryKeys'
 import { useAuthStore } from '@/store/authStore'
-import { useSettingsModalStore } from '@/store/settingsModalStore'
 import { useToastStore } from '@/store/toastStore'
 import { withReason } from '@/services/apiError'
 import type { Conversation } from '@/features/chat/types/chat.types'
 import { conversationTitle } from '@/features/chat/utils/conversationTitle'
-import { useFeedbackModalStore } from '@/store/feedbackModalStore'
-import { useQuitStore } from '@/store/quitStore'
 import { FEATURES } from '@/config/features'
 import { useTranslation } from '@/i18n'
 
@@ -51,8 +48,9 @@ function readFolded(): boolean {
  * THE SIDEBAR OF THE GLASS SHELL, from `lg` (the maintainer's request, 2026-10-29: "no header at all
  * + glass effect", with the pages and recent chats in it). Top to bottom: the logo and the fold
  * button; New chat; the pages this reader may open, each with the count of agents still working
- * there; the recent conversations, the history a click away; and at the foot Settings and the
- * account (the app menu on Desktop), opening upward.
+ * there; the recent conversations, the history a click away; and at the foot the account (the app
+ * itself on Desktop), whose menu, opening upward, holds Settings, feedback, appearance, language and
+ * Sign out or Quit.
  *
  * It folds to its icons - remembered in this browser - and the recent chats then leave it. Between
  * `md` and `lg`, and in a narrow desktop window, it is always folded; on a phone the app keeps its
@@ -123,40 +121,38 @@ export function Sidebar({ compact = false }: {
   const row = (key: string, content: React.ReactNode, label: string) =>
     folded ? <Tooltip key={key} label={label}>{content as React.ReactElement}</Tooltip> : <span key={key} className="contents">{content}</span>
 
-  // THE FOOT (the maintainer, 2026-10-30: the account menu holds only the account): Send feedback,
-  // Appearance, Language and Settings as rows of the panel, then under a hairline the account - its
-  // menu has the address and Sign out - or, on Desktop, which has no account, Quit; for a visitor
-  // who is not signed in, Sign in. A visitor has no Settings and sends no feedback.
+  // THE FOOT (the maintainer, 2026-12-15): one row, the account - or, on Desktop, which has no account, the app itself -
+  // opening the app's menu upward: Settings, Send feedback, the appearance, the language, Sign out or Quit
+  // (SidebarAccount). From 2026-10-30 to then those were rows of the panel. A visitor who is not signed in has no account
+  // to open a menu from, and no Settings or feedback: the appearance and the language stay rows for them, then Sign in.
   const guest = FEATURES.auth && !user
-  const action = (key: string, icon: typeof Settings, label: string, onClick: () => void, danger = false) => {
+  const action = (key: string, icon: typeof Settings, label: string, onClick: () => void) => {
     const Icon = icon
     return row(key, (
-      <button type="button" onClick={onClick} aria-label={folded ? label : undefined}
-        className={cn(sidebarRow({ folded }), danger && 'text-danger mouse:hover:text-danger')}>
+      <button type="button" onClick={onClick} aria-label={folded ? label : undefined} className={sidebarRow({ folded })}>
         <Icon size={16} className="shrink-0" aria-hidden="true" />
         {!folded && <span className="flex-1 min-w-0 truncate text-left">{label}</span>}
       </button>
     ), label)
   }
-  const foot = (
+  const foot = guest ? (
     <>
-      {!guest && action('feedback', MessageSquarePlus, t('Send feedback'), () => useFeedbackModalStore.getState().open())}
       <AppearanceRow folded={folded} />
       <LanguageRow folded={folded} />
-      {!guest && action('settings', Settings, t('Settings'), () => useSettingsModalStore.getState().open())}
       <div className={cn('pt-1 border-t border-line/60', folded ? 'w-10' : 'w-full')}>
-        {guest ? row('sign-in', (
+        {row('sign-in', (
           <NavLink to="/login" aria-label={folded ? t('Sign in') : undefined}
             className={sidebarRow({ active: location.pathname === '/login', folded })}>
             <LogIn size={16} className="shrink-0" aria-hidden="true" />
             {!folded && <span className="flex-1 min-w-0 truncate">{t('Sign in')}</span>}
           </NavLink>
-        ), t('Sign in'))
-          : FEATURES.auth
-            ? <UserMenu inSidebar folded={folded} />
-            : action('quit', Power, t('Quit Proxyma'), () => useQuitStore.getState().ask(), true)}
+        ), t('Sign in'))}
       </div>
     </>
+  ) : (
+    <div className={cn('pt-1 border-t border-line/60', folded ? 'w-10' : 'w-full')}>
+      <SidebarAccount folded={folded} />
+    </div>
   )
 
   return (
@@ -247,7 +243,7 @@ function RecentChats({ activeId, onOpen, onHistory, onDeletedOpen }: {
   const pin = useMutation({
     mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) => chatApi.setPinned(id, pinned),
     onSuccess: refresh,
-    onError: (e: unknown) => useToastStore.getState().addToast(withReason(t('Failed to update pin'), e), 'danger'),
+    onError: (e: unknown) => useToastStore.getState().addToast(withReason(t('Could not update pin'), e), 'danger'),
   })
   const del = useMutation({
     mutationFn: chatApi.deleteConversation,
@@ -255,33 +251,23 @@ function RecentChats({ activeId, onOpen, onHistory, onDeletedOpen }: {
       void refresh()
       if (id === activeId) onDeletedOpen()
     },
-    onError: (e: unknown) => useToastStore.getState().addToast(withReason(t('Failed to delete conversation'), e), 'danger'),
+    onError: (e: unknown) => useToastStore.getState().addToast(withReason(t('Could not delete conversation'), e), 'danger'),
   })
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-0.5 animate-fade-in">
       <SidebarSection
         title={t('Recent chats')}
+        caption={t('Your latest conversations.')}
         action={<IconButton icon={History} label={t('Conversation history')} size="sm" onClick={onHistory} />}
       />
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col gap-0.5">
+      {/* The list's foot fades out where it runs under the rows below it (a short window cut a title in half on
+          Send feedback's edge); the padding lets the last row clear the fade once scrolled to. */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col gap-0.5 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%_-_1rem),transparent)]">
         {recent.length === 0 ? (
           <Caption className="px-2.5 py-1">{t('Your conversations appear here.')}</Caption>
         ) : recent.map(c => (
-          <div key={c.id} className="group relative shrink-0">
-            <Tooltip label={conversationTitle(c, t)} fullWidth>
-              <button type="button" onClick={() => onOpen(c.id)} aria-current={c.id === activeId ? 'page' : undefined}
-                className={cn(sidebarRow({ active: c.id === activeId }), 'h-8 touch:h-10 touch:pr-16 mouse:group-hover:pr-16 group-focus-within:pr-16')}>
-                {c.pinned && <Pin size={12} className="shrink-0 text-ink-caption fill-current" aria-label={t('Pinned')} />}
-                <span className="flex-1 min-w-0 truncate text-left">{conversationTitle(c, t)}</span>
-                {running.includes(c.id) && <StatusDot label={t('Working')} />}
-              </button>
-            </Tooltip>
-            <HoverActions className="absolute right-1 top-1/2 -translate-y-1/2">
-              <IconButton size="sm" icon={c.pinned ? PinOff : Pin} label={c.pinned ? t('Unpin') : t('Pin')}
-                onClick={() => pin.mutate({ id: c.id, pinned: !c.pinned })} busy={pin.isPending && pin.variables?.id === c.id} />
-              <IconButton size="sm" tone="danger" icon={Trash2} label={t('Delete')} onClick={() => setConfirming(c)} />
-            </HoverActions>
-          </div>
+          <RecentRow key={c.id} conversation={c} active={c.id === activeId} working={running.includes(c.id)} onOpen={onOpen}
+            pinBusy={pin.isPending && pin.variables?.id === c.id} onPin={() => pin.mutate({ id: c.id, pinned: !c.pinned })} onDelete={() => setConfirming(c)} />
         ))}
         <Presence show={canShowMore && recent.length > 0}>
           <Button variant="quiet" size="sm" onClick={showMore} disabled={list.isFetchingNextPage} className="mx-2.5 my-1 self-start">
@@ -294,7 +280,7 @@ function RecentChats({ activeId, onOpen, onHistory, onDeletedOpen }: {
           title={t('Delete conversation')}
           description={t('You are about to {verb}:', { verb: t('delete') })}
           subject={conversationTitle(confirming, t)}
-          consequences={[t('The conversation is deleted. This cannot be undone.')]}
+          consequences={[t('The conversation will be permanently deleted.')]}
           confirmLabel={t('Delete')}
           cancelLabel={t('Cancel')}
           pendingLabel={t('Deleting...')}
@@ -303,6 +289,44 @@ function RecentChats({ activeId, onOpen, onHistory, onDeletedOpen }: {
           onCancel={() => setConfirming(null)}
         />
       )}
+    </div>
+  )
+}
+
+/**
+ * One recent chat: a click opens it; Pin and Delete are its right-click menu, with the "..." twin on hover (the
+ * maintainer, 2026-12-04: "We should try to use it as much as possible to simplify the UI").
+ */
+function RecentRow({ conversation: c, active, working, onOpen, pinBusy, onPin, onDelete }: {
+  conversation: Conversation
+  active: boolean
+  working: boolean
+  onOpen: (id: string) => void
+  pinBusy: boolean
+  onPin: () => void
+  onDelete: () => void
+}) {
+  const { t } = useTranslation()
+  const title = conversationTitle(c, t)
+  const menu = useContextMenu({
+    label: t('Actions for {name}', { name: title }),
+    groups: [
+      [{ label: c.pinned ? t('Unpin') : t('Pin'), icon: c.pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />, onSelect: onPin, disabled: pinBusy && t('The previous action is still running.') }],
+      [{ label: t('Delete'), icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onSelect: onDelete }],
+    ],
+  })
+  return (
+    <div ref={menu.ref} className="group relative shrink-0">
+      <Tooltip label={title} fullWidth>
+        <button type="button" onClick={() => onOpen(c.id)} aria-current={active ? 'page' : undefined}
+          className={cn(sidebarRow({ active }), 'h-8 touch:h-10 touch:pr-9 mouse:group-hover:pr-9 group-focus-within:pr-9')}>
+          {c.pinned && <Pin size={12} className="shrink-0 text-ink-caption fill-current" aria-label={t('Pinned')} />}
+          <span className="flex-1 min-w-0 truncate text-left">{title}</span>
+          {working && <StatusDot label={t('Working')} />}
+        </button>
+      </Tooltip>
+      <HoverActions className="absolute right-1 top-1/2 -translate-y-1/2">{menu.more}</HoverActions>
+      {menu.menu}
     </div>
   )
 }

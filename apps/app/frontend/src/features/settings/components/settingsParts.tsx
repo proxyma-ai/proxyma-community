@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import {
-  Combobox, ConfirmDialog, Field, FormColumns, RadioGroup, Select,
-  type ComboboxLabels, type SecretInputLabels,
+  Combobox, ConfirmDialog, Field, FormColumns, RadioGroup, Select, cn,
+  type ComboboxLabels, type SecretInputLabels, FIELD_PAIR,
 } from '@/components/ui/kit'
 import { providersApi } from '../services/providersApi'
 import { useResolved } from '../pages/shared'
@@ -24,7 +24,7 @@ export function useSecretLabels(): SecretInputLabels {
 
 export function useModelComboboxLabels(): ComboboxLabels {
   const { t } = useTranslation()
-  return { loading: t('Loading models...'), failed: t('Failed to load models'), empty: t('No models found') }
+  return { loading: t('Loading models...'), failed: t('Could not load models'), empty: t('No models found') }
 }
 
 /**
@@ -33,9 +33,13 @@ export function useModelComboboxLabels(): ComboboxLabels {
  * in check-catalogs.mjs) and are translated here - unless `translated`, for labels the caller
  * built in the reader's language ("30 days"). `figures` when the choices are numbers (8k, 128k).
  */
-export function ChoiceField({ label, hint, value, onChange, options, translated, horizontal, figures, disabled }: {
-  label?: string
-  hint?: ReactNode
+export function ChoiceField({ label, hint, ariaLabel, value, onChange, options, translated, horizontal, figures, disabled }: (
+  // A field's name always comes with its one-line caption (the maintainer, 2026-12-09: "Some settings has subtitle,
+  // while some not"). With no name of its own - the only field of a section, whose heading and caption are its name
+  // and hint - the choices are still named for a screen reader, by `ariaLabel`.
+  | { label: string; hint: ReactNode; ariaLabel?: never }
+  | { label?: never; hint?: never; ariaLabel: string }
+) & {
   value: string
   onChange: (v: string) => void
   options: { key: string; label: string }[]
@@ -48,7 +52,7 @@ export function ChoiceField({ label, hint, value, onChange, options, translated,
   return (
     <Field label={label} hint={hint}>
       <RadioGroup
-        ariaLabel={label}
+        ariaLabel={label ?? ariaLabel}
         value={value}
         onChange={onChange}
         options={options.map(o => ({ value: o.key, label: translated ? o.label : t(o.label) }))}
@@ -112,10 +116,13 @@ export function RemoveConfirm({ name, title, verb, confirmLabel, pendingLabel, c
 // the model of the one before, or with none yet, is not a choice anybody made, so neither half is
 // written until the person has left both - useSettingGroup.
 export function ProviderModelRow({
-  role, providerLabel, modelLabel, modelPlaceholder, modelHint, pending,
+  role, providerLabel, providerHint, modelLabel, modelPlaceholder, modelHint, pending,
 }: {
   role: string
   providerLabel: string
+  // The provider field's caption, ALREADY TRANSLATED - every field has one (2026-12-09). While no provider is
+  // configured it gives way to where to add one.
+  providerHint: ReactNode
   modelLabel: string
   modelPlaceholder: string
   // The model field's hint, under its label (the field rule of 2026-10-29 - it was a caption under
@@ -123,7 +130,7 @@ export function ProviderModelRow({
   // vision-capable) and the guardrail. It
   // was looked up a second time here, so a Vietnamese hint was used as a key - right only by luck.
   // FormColumns keeps the two controls level whichever of them has words over it.
-  modelHint?: ReactNode
+  modelHint: ReactNode
 } & TabProps) {
   const { t } = useTranslation()
   const modelLabels = useModelComboboxLabels()
@@ -156,11 +163,11 @@ export function ProviderModelRow({
     <div className="space-y-3" {...group.bind}>
       {/* One column below sm: at that width the two controls would each be too narrow to show a
           model name, which is the longest string either of them ever holds. */}
-      <FormColumns className="items-start">
+      <FormColumns className={cn(FIELD_PAIR, 'items-start')}>
         <Field
           label={t(providerLabel)}
-          error={selectedMissing ? t('The provider this was set to no longer exists - choose another.') : undefined}
-          hint={instancesLoaded && eligible.length === 0 ? t('Add one on the AI Providers tab.') : undefined}
+          error={selectedMissing ? t('The selected provider no longer exists. Choose another provider.') : undefined}
+          hint={instancesLoaded && eligible.length === 0 ? t('Add a provider on the AI Providers tab.') : providerHint}
         >
           {id => <Select
             id={id}
@@ -189,7 +196,10 @@ export function ProviderModelRow({
               onChange={v => group.set({ prefix: role, field: 'model', value: v }, { saved: savedModel })}
               placeholder={modelPlaceholder}
               options={modelOptions}
-              status={modelStatus}
+              // With no provider nothing is asked, so the list never leaves 'idle' - and the kit draws
+              // its `empty` line only for a list that ANSWERED. It opened as an empty sliver under the
+              // field (the 2026-12-09 UX audit); answered-and-empty is what it is, so it says so.
+              status={asked ? modelStatus : 'success'}
               errorText={modelsError}
               onOpen={openModels}
               labels={comboboxLabels}

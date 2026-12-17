@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import {
   AuthLayout, Button, Caption, ExternalLink, FadeSwap, FormAlert, Input, OrDivider,
@@ -14,7 +14,7 @@ import { SandboxAccountPicker } from '../components/SandboxAccountPicker'
 import { usePasswordValidation } from '../hooks/usePasswordValidation'
 import { authApi, type ConsentRequirements } from '../services/authApi'
 import { usePageTitle } from '@/hooks/usePageTitle'
-import { useShake } from '@/components/ui/kit'
+import { OptionalLabel, useShake } from '@/components/ui/kit'
 import { useTranslation } from '@/i18n'
 
 // One structural template for every tenant: logo -> product name -> (OAuth buttons, if any
@@ -64,6 +64,19 @@ export function LoginPage() {
   const [passwordError, setPasswordError] = useState('')
   const emailShake = useShake()
   const passwordShake = useShake()
+  // THE EMAIL FIELD TAKES FOCUS ONCE THE FORM IS USABLE (the 2026-12-09 UX audit). `autoFocus` asked for
+  // it on mount, when the fieldset is still disabled waiting for /auth/providers - and a disabled field
+  // takes no focus, so it stayed on the page and a keyboard user tabbed through the whole sidebar to
+  // reach Email. Only while focus is nowhere else.
+  const emailId = useId()
+  useEffect(() => {
+    if (!providersLoaded || isRegister) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    document.getElementById(emailId)?.focus()
+    // Once, when the providers answer - not again when the mode is switched by hand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providersLoaded])
 
   // Consent, collected only when creating an account - signing in to an existing one accepted
   // these already, and re-asking on every sign-in would train people to tick without reading.
@@ -119,14 +132,14 @@ export function LoginPage() {
       : authErrorReason === 'linked'
         // A first sign-in with a provider whose email matches an account that has a password, or
         // that the provider does not vouch for - OAuthUserSyncService.linkable refuses to join them.
-        ? t('An account with this email address already exists. Sign in the way you signed in before.')
+        ? t('An account with this email address already exists. Sign in with the method you used before.')
       : authErrorReason === 'closed'
         // A first sign-in that would have created an account the server does not let people
         // create for themselves - SignUpPolicy on the server.
-        ? t('This server does not create an account for this sign-in. Ask an administrator to add you.')
+        ? t('This server does not create accounts on sign-in. Ask an administrator to add you.')
       : authErrorReason === 'maintenance'
-        ? t('The system is temporarily unavailable for maintenance. Please try again later.')
-        : authErrorReason === 'error' ? t('Sign-in failed. Please try again.') : ''
+        ? t('Unavailable during maintenance. Try again later.')
+        : authErrorReason === 'error' ? t('Sign-in failed. Try again.') : ''
   const shownError = error || authErrorMessage
 
   function toggleMode() {
@@ -160,6 +173,8 @@ export function LoginPage() {
 
     if (isRegister) {
       if (!allPass) {
+        // Said, not only shaken: the unmet rule stayed the gray it had before anything was typed.
+        setPasswordError(t('The password does not meet the rules below.'))
         passwordShake.trigger()
         return
       }
@@ -191,7 +206,7 @@ export function LoginPage() {
     } catch (err: unknown) {
       // The one reader of a refused sign-in (authErrorText): the server's sentence in the reader's
       // language, a proxy page's title, the status - then the form's own words.
-      setError(authErrorText(err, t, isRegister ? t('Registration failed.') : t('Invalid credentials.')))
+      setError(authErrorText(err, t, isRegister ? t('Registration failed.') : t('Incorrect email or password.')))
       setLoading(false)
     }
   }
@@ -206,6 +221,7 @@ export function LoginPage() {
     <AuthLayout
       logo={<Logo size={22} />}
       title={isRegister ? t('Create your account') : t('Sign in to your account')}
+      subtitle={isRegister ? t('An account of your own on this server.') : t('Your chats, sources and settings on this server.')}
       // The links under the form start at its left edge on a phone - nothing to tap mid-screen.
       footer={
         <>
@@ -213,7 +229,7 @@ export function LoginPage() {
             <p>
               {isRegister ? t('Already have an account?') : t("Don't have an account?")}{' '}
               <button type="button" onClick={toggleMode} disabled={loading} className={textLink()}>
-                {isRegister ? t('Sign in') : t('Create one')}
+                {isRegister ? t('Sign in') : t('Sign up')}
               </button>
             </p>
           </Presence>
@@ -268,8 +284,8 @@ export function LoginPage() {
         <fieldset disabled={!isRegister && !providersLoaded} className="flex flex-col gap-4 border-0 p-0 m-0 min-w-0">
           <Presence show={isRegister}>
             <Input
-              label={t('Display name')}
-              placeholder={t('Your name (optional)')}
+              label={<OptionalLabel word={t('optional')}>{t('Display name')}</OptionalLabel>}
+              placeholder={t('Your name')}
               value={displayName}
               onChange={e => setDisplayName(e.target.value)}
               autoFocus={isRegister}
@@ -277,8 +293,12 @@ export function LoginPage() {
           </Presence>
 
           <Input
+            id={emailId}
             label={t('Email')}
             type="email"
+            // Named for the browser and a password manager (WCAG 1.3.5): unnamed, they guessed.
+            name="email"
+            autoComplete="username"
             // NOT translated: an example address is a format, and "you@example.com" is the
             // shape every reader recognises. RFC 2606 reserves example.com for exactly this.
             placeholder="you@example.com"
@@ -291,9 +311,11 @@ export function LoginPage() {
 
           <PasswordInput labels={{ show: t('Show password'), hide: t('Hide password') }}
             label={t('Password')}
+            name="password"
+            autoComplete={isRegister ? 'new-password' : 'current-password'}
             placeholder={t('Enter password')}
             value={password}
-            onChange={e => setPassword(e.target.value)}
+            onChange={e => { setPassword(e.target.value); setPasswordError('') }}
             error={passwordError}
             shake={passwordShake.shaking}
           />
@@ -302,6 +324,8 @@ export function LoginPage() {
             <div className="flex flex-col gap-4">
               <PasswordInput labels={{ show: t('Show password'), hide: t('Hide password') }}
                 label={t('Re-enter password')}
+                name="confirm-password"
+                autoComplete="new-password"
                 placeholder={t('Re-enter password')}
                 value={confirm}
                 onChange={e => setConfirm(e.target.value)}

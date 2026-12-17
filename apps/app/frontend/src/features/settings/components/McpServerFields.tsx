@@ -4,7 +4,7 @@ import {
   Button, Caption, FadeSwap, Field, FormColumns, Input, ListEditor, Presence, SecretInput, Select, Textarea, Tooltip,
   iconButton,
 } from '@/components/ui/kit'
-import { EditableText } from '@/components/ui/EditableText'
+import { EditableText } from '@/components/ui/kit'
 import { SecretAutosave, quietly } from '@/components/ui/AutosaveFields'
 import { useSecretLabels } from './settingsParts'
 import { useTranslation } from '@/i18n'
@@ -192,18 +192,21 @@ function McpAccessBody({ state, update, onCommit, tokenField, editing, signedIn 
     </Presence>
 
     <Presence show={state.auth === 'OAUTH'}>
-      <div className="space-y-3">
-        <Caption>
-          {!editing
-            ? t('After saving, press Sign in on the connection.')
-            : signedIn
-              ? t('Signed in.')
-              : t('Not signed in yet. Use Sign in on the connection list.')}
-        </Caption>
-        {/* What the client fields are for, before them (the field rule of 2026-10-29). */}
-        <Caption>
-          {t('Most servers need no client. Redirect URL: {url}.', { url: window.location.origin + CALLBACK_PATH })}
-        </Caption>
+      {/* The form's rhythm between rows (space-y-4); its two notes read as one. */}
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <Caption>
+            {!editing
+              ? t('After saving, press Sign in on the connection.')
+              : signedIn
+                ? t('Signed in.')
+                : t('Not signed in yet. Use Sign in on the connection list.')}
+          </Caption>
+          {/* What the client fields are for, before them (the field rule of 2026-10-29). */}
+          <Caption>
+            {t('Most servers do not need client credentials. Redirect URL: {url}.', { url: window.location.origin + CALLBACK_PATH })}
+          </Caption>
+        </div>
         <FormColumns className="items-start">
           <Field label={t('Client ID')}>
             {id => onCommit ? (
@@ -367,8 +370,8 @@ function NewNamedValue({ namePlaceholder, taken, onSave, onClose }: {
   const leave = () => {
     const n = name.trim()
     if (!n && !value) { onClose(); return }
-    if (!n || !value) { setNote(t('Needs a name and a value.')); return }
-    if (taken.includes(n)) { setNote(t('That name is already saved.')); return }
+    if (!n || !value) { setNote(t('Enter a name and a value.')); return }
+    if (taken.includes(n)) { setNote(t('This name is already in use.')); return }
     if (saving.current) return
     saving.current = true
     Promise.resolve(onSave(n, value)).then(onClose, () => { saving.current = false })

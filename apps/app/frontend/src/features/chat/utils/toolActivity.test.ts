@@ -106,8 +106,8 @@ test('the tools a Constellations agent has of its own read as sentences, not bar
   assert.equal(toolActivity(call('messageProjectLead', {}, '', false), t), 'Asking a project lead')
   assert.equal(toolActivity(call('messageProjectLead', {}, JSON.stringify({ answered: false })), t), 'Asked a project lead - the answer follows')
   // A card's subject from an older server named the file alone: still said by what it holds.
-  assert.equal(toolActivity(call('readWorkspaceFile', { fileName: 'memory.md' }, '', false), t), 'Reading its memory')
-  assert.equal(toolActivity(call('writeWorkspaceFile', { fileName: 'next.md' }, '', false), t), 'Writing its next steps')
+  assert.equal(toolActivity(call('readWorkspaceFile', { fileName: 'memory.md' }, '', false), t), "Reading the agent's memory")
+  assert.equal(toolActivity(call('writeWorkspaceFile', { fileName: 'next.md' }, '', false), t), "Writing the agent's next steps")
   assert.equal(toolActivity(call('getTeamStatus', {}, '', false), t), 'Checking on its team')
   assert.equal(toolActivity(call('linkTeamAgents', {}, '', true), t), 'Linked agents')
   assert.equal(toolActivity(call('appendJournal', {}, '', false), t), 'Writing in its journal')
@@ -128,21 +128,21 @@ test('deploying an agent and telling it something name it', () => {
 test('controlling an agent says what was done to it', () => {
   assert.equal(toolActivity(call('controlAgent', { action: 'pause', agentId: 'a1' }), t), 'Paused an agent')
   assert.equal(toolActivity(call('controlAgent', { action: 'stop', agentId: 'a1' }, '{}', false), t), 'Stopping an agent')
-  assert.equal(toolActivity(call('controlAgent', { action: 'list' }), t), 'Checked its agents')
+  assert.equal(toolActivity(call('controlAgent', { action: 'list' }), t), 'Checked the deployed agents')
 })
 
 test('alarms and background work say what they did', () => {
   assert.equal(toolActivity(call('alarm', { action: 'set', inMinutes: 30, note: 'Check the build' }), t), 'Set an alarm - Check the build')
   assert.equal(toolActivity(call('alarm', { action: 'cancel', alarmId: 'x' }), t), 'Canceled an alarm')
   assert.equal(toolActivity(call('background', { action: 'run', tool: 'searchJiraIssues', arguments: '{}' }), t), 'Started background work - Search Jira issues')
-  assert.equal(toolActivity(call('background', { action: 'list' }, '{}', false), t), 'Checking its background work')
+  assert.equal(toolActivity(call('background', { action: 'list' }, '{}', false), t), 'Checking the background work')
 })
 
 test('a memory entry corrected or deleted by its id is not called remembered', () => {
   assert.equal(toolActivity(call('remember', { fact: 'Ships on Tuesdays' }), t), 'Remembered Ships on Tuesdays')
   assert.equal(toolActivity(call('remember', { id: 'e1', fact: 'Ships on Tuesdays' }), t), 'Updated memory - Ships on Tuesdays')
-  assert.equal(toolActivity(call('remember', { id: 'e1', forget: true }), t), 'Forgot a memory')
-  assert.equal(toolActivity(call('remember', { id: 'e1', forget: 'true' }), t), 'Forgot a memory')
+  assert.equal(toolActivity(call('remember', { id: 'e1', forget: true }), t), 'Deleted a memory')
+  assert.equal(toolActivity(call('remember', { id: 'e1', forget: 'true' }), t), 'Deleted a memory')
 })
 
 test('a stored steer of handed-off work says what it was told, or that it was stopped', () => {
@@ -197,19 +197,19 @@ test('the timeline and themes tools say what they read', () => {
 
 test('a saved agent\'s workspace file is told by what it holds, never by its name', () => {
   const row = (tool: string, path: string, done = true) => toolActivity(call(tool, { path, content: 'x' }, '{}', done), t)
-  assert.equal(row('readWorkspaceFile', 'memory/channel-rules.md'), 'Read its memory')
-  assert.equal(row('readWorkspaceFile', 'memory/channel-rules.md', false), 'Reading its memory')
-  assert.equal(row('writeWorkspaceFile', 'memory/viewers.md'), 'Saved to its memory')
+  assert.equal(row('readWorkspaceFile', 'memory/channel-rules.md'), "Read the agent's memory")
+  assert.equal(row('readWorkspaceFile', 'memory/channel-rules.md', false), "Reading the agent's memory")
+  assert.equal(row('writeWorkspaceFile', 'memory/viewers.md'), "Saved to the agent's memory")
   assert.equal(row('deleteWorkspaceFile', 'memory/old.md'), 'Removed a memory')
-  assert.equal(row('editWorkspaceFile', 'next.md'), 'Updated its next steps')
-  assert.equal(row('readWorkspaceFile', 'journal.md'), 'Read its journal')
-  assert.equal(row('readWorkspaceFile', 'journal/2026-10.md'), 'Read its journal')
+  assert.equal(row('editWorkspaceFile', 'next.md'), "Updated the agent's next steps")
+  assert.equal(row('readWorkspaceFile', 'journal.md'), "Read the agent's journal")
+  assert.equal(row('readWorkspaceFile', 'journal/2026-10.md'), "Read the agent's journal")
   assert.equal(row('readWorkspaceFile', 'shared/knowledge/team.md'), "Read the team's knowledge")
   assert.equal(row('editWorkspaceFile', 'shared/knowledge/voice.md', false), "Updating the channel's voice")
   assert.equal(row('readWorkspaceFile', 'shared/knowledge/decisions.md'), 'Read past decisions')
   assert.equal(row('writeWorkspaceFile', 'shared/dashboard/viewers.json'), 'Wrote a dashboard')
   assert.equal(row('readWorkspaceFile', 'sessions/2026-11-04-1.md'), 'Read a past session')
-  assert.equal(row('writeWorkspaceFile', 'scratchpad/draft.md'), 'Wrote in its notes')
+  assert.equal(row('writeWorkspaceFile', 'scratchpad/draft.md'), "Wrote in the agent's notes")
   assert.equal(row('deleteWorkspaceFile', 'scratchpad/draft.md'), 'Deleted a note')
   // Anything else is "a file" - still never its name.
   assert.equal(row('readWorkspaceFile', 'shared/for-the-person.md'), 'Read a file')
@@ -246,4 +246,16 @@ test('an id argument is a named id holding a number or a token; a key or a word 
   assert.equal(isIdArgument('issueKey', 'REL-1182'), false)
   assert.equal(isIdArgument('title', '524301'), false)
   assert.equal(isIdArgument('spaceId', 'ENG'), false)
+})
+
+test('an answered question says what the person answered', () => {
+  const answered = JSON.stringify({ success: true, answers: [
+    { question: 'Which day?', answer: 'Thursday' },
+    { question: 'Which reminders?', answer: ['Email', 'Calendar'] },
+  ] })
+  assert.equal(toolActivity(call('askUser', { questions: [] }, answered), t), 'Asked you - Thursday; Email, Calendar')
+  // Still being asked, and a result with nothing to show, keep the plain words.
+  assert.equal(toolActivity(call('askUser', { questions: [] }, '{}', false), t), 'Asking you')
+  assert.equal(toolActivity(call('askUser', { questions: [] }, JSON.stringify({ success: true, answers: [] })), t), 'Asked you')
+  assert.equal(toolActivity(call('askUser', { questions: [] }, 'not json'), t), 'Asked you')
 })

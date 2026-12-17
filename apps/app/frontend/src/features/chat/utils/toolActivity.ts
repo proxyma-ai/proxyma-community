@@ -195,7 +195,7 @@ export const PHRASES: Record<string, Phrase> = {
   callJiraApi:            ['Sending a Jira request',        'Sent a Jira request'],
   callConfluenceApi:      ['Sending a Confluence request',  'Sent a Confluence request'],
   callBitbucketApi:       ['Sending a Bitbucket request',   'Sent a Bitbucket request'],
-  controlAgent:           ['Checking its agents',           'Checked its agents'],
+  controlAgent:           ['Checking the deployed agents',           'Checked the deployed agents'],
   alarm:                  ['Setting an alarm',              'Set an alarm'],
   background:             ['Starting background work',      'Started background work'],
   messageAgent:           ['Messaging a teammate',          'Messaged a teammate'],
@@ -234,6 +234,24 @@ export const PHRASES: Record<string, Phrase> = {
   openKeyAccount:         ['Opening a key account',         'Opened a key account'],
   getKeyAccount:          ['Reading the key account',       'Read the key account'],
   listKeyAccountItems:    ['Listing the items of the key account', 'Listed the items of the key account'],
+  listSongFlags:          ['Listing the flags of the song', 'Listed the flags of the song'],
+  readSongSpot:           ['Reading a spot of the song',    'Read a spot of the song'],
+  proposeSongChanges:     ['Proposing changes to the song', 'Proposed changes to the song'],
+  proposeSongDetails:     ['Proposing new song details', 'Proposed new song details'],
+  proposeSongAction:      ['Proposing what to do with the song', 'Proposed what to do with the song'],
+  readTemplate:           ['Reading the template', 'Read the template'],
+  proposeTemplate:        ['Proposing a change of the template', 'Proposed a change of the template'],
+  readExportSettings:     ['Reading the export settings', 'Read the export settings'],
+  proposeExportSettings:  ['Proposing new export settings', 'Proposed new export settings'],
+  proposeSongEdit:        ['Proposing a change to the song', 'Proposed a change to the song'],
+  readToneCopy:           ['Reading the YouTube copy of the tones', 'Read the YouTube copy of the tones'],
+  proposeToneCopy:        ['Proposing YouTube copy',        'Proposed YouTube copy'],
+  readSongLyrics:         ['Reading the lyrics of the song', 'Read the lyrics of the song'],
+  proposeLyricFix:        ['Proposing lyrics for a line',   'Proposed lyrics for a line'],
+  readHowItWasMade:       ['Reading how the song was made', 'Read how the song was made'],
+  listSongs:              ['Listing your songs',            'Listed your songs'],
+  proposeBrandForSongs:   ['Proposing a template for songs',   'Proposed a template for songs'],
+  exportSongs:            ['Exporting songs',               'Started exporting songs'],
   updateKeyAccountFields: ['Updating the key account details', 'Updated the key account details'],
   proposeFact:            ['Proposing a fact',              'Proposed a fact'],
   proposeRating:          ['Proposing a rating',            'Proposed a rating'],
@@ -290,7 +308,7 @@ const SUMMARIES: Record<string, (result: Record<string, unknown>, t: Translate) 
   searchIndexedSources: (r, t) => {
     const rows = Array.isArray(r.results) ? r.results : null
     if (!rows) return undefined
-    if (rows.length === 0) return t('Searched your sources, nothing matched')
+    if (rows.length === 0) return t('Searched your sources, no results')
     // Distinct SOURCES, not chunks. Five hits in one document is one source, and "Searched 5
     // sources" there would be a straightforward lie about how broad the answer's basis is. A
     // document is its item within the source it was indexed from (sourceId): `ticket:1` in a
@@ -317,7 +335,7 @@ const SUMMARIES: Record<string, (result: Record<string, unknown>, t: Translate) 
     const rows = Array.isArray(r.results) ? r.results : null
     if (!rows) return undefined
     return rows.length === 0
-      ? t('Searched the web, nothing matched')
+      ? t('Searched the web, no results')
       : t('Searched the web, {count} result|Searched the web, {count} results', { count: rows.length })
   },
 }
@@ -456,28 +474,28 @@ export function workspaceFileKind(path: string): WorkspaceFileKind {
 // One whole phrase per file and tense, so each is translated as a sentence.
 function workspaceLine(kind: Exclude<WorkspaceFileKind, 'file'>, verb: WorkspaceVerb, done: boolean, t: Translate): string {
   switch (`${kind}/${verb}`) {
-    case 'memory/read': return done ? t('Read its memory') : t('Reading its memory')
-    case 'memory/write': return done ? t('Saved to its memory') : t('Saving to its memory')
-    case 'memory/edit': return done ? t('Updated its memory') : t('Updating its memory')
+    case 'memory/read': return done ? t("Read the agent's memory") : t("Reading the agent's memory")
+    case 'memory/write': return done ? t("Saved to the agent's memory") : t("Saving to the agent's memory")
+    case 'memory/edit': return done ? t("Updated the agent's memory") : t("Updating the agent's memory")
     case 'memory/delete': return done ? t('Removed a memory') : t('Removing a memory')
-    case 'next/read': return done ? t('Read its next steps') : t('Reading its next steps')
-    case 'next/write': return done ? t('Wrote its next steps') : t('Writing its next steps')
-    case 'next/edit': return done ? t('Updated its next steps') : t('Updating its next steps')
-    case 'next/delete': return done ? t('Cleared its next steps') : t('Clearing its next steps')
-    case 'journal/read': return done ? t('Read its journal') : t('Reading its journal')
-    case 'journal/write': return done ? t('Wrote its journal') : t('Writing its journal')
-    case 'journal/edit': return done ? t('Edited its journal') : t('Editing its journal')
-    case 'journal/delete': return done ? t('Deleted part of its journal') : t('Deleting part of its journal')
+    case 'next/read': return done ? t("Read the agent's next steps") : t("Reading the agent's next steps")
+    case 'next/write': return done ? t("Wrote the agent's next steps") : t("Writing the agent's next steps")
+    case 'next/edit': return done ? t("Updated the agent's next steps") : t("Updating the agent's next steps")
+    case 'next/delete': return done ? t("Cleared the agent's next steps") : t("Clearing the agent's next steps")
+    case 'journal/read': return done ? t("Read the agent's journal") : t("Reading the agent's journal")
+    case 'journal/write': return done ? t("Wrote the agent's journal") : t("Writing the agent's journal")
+    case 'journal/edit': return done ? t("Edited the agent's journal") : t("Editing the agent's journal")
+    case 'journal/delete': return done ? t("Deleted part of the agent's journal") : t("Deleting part of the agent's journal")
     case 'team/read': return done ? t("Read the team's knowledge") : t("Reading the team's knowledge")
     case 'team/write': return done ? t("Wrote the team's knowledge") : t("Writing the team's knowledge")
     case 'team/edit': return done ? t("Updated the team's knowledge") : t("Updating the team's knowledge")
     case 'team/delete': return done ? t("Cleared the team's knowledge") : t("Clearing the team's knowledge")
     case 'voice/read': return done ? t("Read the channel's voice") : t("Reading the channel's voice")
-    case 'voice/write': return done ? t("Wrote down the channel's voice") : t("Writing down the channel's voice")
+    case 'voice/write': return done ? t("Saved the channel's voice") : t("Saving the channel's voice")
     case 'voice/edit': return done ? t("Updated the channel's voice") : t("Updating the channel's voice")
     case 'voice/delete': return done ? t("Cleared the channel's voice") : t("Clearing the channel's voice")
     case 'decisions/read': return done ? t('Read past decisions') : t('Reading past decisions')
-    case 'decisions/write': return done ? t('Wrote down past decisions') : t('Writing down past decisions')
+    case 'decisions/write': return done ? t('Recorded past decisions') : t('Recording past decisions')
     case 'decisions/edit': return done ? t('Updated past decisions') : t('Updating past decisions')
     case 'decisions/delete': return done ? t('Cleared past decisions') : t('Clearing past decisions')
     case 'dashboard/read': return done ? t('Read a dashboard') : t('Reading a dashboard')
@@ -485,12 +503,12 @@ function workspaceLine(kind: Exclude<WorkspaceFileKind, 'file'>, verb: Workspace
     case 'dashboard/edit': return done ? t('Updated a dashboard') : t('Updating a dashboard')
     case 'dashboard/delete': return done ? t('Deleted a dashboard') : t('Deleting a dashboard')
     case 'session/read': return done ? t('Read a past session') : t('Reading a past session')
-    case 'session/write': return done ? t('Wrote down a session') : t('Writing down a session')
+    case 'session/write': return done ? t('Recorded a session') : t('Recording a session')
     case 'session/edit': return done ? t('Updated a past session') : t('Updating a past session')
     case 'session/delete': return done ? t('Deleted a past session') : t('Deleting a past session')
-    case 'notes/read': return done ? t('Read its notes') : t('Reading its notes')
-    case 'notes/write': return done ? t('Wrote in its notes') : t('Writing in its notes')
-    case 'notes/edit': return done ? t('Edited its notes') : t('Editing its notes')
+    case 'notes/read': return done ? t("Read the agent's notes") : t("Reading the agent's notes")
+    case 'notes/write': return done ? t("Wrote in the agent's notes") : t("Writing in the agent's notes")
+    case 'notes/edit': return done ? t("Edited the agent's notes") : t("Editing the agent's notes")
     default: return done ? t('Deleted a note') : t('Deleting a note')
   }
 }
@@ -516,6 +534,21 @@ export function toolActivity(tc: ToolCallInfo, t: Translate): string {
     const p = tc.done ? t(phrase[1]) : t(phrase[0])
     const detail = detailFrom(tc.toolName === 'deployAgent' ? { title: args.title } : { message: args.message })
     return detail ? `${p} - ${detail}` : p
+  }
+  // A question the person answered says WHAT they answered ("Asked you - Thursday; Email, Calendar"):
+  // the row read "Asked you" alone, and the answer that steered the rest of the turn was nowhere in
+  // the thread without opening the row (the 2026-12-09 UX audit). One answer per question, a list
+  // joined by commas; a result with no answers keeps the plain words.
+  if (tc.toolName === 'askUser' && tc.done) {
+    const answers = parse(tc.result).answers
+    if (Array.isArray(answers)) {
+      const said = answers
+        .map(a => (a && typeof a === 'object' ? (a as Record<string, unknown>).answer : undefined))
+        .map(v => (Array.isArray(v) ? v.filter(x => typeof x === 'string').join(', ') : typeof v === 'string' ? v : ''))
+        .filter(v => v.trim())
+        .join('; ')
+      if (said) return `${t('Asked you')} - ${truncate(said)}`
+    }
   }
   // A teammate messaged by name: "Messaging Reply Writer".
   if (tc.toolName === 'messageAgent') {
@@ -544,12 +577,12 @@ export function toolActivity(tc: ToolCallInfo, t: Translate): string {
     if (action === 'resume') return tc.done ? t('Resumed an agent') : t('Resuming an agent')
     if (action === 'stop') return tc.done ? t('Stopped an agent') : t('Stopping an agent')
     if (action === 'dismiss') return tc.done ? t('Dismissed an agent') : t('Dismissing an agent')
-    return tc.done ? t('Checked its agents') : t('Checking its agents')
+    return tc.done ? t('Checked the deployed agents') : t('Checking the deployed agents')
   }
   // An alarm set names its note; listing and canceling say so.
   if (tc.toolName === 'alarm') {
     const action = typeof args.action === 'string' ? args.action : 'set'
-    if (action === 'list') return tc.done ? t('Checked its alarms') : t('Checking its alarms')
+    if (action === 'list') return tc.done ? t('Checked the alarms') : t('Checking the alarms')
     if (action === 'cancel') return tc.done ? t('Canceled an alarm') : t('Canceling an alarm')
     const detail = detailFrom({ note: args.note })
     const p = tc.done ? t('Set an alarm') : t('Setting an alarm')
@@ -558,14 +591,14 @@ export function toolActivity(tc: ToolCallInfo, t: Translate): string {
   // Work left running in the background names the tool it runs.
   if (tc.toolName === 'background') {
     const action = typeof args.action === 'string' ? args.action : 'run'
-    if (action === 'list') return tc.done ? t('Checked its background work') : t('Checking its background work')
+    if (action === 'list') return tc.done ? t('Checked the background work') : t('Checking the background work')
     if (action === 'cancel') return tc.done ? t('Canceled background work') : t('Canceling background work')
     const p = tc.done ? t('Started background work') : t('Starting background work')
     return typeof args.tool === 'string' && args.tool ? `${p} - ${toolDisplayName(args.tool, t)}` : p
   }
   // A memory entry corrected or deleted by its id says so: "Remembered" would claim a new one.
   if (tc.toolName === 'remember' && typeof args.id === 'string' && args.id.trim()) {
-    if (isTrue(args.forget)) return tc.done ? t('Forgot a memory') : t('Forgetting a memory')
+    if (isTrue(args.forget)) return tc.done ? t('Deleted a memory') : t('Deleting a memory')
     const detail = detailFrom({ fact: args.fact })
     const p = tc.done ? t('Updated memory') : t('Updating memory')
     return detail ? `${p} - ${detail}` : p

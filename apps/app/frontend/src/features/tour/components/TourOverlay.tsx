@@ -14,7 +14,9 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import type { AuthUser } from '@/store/authStore'
 import { FEATURES } from '@/config/features'
 import { useOnboardingTour } from '../hooks/useOnboardingTour'
-import { getTourSteps, type TourStep } from '../data/tourSteps'
+import { useModelGap } from '@/features/chat/hooks/useModelGap'
+import type { ModelGap } from '@/features/chat/utils/modelGap'
+import { getTourSteps, shownForModelGap, type TourStep } from '../data/tourSteps'
 import { ModalShell } from '@/components/ui/ModalShell'
 import { useTranslation } from '@/i18n'
 
@@ -57,20 +59,38 @@ function clampRectToViewport(r: DOMRect): DOMRect {
   return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
 }
 
+/**
+ * The first match that is DRAWN: a page may hold one copy per layout and hide the other (the new chat's links sit above
+ * the composer on a phone and under it from `sm` up), and a hidden copy has no box to point at.
+ */
+// SHOWN MEANS SEEN (the add-ons review, 2026-12-10): a folded chat dock is drawn invisible but keeps its box, and a stop
+// pointed at it highlighted an empty slab of the page. An element with no box, or one drawn invisible or fully faded, is
+// passed over for the next match, or the stop's other target.
+function firstShown(selector: string): Element | null {
+  return Array.from(document.querySelectorAll(selector)).find(el => {
+    if (el.getClientRects().length === 0) return false
+    const style = getComputedStyle(el)
+    return style.visibility !== 'hidden' && style.opacity !== '0'
+  }) ?? null
+}
+
 /** What a stop points at: its tour id, a selector for a kit part with none, or nothing (centred). */
 function findTarget(step: TourStep): Element | null {
   if (step.targetId) {
-    return document.querySelector(`[data-tour-id="${step.targetId}"]`)
-      ?? (step.orTargetId ? document.querySelector(`[data-tour-id="${step.orTargetId}"]`) : null)
+    return firstShown(`[data-tour-id="${step.targetId}"]`)
+      ?? (step.orTargetId ? firstShown(`[data-tour-id="${step.orTargetId}"]`) : null)
   }
-  if (step.targetSelector) return document.querySelector(step.targetSelector)
+  if (step.targetSelector) return firstShown(step.targetSelector)
   return null
 }
 
 const hasTarget = (step: TourStep) => !!(step.targetId || step.targetSelector)
 
-function shouldSkipStep(step: TourStep, user: AuthUser | null | undefined, keyAccounts: boolean | undefined): boolean {
+function shouldSkipStep(step: TourStep, user: AuthUser | null | undefined, keyAccounts: boolean | undefined, gap: ModelGap): boolean {
   if (step.requiresFeature && !FEATURES[step.requiresFeature]) return true
+  // Where to connect a model, only while the new chat says one is missing - and which gap it is. Still loading counts as
+  // no gap (useModelGap): by the last stop both answers have long arrived.
+  if (!shownForModelGap(step, gap)) return true
   // A stop about a licensed page is shown only where the page is: Enterprise Server, signed in, with
   // a license that says so. Still loading counts as no - by the fourth stop the status has long
   // arrived, and a stop that cannot be shown must never be waited for.
@@ -194,7 +214,7 @@ export function TourOverlay() {
   const tourName = useTourStore(s => s.tour)
   const product = tourName === PRODUCT_TOUR
   const walkthroughs = useEditionWalkthroughs().tours
-  const steps = useMemo(() => (product ? getTourSteps() : walkthroughs.find(w => w.name === tourName)?.steps ?? []),
+  const steps = useMemo(() => (product ? getTourSteps(FEATURES.auth) : walkthroughs.find(w => w.name === tourName)?.steps ?? []),
     [product, walkthroughs, tourName])
   const step: TourStep | undefined = steps[stepIndex]
 
@@ -205,8 +225,9 @@ export function TourOverlay() {
   // whether that happens isn't knowable until the page is on screen - but the position never jumps
   // backwards, which was the visible part of the problem.
   const keyAccountsAllowed = useKeyAccountsAllowed()
-  const visibleSteps = useMemo(() => steps.filter(s => !shouldSkipStep(s, user, keyAccountsAllowed)),
-    [steps, user, keyAccountsAllowed])
+  const modelGap = useModelGap()
+  const visibleSteps = useMemo(() => steps.filter(s => !shouldSkipStep(s, user, keyAccountsAllowed, modelGap)),
+    [steps, user, keyAccountsAllowed, modelGap])
   const visibleIndex = step ? visibleSteps.indexOf(step) : -1
   // The welcome is not a stop: "1 of 4" counts the stops after it.
   // Nor is a step passed over because what it would add is there already (`onlyIfAbsent`) - remembered for the run, so
@@ -217,7 +238,9 @@ export function TourOverlay() {
       passedOver.current.add(s.id)
     }
   }
-  const stops = visibleSteps.filter(s => s.kind !== 'welcome' && !passedOver.current.has(s.id))
+  // Begun part way - a song page's own help button - it counts from there: "1 of 5", not "4 of 8" with three never shown.
+  const firstStep = useTourStore(s => s.firstStep)
+  const stops = visibleSteps.filter(s => s.kind !== 'welcome' && !passedOver.current.has(s.id) && steps.indexOf(s) >= firstStep)
   const stopIndex = step ? stops.indexOf(step) : -1
 
   // The sandbox is where the demo key account is seeded (SandboxScenarioSeeder); only there does
@@ -267,7 +290,7 @@ export function TourOverlay() {
     // the user went through, so it is recorded as complete like one ended with Done.
     if (stepIndex >= steps.length) { completeRef.current(); finish(); return }
     const current = steps[stepIndex]
-    if (shouldSkipStep(current, user, keyAccountsAllowed)) { next(); return }
+    if (shouldSkipStep(current, user, keyAccountsAllowed, modelGap)) { next(); return }
     const cap = current.waitMs ?? ELEMENT_WAIT_CAP_MS
 
     // ONCE per step, not once per run of this effect. The reset is still immediate on a genuine
@@ -333,6 +356,9 @@ export function TourOverlay() {
           next()
           return
         }
+        // Said first to whatever the target sits in, so a box that pans rather than scrolls - the Constellations canvas -
+        // can bring it into sight; scrolling the page cannot.
+        el.dispatchEvent(new CustomEvent('tour-reveal', { bubbles: true }))
         el.scrollIntoView({ block: 'center', behavior: 'smooth' })
         // Let the smooth scroll settle before measuring final position.
         window.setTimeout(() => {
@@ -347,7 +373,10 @@ export function TourOverlay() {
       // whose target never arrives, and a clock it can restart is a clock that never strikes.
       if (performance.now() > stepDeadline.current) {
         // No target, no step. The sentence is about THIS control, and shown with nothing to point
-        // at it would describe a button the reader cannot see - so the tour moves on instead.
+        // at it would describe a button the reader cannot see - so the tour moves on instead. Out of
+        // the count too, so the stops after it say "3 of 3" rather than "4 of 4" after "2 of 4" (on a
+        // phone, Settings opens on its tab with no list of tabs to point at).
+        passedOver.current.add(current.id)
         next()
         return
       }
@@ -356,7 +385,7 @@ export function TourOverlay() {
     rafId = requestAnimationFrame(tick)
     return () => { cancelled = true; cancelAnimationFrame(rafId) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, stepIndex, user, keyAccountsAllowed, location.pathname, location.search, steps])
+  }, [active, stepIndex, user, keyAccountsAllowed, modelGap, location.pathname, location.search, steps])
 
   // Keep the highlight/popover glued to the target if the user scrolls or resizes mid-step.
   useEffect(() => {
@@ -412,6 +441,22 @@ export function TourOverlay() {
     const height = el?.offsetHeight ?? DEFAULT_POPOVER_SIZE.height
     setPos(computePlacement(rect, width, height))
   }, [active, settled, rect, stepIndex])
+
+  // THE WAY ON HAS THE FOCUS when a stop's card is placed (round 1 of the 2026-12-09 UX audit, finding 38): the layer's
+  // panel is `display: contents`, so the dialog's own autofocus finds nothing to focus and Enter did nothing until Tab
+  // had been pressed twice. Once per stop, so a re-measure while the reader tabs to Skip does not pull them back. Not on
+  // a step the reader does - the highlighted control is theirs. Only after the placement was cleared for the new stop:
+  // the first render of a stop still carries the last one's, on a card about to be taken down.
+  const focusedForStep = useRef<number | null>(null)
+  const placementCleared = useRef(true)
+  useEffect(() => {
+    if (!active) { focusedForStep.current = null; placementCleared.current = true; return }
+    if (!pos) { placementCleared.current = true; return }
+    if (!placementCleared.current || step?.waitFor || focusedForStep.current === stepIndex) return
+    placementCleared.current = false
+    focusedForStep.current = stepIndex
+    popoverRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
+  }, [active, pos, step, stepIndex])
 
   if (!active || !step) return null
 
@@ -474,8 +519,8 @@ export function TourOverlay() {
             {t('{current} of {total}', { current: Math.max(stopIndex, 0) + 1, total: stops.length })}
           </p>
         )}
-        <h2 className={welcome ? TEXT.title : TEXT.section}>{label}</h2>
-        <p className={cn(TEXT.body, 'mt-2')}>{t(step.text)}</p>
+        <h2 className={welcome ? TEXT.heading : TEXT.title}>{label}</h2>
+        <p className={cn(TEXT.body, 'mt-1')}>{t(step.text)}</p>
         {step.points && step.points.length > 0 && (
           <ul className="mt-3 space-y-2">
             {step.points.map(point => (
@@ -499,7 +544,7 @@ export function TourOverlay() {
               <Button variant="secondary" onClick={() => handleAction(demoAccountId ? `/key-accounts/${demoAccountId}` : step.sandboxAction!.route)}>{t(step.sandboxAction.label)}</Button>
             )}
             <Button onClick={handleNext} data-autofocus>
-              {welcome ? t('Show me around') : isLast ? t('Done') : t('Next')}
+              {welcome ? t('Start tour') : isLast ? t('Done') : t('Next')}
             </Button>
           </div>
         )}
