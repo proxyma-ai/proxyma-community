@@ -8,11 +8,11 @@ kind: NetworkPolicy
 metadata:
   name: proxyma-community
   labels:
-    helm.sh/chart: proxyma-community-0.45.1
+    helm.sh/chart: proxyma-community-0.45.2
     app.kubernetes.io/name: proxyma-community
     app.kubernetes.io/instance: proxyma
     app.kubernetes.io/component: app
-    app.kubernetes.io/version: "0.45.1"
+    app.kubernetes.io/version: "0.45.2"
     app.kubernetes.io/part-of: proxyma
     app.kubernetes.io/managed-by: Helm
 spec:
@@ -60,11 +60,11 @@ kind: ServiceAccount
 metadata:
   name: proxyma-community
   labels:
-    helm.sh/chart: proxyma-community-0.45.1
+    helm.sh/chart: proxyma-community-0.45.2
     app.kubernetes.io/name: proxyma-community
     app.kubernetes.io/instance: proxyma
     app.kubernetes.io/component: app
-    app.kubernetes.io/version: "0.45.1"
+    app.kubernetes.io/version: "0.45.2"
     app.kubernetes.io/part-of: proxyma
     app.kubernetes.io/managed-by: Helm
 automountServiceAccountToken: false
@@ -75,11 +75,11 @@ kind: Secret
 metadata:
   name: proxyma-community-secrets
   labels:
-    helm.sh/chart: proxyma-community-0.45.1
+    helm.sh/chart: proxyma-community-0.45.2
     app.kubernetes.io/name: proxyma-community
     app.kubernetes.io/instance: proxyma
     app.kubernetes.io/component: app
-    app.kubernetes.io/version: "0.45.1"
+    app.kubernetes.io/version: "0.45.2"
     app.kubernetes.io/part-of: proxyma
     app.kubernetes.io/managed-by: Helm
 type: Opaque
@@ -92,11 +92,11 @@ kind: ConfigMap
 metadata:
   name: proxyma-community
   labels:
-    helm.sh/chart: proxyma-community-0.45.1
+    helm.sh/chart: proxyma-community-0.45.2
     app.kubernetes.io/name: proxyma-community
     app.kubernetes.io/instance: proxyma
     app.kubernetes.io/component: app
-    app.kubernetes.io/version: "0.45.1"
+    app.kubernetes.io/version: "0.45.2"
     app.kubernetes.io/part-of: proxyma
     app.kubernetes.io/managed-by: Helm
 data:
@@ -117,11 +117,11 @@ kind: Service
 metadata:
   name: proxyma-community
   labels:
-    helm.sh/chart: proxyma-community-0.45.1
+    helm.sh/chart: proxyma-community-0.45.2
     app.kubernetes.io/name: proxyma-community
     app.kubernetes.io/instance: proxyma
     app.kubernetes.io/component: app
-    app.kubernetes.io/version: "0.45.1"
+    app.kubernetes.io/version: "0.45.2"
     app.kubernetes.io/part-of: proxyma
     app.kubernetes.io/managed-by: Helm
 spec:
@@ -143,11 +143,11 @@ kind: Service
 metadata:
   name: proxyma-community-headless
   labels:
-    helm.sh/chart: proxyma-community-0.45.1
+    helm.sh/chart: proxyma-community-0.45.2
     app.kubernetes.io/name: proxyma-community
     app.kubernetes.io/instance: proxyma
     app.kubernetes.io/component: app
-    app.kubernetes.io/version: "0.45.1"
+    app.kubernetes.io/version: "0.45.2"
     app.kubernetes.io/part-of: proxyma
     app.kubernetes.io/managed-by: Helm
 spec:
@@ -168,11 +168,11 @@ kind: StatefulSet
 metadata:
   name: proxyma-community
   labels:
-    helm.sh/chart: proxyma-community-0.45.1
+    helm.sh/chart: proxyma-community-0.45.2
     app.kubernetes.io/name: proxyma-community
     app.kubernetes.io/instance: proxyma
     app.kubernetes.io/component: app
-    app.kubernetes.io/version: "0.45.1"
+    app.kubernetes.io/version: "0.45.2"
     app.kubernetes.io/part-of: proxyma
     app.kubernetes.io/managed-by: Helm
 spec:
@@ -198,7 +198,7 @@ spec:
         app.kubernetes.io/instance: proxyma
         app.kubernetes.io/component: app
       annotations:
-        checksum/config: 49c754039d7f13e93ebc4818c51ebacd7a176ae0b314077edd566115bdf68e70
+        checksum/config: a1fdd911eae048a7142902d98dd2b23f400f90cb8f4080973aa6c7dd58c176dc
     spec:
       serviceAccountName: proxyma-community
       # The application never talks to the Kubernetes API.
@@ -215,7 +215,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: proxyma
-          image: ghcr.io/proxyma-ai/proxyma-homeserver:0.45.1
+          image: ghcr.io/proxyma-ai/proxyma-homeserver:0.45.2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

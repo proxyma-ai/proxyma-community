@@ -173,6 +173,17 @@ public class EventStreamController {
         emit(body, EventSinkService.Scope.GLOBAL);
     }
 
+    // Something for open pages to read again (LiveUpdateEvent) - a module's ids and codes, to everyone on the editions
+    // with one person, else to the users it names alone.
+    @Async @EventListener
+    public void on(ai.proxyma.core.common.live.LiveUpdateEvent e) {
+        if (e.type() == null || e.type().isBlank()) return;
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("type", e.type());
+        e.fields().forEach((k, v) -> { if (!"type".equals(k)) body.put(k, v); });
+        emit(body, e.everyone() ? EventSinkService.Scope.GLOBAL : EventSinkService.Scope.audience(e.audience()));
+    }
+
     private static Map<String, Object> typed(String type, Object connectorId) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", type);

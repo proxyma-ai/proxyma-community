@@ -65,8 +65,17 @@ public class OpenRouterSignInController {
                     response.getHeaders().setContentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8));
                     response.getHeaders().setCacheControl("no-store");
                     byte[] bytes = page(outcome).getBytes(StandardCharsets.UTF_8);
-                    return response.writeWith(Mono.just(response.bufferFactory().wrap(bytes)));
+                    // Back from the person's own browser: Desktop's window comes forward (BrowserSignInEndedEvent).
+                    return response.writeWith(Mono.just(response.bufferFactory().wrap(bytes)))
+                            .doOnSuccess(v -> { if (events != null) events.publishEvent(new ai.proxyma.core.common.window.BrowserSignInEndedEvent()); });
                 });
+    }
+
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
     }
 
     /** The page the person's browser ends on: fixed sentences only, nothing from the request. */

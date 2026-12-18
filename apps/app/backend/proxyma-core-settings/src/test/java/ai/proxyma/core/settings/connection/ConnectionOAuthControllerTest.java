@@ -62,6 +62,26 @@ class ConnectionOAuthControllerTest {
     }
 
     @Test
+    @DisplayName("a sign-in back from the system browser is announced, so Desktop's window comes forward; one in the app's own browser is not")
+    void browserSignInBringsTheWindowForward() {
+        List<Object> published = new java.util.ArrayList<>();
+        when(oauth.complete(any())).thenReturn(OAuth2ConnectionService.Outcome.CONNECTED);
+
+        when(oauth.unboundService("s1")).thenReturn(Optional.of("YouTube"));
+        ConnectionOAuthController own = controller(false);
+        own.setEvents(published::add);
+        own.callback("s1", "c1", null, callback(null)).block();
+        assertThat(published).hasSize(1).first().isInstanceOf(ai.proxyma.core.common.window.BrowserSignInEndedEvent.class);
+
+        published.clear();
+        when(oauth.unboundService("s1")).thenReturn(Optional.empty());
+        ConnectionOAuthController bound = controller(false);
+        bound.setEvents(published::add);
+        bound.callback("s1", "c1", null, callback("binding")).block();
+        assertThat(published).isEmpty();
+    }
+
+    @Test
     @DisplayName("a failure in the system browser is said in plain words, with no script and nothing from the request")
     void browserFailureIsPlain() {
         when(oauth.unboundService("s1")).thenReturn(Optional.empty());

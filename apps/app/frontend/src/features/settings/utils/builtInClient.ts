@@ -14,9 +14,15 @@ export function usesBuiltInClient(method: { builtInClient?: boolean } | undefine
   return !!method?.builtInClient && !ownClient
 }
 
-/** The form's fields without the client's own while the built-in client is used. */
-export function fieldsForSignIn<T extends { key: string }>(fields: readonly T[], builtIn: boolean): T[] {
-  return builtIn ? fields.filter(f => !CLIENT_FIELD_KEYS.includes(f.key)) : [...fields]
+/**
+ * The form's fields without the client's own while the built-in client is used. Where a built-in client is OFFERED at all
+ * the service's address is the vendor's and fixed, so the advanced fields - its API URL - are left out too, whichever
+ * client signs in (2026-12-18, the maintainer: the API URL "should not be shown here as the API URL should not be
+ * changed by the user").
+ */
+export function fieldsForSignIn<T extends { key: string; advanced?: boolean }>(fields: readonly T[], builtIn: boolean,
+  builtInOffered: boolean = builtIn): T[] {
+  return fields.filter(f => !(builtIn && CLIENT_FIELD_KEYS.includes(f.key)) && !(builtInOffered && f.advanced))
 }
 
 /** Whether a saved connection signs in with a client of its own: a Client ID is stored on it. */

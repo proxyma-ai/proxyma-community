@@ -139,8 +139,25 @@ public class ConnectionOAuthController {
                 .flatMap(outcome -> {
                     // Cleared on every path: the flow it bound is spent either way.
                     clearFlowCookie(exchange);
-                    return ownPage ? writePage(exchange, outcome, service) : redirect(exchange, spaUrl(outcome));
+                    if (!ownPage) return redirect(exchange, spaUrl(outcome));
+                    // Back from the person's own browser: Desktop's window comes forward (BrowserSignInEndedEvent).
+                    return writePage(exchange, outcome, service).doOnSuccess(v -> browserSignInEnded());
                 });
+    }
+
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
+    private void browserSignInEnded() {
+        try {
+            if (events != null) events.publishEvent(new ai.proxyma.core.common.window.BrowserSignInEndedEvent());
+        } catch (RuntimeException e) {
+            log.warn("[OAuth] Could not announce the end of a browser sign-in: {}", e.getMessage());
+        }
     }
 
     /**

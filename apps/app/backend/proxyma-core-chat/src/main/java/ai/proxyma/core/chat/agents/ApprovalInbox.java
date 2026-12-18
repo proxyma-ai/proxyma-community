@@ -595,6 +595,7 @@ public class ApprovalInbox {
     private String notMadeNow(ToolApprovalRequest r, String why) {
         if (why != null && requests.decide(r.getId(), ToolApprovalRequest.WITHDRAWN, Instant.now(), null, why) == 1) {
             log.info("[Approvals] requestId={} WITHDRAWN: {} conversationId={}", r.getId(), why, r.getConversationId());
+            withdrawnAnnounced(r, why);
             recordDecided(r, "withdrawn");
         }
         return notMadeAnswer(r, why == null ? "It was decided meanwhile." : why);
@@ -610,6 +611,7 @@ public class ApprovalInbox {
             requests.save(row);
         });
         log.info("[Approvals] requestId={} approved automatically but WITHDRAWN: {}", r.getId(), why);
+        withdrawnAnnounced(r, why);
         recordDecided(r, "withdrawn");
         return notMadeAnswer(r, why);
     }
@@ -753,6 +755,7 @@ public class ApprovalInbox {
         }
         leases.remove(r.getId());
         log.info("[Approvals] requestId={} WITHDRAWN conversationId={}", r.getId(), r.getConversationId());
+        withdrawnAnnounced(r, why);
         retired(r, "withdrawn", r.getConversationId().equals(conversationId) ? null
                 : "Your " + r.getToolName() + " (request " + r.getId() + ") was WITHDRAWN by a teammate"
                 + (why == null ? "" : ": " + why) + ". It will not be made. Nothing was changed.");
@@ -1714,6 +1717,7 @@ public class ApprovalInbox {
                 r.setRanAt(now);
                 requests.save(r);
                 log.info("[Approvals] held requestId={} WITHDRAWN at its retry: {}", r.getId(), why);
+                withdrawnAnnounced(r, why);
                 settle(r, "withdrawn", "The approved " + r.getToolName() + " (request " + r.getId()
                         + "), held for a limit, was not made: " + why + " Nothing was changed.", false);
                 return Optional.empty();
@@ -1810,6 +1814,17 @@ public class ApprovalInbox {
             return !n.hasNonNull("error");
         } catch (Exception e) {
             return true;
+        }
+    }
+
+    // A withdrawal, for those writing down what happened (ApprovalWithdrawnEvent). Never throws.
+    private void withdrawnAnnounced(ToolApprovalRequest r, String why) {
+        if (events == null) return;
+        try {
+            events.publishEvent(new ai.proxyma.core.chat.event.ApprovalWithdrawnEvent(r.getId().toString(),
+                    r.getRootConversationId(), r.getToolName(), r.getArguments(), why));
+        } catch (RuntimeException e) {
+            log.warn("[Approvals] the withdrawal of request {} could not be announced: {}", r.getId(), e.getMessage());
         }
     }
 
@@ -2115,6 +2130,7 @@ public class ApprovalInbox {
         leases.remove(r.getId());
         requestsChecked.remove(r.getId());
         log.info("[Approvals] requestId={} WITHDRAWN: {} conversationId={}", r.getId(), why, r.getConversationId());
+        withdrawnAnnounced(r, why);
         retired(r, "withdrawn", "Your " + r.getToolName() + " (request " + r.getId() + ") was WITHDRAWN: " + why + " "
                 + p.refusal() + " It will not be made.");
         return true;
@@ -2132,6 +2148,7 @@ public class ApprovalInbox {
         leases.remove(r.getId());
         requestsChecked.remove(r.getId());
         log.info("[Approvals] requestId={} WITHDRAWN: {} conversationId={}", r.getId(), why, r.getConversationId());
+        withdrawnAnnounced(r, why);
         retired(r, "withdrawn", null);
         return true;
     }

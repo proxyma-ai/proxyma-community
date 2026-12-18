@@ -128,6 +128,15 @@ public class DesktopIntegrationService {
      * whether or not anything opened it. Losing a display must cost the convenience, not the app.
      */
     /**
+     * A sign-in in the person's browser came back: the window comes forward, so the person returns to the page that is
+     * waiting for it rather than looking for Proxyma (2026-12-19, the maintainer). Only where the window is opened at all.
+     */
+    @EventListener
+    public void onBrowserSignInEnded(ai.proxyma.core.common.window.BrowserSignInEndedEvent e) {
+        if (openBrowserOnStart) openWindow();
+    }
+
+    /**
      * Opens Proxyma's window, or brings it forward. Also what POST /api/v1/desktop/window does - the
      * launcher's way in when Proxyma is started a second time (WindowController).
      */

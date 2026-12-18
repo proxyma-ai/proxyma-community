@@ -155,7 +155,7 @@ function ConnectionAdder({ presetProtocol, ownClient: startOwn = false, presetWr
   const fields: FieldSpec[] = useMemo(() => fieldsForSignIn([
     ...(info?.baseUrl ? [{ ...info.baseUrl, key: BASE_URL }] : []),
     ...(method?.fields ?? []),
-  ], builtIn).filter(f => !(startOwn && f.advanced)), [info, method, builtIn, startOwn])
+  ], builtIn, !!method?.builtInClient).filter(f => !(startOwn && f.advanced)), [info, method, builtIn, startOwn])
   // A loopback page (Desktop): a Google "Desktop app" client needs no redirect address registered.
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname)
   // What the form opens with - each field's default. Typed values sit over it, and go when the
@@ -658,7 +658,7 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
   // chooses their own - one stored on the connection always shows.
   const [ownClientChosen, setOwnClientChosen] = useState(false)
   const builtIn = usesBuiltInClient(method, ownClientChosen || hasOwnClient(current.settings))
-  const fields = shown ? fieldsForSignIn(fieldsFor(shown.method), builtIn) : []
+  const fields = shown ? fieldsForSignIn(fieldsFor(shown.method), builtIn, !!method?.builtInClient) : []
   const secretFields = (method?.fields ?? []).filter(f => f.type === 'SECRET')
   // The secrets already held, as the masked box shows them: one secret is masked by the server; of
   // several, each is only known to be set. None for a method not saved yet - its secrets are new.
@@ -839,7 +839,8 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
                     {t('The sign-in used the previous OAuth client. Sign in again with the new client.')}
                   </Callout>
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  // Who it is signed in as, then the buttons under it (2026-12-18, the maintainer: "arranged vertically").
+                  <div className="flex flex-col items-start gap-2">
                     <Caption>
                       {current.accountLabel
                         ? t('Signed in as {account}.', { account: current.accountLabel })
