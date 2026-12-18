@@ -30,6 +30,11 @@ export interface LogoProps {
   subtitle?: ReactNode
   /** Classes for the subtitle line, e.g. `hidden sm:block` where the bar is too narrow for it. */
   subtitleClassName?: string
+  /**
+   * The wordmark's size, where a place wants it larger than its mark's own step (the site's monitor, 2026-12-18: the mark as
+   * small as the icons beside it and "the Proxyma title a little bit bigger, make it balance with the logo").
+   */
+  wordmarkClassName?: string
   /** Names a mark-only logo that stands for the product by itself (an image with no words). */
   ariaLabel?: string
   className?: string
@@ -78,7 +83,7 @@ function lockupGap(mark: number): string {
   return 'gap-3'
 }
 
-export function Logo({ iconRef, still = false, size, markOnly = false, productName = 'Proxyma', subtitle, subtitleClassName, ariaLabel, className }: LogoProps) {
+export function Logo({ iconRef, still = false, size, markOnly = false, productName = 'Proxyma', subtitle, subtitleClassName, wordmarkClassName, ariaLabel, className }: LogoProps) {
   const mark = size ?? LOGO_HEIGHT
   const markClass = cn(!still && !iconRef && 'mark-turn', className) || undefined
   if (markOnly) {
@@ -97,7 +102,7 @@ export function Logo({ iconRef, still = false, size, markOnly = false, productNa
         // and its centre falls on the mark's centre - a default line height pads each line
         // unevenly and pushes the pair visibly low beside a 28px mark.
         <span className="flex flex-col justify-center gap-1 min-w-0">
-          <span className={cn('font-brand font-bold text-brand-legible tracking-wider leading-none', wordmarkSize(mark))}>
+          <span className={cn('font-brand font-bold text-brand-legible tracking-wider leading-none', wordmarkSize(mark), wordmarkClassName)}>
             {productName}
           </span>
           <span className={cn('text-xs text-ink-caption leading-none whitespace-nowrap', subtitleClassName)}>
@@ -105,7 +110,7 @@ export function Logo({ iconRef, still = false, size, markOnly = false, productNa
           </span>
         </span>
       ) : (
-        <span className={cn('font-brand font-bold text-brand-legible tracking-wider', wordmarkSize(mark))}>
+        <span className={cn('font-brand font-bold text-brand-legible tracking-wider', wordmarkSize(mark), wordmarkClassName)}>
           {productName}
         </span>
       )}

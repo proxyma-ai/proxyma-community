@@ -4,7 +4,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 /**
  * THE FEW WORDS THE KIT'S OWN COMPONENTS SAY, in the app's language: a click-to-edit text's Cancel and hints and a dialog's
- * "Saving..." (EditableText, SaveStatus), a track's "More" (TrackMore). The kit has no i18n of its own in its components - every other word is passed
+ * "Saving..." (EditableText, SaveStatus), a track's "More" (TrackMore), a switch's Off and On (ToggleSwitch). The kit has no i18n of its own in its components - every other word is passed
  * as a prop - so an app gives these once, translated, by KitWordsProvider near its root; without one they are English.
  */
 export interface KitWords {
@@ -16,6 +16,9 @@ export interface KitWords {
   saved: string
   /** What holds the choices a track has no room for (TrackMore). */
   more: string
+  /** A switch's two choices (ToggleSwitch). */
+  off: string
+  on: string
 }
 
 export const ENGLISH_KIT_WORDS: KitWords = {
@@ -25,6 +28,8 @@ export const ENGLISH_KIT_WORDS: KitWords = {
   saving: 'Saving...',
   saved: 'Saved.',
   more: 'More',
+  off: 'Off',
+  on: 'On',
 }
 
 const Words = createContext<KitWords>(ENGLISH_KIT_WORDS)

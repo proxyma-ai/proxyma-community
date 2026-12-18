@@ -78,6 +78,8 @@ function AppKitWords({ children }: { children: ReactNode }) {
       saving: t('Saving...'),
       saved: t('Saved.'),
       more: t('More'),
+      off: t('Off'),
+      on: t('On::switch'),
     }}>
       {children}
     </KitWordsProvider>

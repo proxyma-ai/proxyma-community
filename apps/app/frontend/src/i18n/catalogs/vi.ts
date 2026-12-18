@@ -2768,6 +2768,7 @@ export const vi: Record<string, string> = {
   'Nothing was recorded in this period.': 'Không có gì được ghi lại trong khoảng thời gian này.',
   'Observed only': 'Chỉ quan sát',
   'Off': 'Tắt',
+  'On::switch': 'Bật',
   'Off - this build cannot send diagnostics': 'Tắt - bản dựng này không thể gửi dữ liệu chẩn đoán',
   'On - sent once a day': 'Bật - gửi mỗi ngày một lần',
   'Open Logs': 'Mở Nhật ký',

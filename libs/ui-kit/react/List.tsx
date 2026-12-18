@@ -218,10 +218,11 @@ export function SwitchRow({ title, caption, checked, onChange, disabled, disable
     return (
       // The kit's ONE switch size and UI-size words (the maintainer, 2026-10-30: the small switch was
       // "too small, not following the UI kit"); only the row's frame is inline.
-      <label className={cn('inline-flex items-center gap-2 text-sm text-ink-secondary cursor-pointer select-none animate-fade-in', disabled && 'opacity-50 cursor-not-allowed', className)}>
-        <ToggleSwitch id={id} checked={checked} onChange={onChange} disabled={disabled} />
+      // Its words beside the track of two, not a <label> round it: a click on the words would choose the track's first choice.
+      <span className={cn('inline-flex items-center gap-2 text-sm text-ink-secondary select-none animate-fade-in', disabled && 'opacity-50', className)}>
+        <ToggleSwitch id={id} checked={checked} onChange={onChange} disabled={disabled} ariaLabel={typeof title === 'string' ? title : undefined} />
         <span>{title}</span>
-      </label>
+      </span>
     )
   }
   return (

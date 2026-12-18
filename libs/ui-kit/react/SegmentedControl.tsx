@@ -18,6 +18,8 @@ export interface SegmentedOption<T extends string> {
   ariaLabel?: string
   /** A walkthrough's handle on the option (`data-tour-id`). */
   tourId?: string
+  /** The option's own id - a `<label htmlFor>` naming the control points at the chosen one (ToggleSwitch). */
+  id?: string
 }
 
 interface Props<T extends string> {
@@ -173,6 +175,7 @@ export function SegmentedControl<T extends string>({
             aria-checked={on}
             aria-label={o.ariaLabel}
             data-tour-id={o.tourId}
+            id={o.id}
             disabled={o.disabled}
             tabIndex={i === tabStop ? 0 : -1}
             onClick={() => onChange(o.value)}

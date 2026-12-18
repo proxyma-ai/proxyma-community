@@ -45,6 +45,9 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize
       size === 'lg' && 'text-base',
       // As tall as its words (12-13px), so hit 24px each way (hit-24, WCAG 2.5.8) - true by construction, not by the row's spacing.
       'hit-24 whitespace-nowrap leading-none aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:no-underline',
+      // A gated one is still under the pointer (its reason's tooltip): no underline and no brighter ink there either.
+      'aria-disabled:mouse:hover:no-underline',
+      variant === 'quiet' && 'aria-disabled:mouse:hover:text-ink-caption',
       className,
     )
   }
@@ -62,6 +65,11 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-solid focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
     'disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none',
     'aria-disabled:opacity-40 aria-disabled:cursor-not-allowed',
+    // DISABLED UNDER THE POINTER TOO (the maintainer, 2026-12-18: "The button is disabled, but mouse hover makes it look enabled"): a
+    // gated button stays reachable (aria-disabled) so its reason shows on hover, and the hover below must not lift it back to full
+    // opacity or step its fill - each undone here, a selector one attribute stronger than the hover's.
+    'aria-disabled:mouse:hover:opacity-40 aria-disabled:active:scale-100',
+    variant === 'secondary' && 'aria-disabled:mouse:hover:bg-surface aria-disabled:mouse:hover:border-edge',
     'active:scale-[0.98] min-w-[100px]',
     size === 'sm' && 'h-7 touch:h-tap px-2.5 text-xs gap-1',
     size === 'md' && 'h-7 touch:h-tap px-3.5 text-xs gap-1.5',
