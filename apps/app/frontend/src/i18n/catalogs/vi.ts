@@ -2463,6 +2463,7 @@ export const vi: Record<string, string> = {
   'Remove the stored credential': 'Gỡ bỏ thông tin đăng nhập đã lưu',
   'Fill in the fields below to switch.': 'Điền các trường bên dưới để chuyển đổi.',
   'Signed in as {account}.': 'Đã đăng nhập bằng {account}.',
+  'Sign in again to keep using this connection.': 'Đăng nhập lại để tiếp tục dùng kết nối này.',
   'Not signed in yet. Use Sign in on the connection list.': 'Chưa đăng nhập. Hãy dùng Đăng nhập trong danh sách kết nối.',
   'Not signed in yet.': 'Chưa đăng nhập.',
   'Sign in to {service} through this connection.': 'Đăng nhập vào {service} qua kết nối này.',

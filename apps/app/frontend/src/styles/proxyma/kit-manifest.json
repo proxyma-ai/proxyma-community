@@ -144,7 +144,7 @@
     "src/components/ui/kit/working.ts": "fbc92cbce86b9d2e758609b1684da8c57cfa252a42d0a3bebd3c7bd733857eec",
     "src/styles/proxyma/proxyma-fonts.css": "9178ce034d3b0dbb66a246eef1a98aa09668cd4c4a070fda4150352a6e8b2b21",
     "src/styles/proxyma/proxyma-primitives.css": "b598c1e078e0c4bb20e69121aa1ae4e88c2f181ccc3daea7cc4203103c4099ac",
-    "src/styles/proxyma/proxyma-tokens.css": "77f4a7d1f2000a741b53ccd30293e0cb1e4d2e5e2222cfcadbe12c7900a88d0f",
+    "src/styles/proxyma/proxyma-tokens.css": "366c962bc9c936a2e4d4a469d4c2318b6b49b0b8f293d7f68e9f256863997fff",
     "src/styles/proxyma/tailwind-preset.ts": "4d9fa16df4ef28b89478d2c32430b77817089a9e14fa860c58cf3f2dada93c99",
     "src/i18n/kit/I18nProvider.tsx": "440deda6751e3ee1c3d118d8eed83f3d5b2c0cdb29610bcbf7658ebcc44b5c5e",
     "src/i18n/kit/Rich.tsx": "fbc91e368fa8a392360e5828bd893d02351d659f5e0f4122513cb0e7ec14b331",

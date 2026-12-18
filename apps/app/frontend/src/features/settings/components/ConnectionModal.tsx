@@ -32,6 +32,7 @@ import { useConnectorCatalog } from '@/features/indexing/hooks/useConnectorCatal
 import { FieldSpecForm } from '@/features/indexing/components/FieldSpecForm'
 import type { FieldSpec } from '@/features/indexing/services/catalogApi'
 import { fieldsForSignIn, hasOwnClient, usesBuiltInClient } from '../utils/builtInClient'
+import { accountName, signInOffered } from '../utils/knownAccount'
 import { setupGuideUrl } from '../utils/setupGuide'
 import {
   fieldProblems, fieldValuesChanged, initialFieldValues, submittedFieldValues, type FieldProblem,
@@ -537,6 +538,10 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
           connectedAt: live.connectedAt, secretConfigured: live.secretConfigured, mcp: live.mcp ?? c.mcp }))
   }, [live?.status, live?.connectedAt, live?.accountLabel])
   const browserSignIn = useConnectionSignInWait(current.authKind === 'OAUTH' ? current : undefined)
+  // A connection that is its account - a YouTube channel (utils/knownAccount.ts): named as the account, and no sign-in shown
+  // while its sign-in holds.
+  const account = accountName({ status: current.status, identity: live?.identity ?? connection.identity })
+  const offerSignIn = signInOffered({ status: current.status, identity: live?.identity ?? connection.identity })
 
   const isMcp = connection.protocol === 'MCP_SERVER'
   const serviceLabel = info ? t(info.displayName) : connection.protocolLabel
@@ -769,13 +774,15 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
             <FormStack className="min-w-0">
               <FormColumns className="items-start">
                 <Field label={t('Name')}>
-                  <EditableText
-                    value={shown.name}
-                    label={t('Name')}
-                    placeholder={serviceLabel}
-                    required={t('Name is required')}
-                    onCommit={name => commit({ name })}
-                  />
+                  {account ? <StaticValue>{account}</StaticValue> : (
+                    <EditableText
+                      value={shown.name}
+                      label={t('Name')}
+                      placeholder={serviceLabel}
+                      required={t('Name is required')}
+                      onCommit={name => commit({ name })}
+                    />
+                  )}
                 </Field>
                 <Field label={t('Service')}>
                   {/* Fixed once saved: a Jira connection's sources were registered against Jira's
@@ -830,7 +837,7 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
                   signed in as, and the sign-in itself - "Sign in", or "Sign in again" over a grant. Right
                   after a change of client, which forgets the grant (OAuthClientEditTest), one warning line
                   says to sign in again with the new client, the button beside it. */}
-              <Presence show={signsIn && !isMcp}>
+              <Presence show={signsIn && !isMcp && (offerSignIn || !!setupMissing || clientChanged)}>
                 <FadeSwap swapKey={setupMissing ? 'setup' : clientChanged ? 'changed' : 'state'}>
                 {setupMissing ? (
                   <Caption tone="warning">{setupMissing}</Caption>
@@ -841,11 +848,15 @@ function ConnectionEditor({ connection, onClose, onSaved }: {
                 ) : (
                   // Who it is signed in as, then the buttons under it (2026-12-18, the maintainer: "arranged vertically").
                   <div className="flex flex-col items-start gap-2">
-                    <Caption>
-                      {current.accountLabel
-                        ? t('Signed in as {account}.', { account: current.accountLabel })
-                        : signedInOf(current) ? t('Signed in.') : t('Not signed in yet.')}
-                    </Caption>
+                    {/* A connection that is its account says no "Signed in as": its name is the account. */}
+                    {(!account || !signedInOf(current)) && (
+                      <Caption>
+                        {current.accountLabel && !account
+                          ? t('Signed in as {account}.', { account: current.accountLabel })
+                          : current.status === 'NEEDS_RECONNECT' ? t('Sign in again to keep using this connection.')
+                            : signedInOf(current) ? t('Signed in.') : t('Not signed in yet.')}
+                      </Caption>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       {builtIn && (
                         <Button size="sm" variant="quiet" onClick={() => setOwnClientChosen(true)}>
