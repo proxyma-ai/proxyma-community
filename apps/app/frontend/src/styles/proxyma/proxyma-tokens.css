@@ -183,9 +183,9 @@
      (success), 5.5 / 6.2 / 5.2 / 6.3 (danger), 4.8 / 5.4 / 4.6 / 5.5 (warning). The solid frame
      (surface-alt) carries the sidebar's rows and no status text. */
   --success: 4 120 87;
-  /* PURE RED (the maintainer, 2026-12-19: "If red, use pure red. Fix all in the app."), in every appearance and as text and fill
-     alike - as the record dot already was. Below AA for small words on white (4.0:1), the maintainer's choice. */
-  --danger:  255 0 0;
+  /* THE RED (the maintainer, 2026-12-19: "If red, use pure red. Fix all in the app.", then "Use #FF2C2C for red"), in every
+     appearance and as text and fill alike. Below AA for small words on white (3.8:1), the maintainer's choice. */
+  --danger:  255 44 44;
   --warning: 168 77 10;
 
   /* SOLID STATUS FILLS - the background of a status badge and of a destructive button, with
@@ -196,7 +196,7 @@
      while a badge's words were upper case and counted as large; they are in their own case since
      2026-10-28, so the fills went a step darker on 2026-11-18. */
   --success-solid: 21 128 61;
-  --danger-solid:  255 0 0;
+  --danger-solid:  255 44 44;
   --warning-solid: 180 83 9;
   --on-status:     255 255 255;
   /* A recorder's record dot and arm button: pure red, as on every recorder (the maintainer, 2026-12-04: "Use pure red").
@@ -416,7 +416,7 @@
   /* Brightened to read on a dark page: 9.6 / 8.3 / 10.0 / 7.7 (success), 6.7 / 5.8 / 6.9 / 5.3
      (danger), 11.0 / 9.5 / 11.5 / 8.8 (warning). */
   --success: 52 211 153;  /* emerald-400 */
-  --danger:  255 0 0; /* pure red - see the light appearance */
+  --danger:  255 44 44; /* #FF2C2C - see the light appearance */
   --warning: 251 191 36;  /* amber-400 */
 
   /* A dark card is told from the page by a step of lightness, a near-black edge and a 5% highlight
